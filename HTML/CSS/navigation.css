@@ -141,7 +141,10 @@ body.liquid-home .navigation-dock:focus-visible { background: var(--glass-surfac
 .navigation-select { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--text-tertiary); white-space: nowrap; }
 .navigation-select select { max-width: 170px; padding: 10px 9px; border: 1px solid var(--glass-line); border-radius: 11px; background: rgb(255 255 255 / .24); font: inherit; color: var(--text-primary); }
 .navigation-select option { background: var(--bg-secondary); color: var(--text-primary); }
-#navigation-view .view-tabs { display: flex; justify-content: flex-start; gap: 5px; margin: 20px 0; padding: 0 0 18px; border-bottom: 1px solid var(--glass-line); flex-wrap: wrap; }
+#navigation-view .view-tabs { display: flex; justify-content: flex-start; align-items: center; gap: 5px; margin: 20px 0; padding: 0 0 18px; border-bottom: 1px solid var(--glass-line); flex-wrap: wrap; }
+/* 「默认线路」下拉固定在标签行最右端（合并搜索时由 JS 从 toolbar 移入这里） */
+#navigation-view .view-tabs .navigation-select { margin-left: auto; }
+#navigation-view .view-tabs .navigation-select select { padding: 6px 9px; max-width: 160px; }
 #navigation-view .view-tab { background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--text-secondary); border-radius: 11px; font-size: 12px; padding: 7px 14px; font-weight: 500; }
 #navigation-view .view-tab.active { background: rgb(255 255 255 / .45); border-color: var(--glass-edge); color: var(--text-primary); box-shadow: 0 2px 7px rgb(42 71 113 / .04); }
 #navigation-view #link-container { max-width: none; display: block; margin: 0; padding: 0; width: 100%; }
@@ -990,11 +993,13 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
 #navigation-view .route-scroll::-webkit-scrollbar { width: 4px; }
 #navigation-view .route-scroll:hover, #navigation-view .route-scroll:focus-within { scrollbar-width: thin; scrollbar-color: var(--text-tertiary) transparent; }
 #navigation-view .route-scroll:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-tertiary) 45%, transparent); border-radius: 4px; }
-/* 文字放不下时换行完整显示（而不是省略号截断又滚不了）；放得下时保持单行 */
-#navigation-view .route-chip { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--glass-line); border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 9.5px; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
+/* 竖栏按钮：可見的三个均分整栏高度铺满（不足三个由 flex-grow 拉伸补齐，超出则滚动）；
+   文字一律单行，放不下省略号（悬停看 chip.title 全称），不再换行把卡片撑乱。
+   26px = 卡片上下边框 2 + 竖栏上下内边距 16 + 三个按钮间行距 8 */
+#navigation-view .route-chip { position: relative; flex: 1 0 auto; min-height: calc((var(--shortcut-height, 112px) - 26px) / 3); display: flex; align-items: center; gap: 3px; max-width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--glass-line); border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 9.5px; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
 #navigation-view .route-chip:hover { background: var(--glass-surface); border-color: var(--glass-edge); }
 #navigation-view .route-chip.is-default { padding-right: 13px; border-color: rgb(var(--primary-rgb) / .22); background: rgb(var(--primary-rgb) / .06); }
-.route-chip-label { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.route-chip-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .route-chip-ms { flex: 0 0 auto; margin-left: auto; font-size: 9px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 /* 默认线路的星标：绝对定位在右上角，不占文字宽度 */
 .route-chip > i.ri-star-fill { position: absolute; top: 3px; right: 4px; flex: none; font-size: 8px; color: var(--primary-color); }
@@ -1066,7 +1071,7 @@ body.liquid-home .route-popover .icon-button { width: 25px; height: 25px; font-s
     #navigation-view .route-chips { flex-direction: row; align-items: center; width: auto; gap: 4px; padding: var(--shortcut-routes-padding, 3px 9px 9px); border-left: 0; border-top: 1px solid var(--glass-line); }
     #navigation-view .route-scroll { flex-direction: row; overflow-y: hidden; overflow-x: auto; scrollbar-width: none; }
     #navigation-view .route-scroll::-webkit-scrollbar { height: 3px; }
-    #navigation-view .route-chip { padding: 4px 5px; font-size: 9px; }
+    #navigation-view .route-chip { padding: 4px 5px; font-size: 9px; min-height: 0; flex: 0 0 auto; }
     /* 窄屏底部一行放不下换行，恢复单行截断（悬浮可看全名） */
     #navigation-view .route-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #navigation-view .ai-board-button { top: 4px; right: 4px; width: 26px; height: 26px; font-size: 15px; }
@@ -1759,7 +1764,7 @@ body.panel-layout-list #navigation-view .route-chips {
 body.panel-layout-list #navigation-view .route-scroll { flex-direction: row; overflow: hidden; }
 /* 列表里只留默认线路，其余地址收进 ⋯ 菜单，避免一行塞三四个徽章被截断 */
 body.panel-layout-list #navigation-view .route-chips .route-chip:not(.is-default) { display: none; }
-body.panel-layout-list #navigation-view .route-chip { padding: 4px 7px; font-size: 9.5px; }
+body.panel-layout-list #navigation-view .route-chip { padding: 4px 7px; font-size: 9.5px; min-height: 0; flex: 0 0 auto; }
 /* 列表行矮：左列横排（⋯ + 图标），主机标识收进 ⋯ 菜单不占行高 */
 body.panel-layout-list #navigation-view .thumb-col { flex-direction: row; align-items: center; gap: 8px; }
 body.panel-layout-list #navigation-view .route-settings-button {
@@ -1886,30 +1891,30 @@ body.liquid-home.panel-surface-plain .navigation-shell {
 /* ============================================================
    合并搜索（v1.59）：面板打开时只保留首页主搜索框
    ============================================================ */
-/* JS 会给独立搜索框加 hidden，但 .navigation-find 的 display:flex 会盖掉 UA 的 [hidden] */
+/* JS 会给独立搜索框加 hidden，但 .navigation-find 的 display:flex 会盖掉 UA 的 [hidden]。
+   合并模式下 toolbar 只剩这个隐藏的搜索框（高度归零，不再留占位空白）；
+   「默认线路」下拉已在 init 时移入 #view-tabs 行右端，两种模式都成立。 */
 .navigation-find[hidden] { display: none !important; }
-body.unified-search .navigation-toolbar { justify-content: flex-end; }
 
-/* 浮动模式徽标：绝对定位不占布局，各搜索框形态都不会被挤变形 */
-.search-mode-badge { display: none; }
-body.navigation-open.unified-search .search-container { position: relative; border-color: color-mix(in srgb, var(--primary-color) 45%, transparent); }
-body.navigation-open.unified-search .search-mode-badge {
-    display: inline-flex;
-    position: absolute;
-    top: -9px;
-    left: 14px;
-    z-index: 3;
-    padding: 1px 8px;
+/* 模式徽标：作为搜索框内部第一个元素行内排列（DOM 里就是首位），
+   永远与 input / 引擎按钮对齐，不再用绝对定位悬在边框上错位 */
+.search-mode-badge {
+    display: none;
+    flex: none;
+    align-items: center;
+    margin-left: 7px;
+    padding: 5px 9px;
     border-radius: 999px;
-    background: var(--primary-color);
-    color: #fff;
-    font-size: 10px;
-    line-height: 16px;
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    color: var(--primary-color);
+    font-size: 11px;
+    line-height: 1;
     letter-spacing: .02em;
     white-space: nowrap;
     pointer-events: none;
-    box-shadow: 0 2px 6px rgb(20 40 80 / .18);
 }
+body.navigation-open.unified-search .search-container { border-color: color-mix(in srgb, var(--primary-color) 45%, transparent); }
+body.navigation-open.unified-search .search-mode-badge { display: inline-flex; }
 
 /* 左/右侧栏、顶栏、底栏、Hero 布局原本在抽屉打开时隐藏搜索框；
    合并后必须让主框回到正常文档流，否则快捷方式就没有筛选入口了。 */

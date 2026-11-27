@@ -92,7 +92,10 @@ function renderViewTabs() {
     const tabs = document.getElementById('view-tabs');
     const kinds = [['', '全部'], ['site', '网站与服务'], ['service', '端口服务'], ['ai', 'AI'], ['mcp', 'MCP'], ['skill', 'Skills']];
     tabs.hidden = false;
+    // 标签重绘时保留「默认线路」下拉（unified-search 把它移到了这一行右端）
+    const modeSelect = typeof tabs.querySelector === 'function' ? tabs.querySelector('.navigation-select') : null;
     tabs.innerHTML = kinds.map(([kind, label]) => `<button type="button" class="view-tab ${navigationKind === kind ? 'active' : ''}" data-kind="${kind}" aria-pressed="${navigationKind === kind}">${label}</button>`).join('');
+    if (modeSelect) tabs.appendChild(modeSelect);
     tabs.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
         navigationKind = button.dataset.kind;
         renderLinksByCategory(links);
@@ -559,6 +562,8 @@ function createHomeLinkElement(link, preferredType = '') {
         chip.target = '_blank';
         chip.rel = 'noopener noreferrer';
         chip.dataset.routeLabel = getRouteChipLabel(url, safeUrls);
+        // 标签固定单行（放不下省略号），完整含义放进 title 悬停可看
+        chip.title = chip.dataset.routeLabel;
         chip.dataset.linkName = link.name;
         chip.dataset.address = url.address;
         const isDefault = url.address === preferredUrlInfo.address;

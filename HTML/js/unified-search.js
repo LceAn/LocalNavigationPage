@@ -163,9 +163,22 @@
         lnpApplyUnifiedSearchMode();
     }
 
+    /* 「默认线路」下拉搬到标签行右端：合并模式下原 toolbar 行只剩被隐藏的
+       独立搜索框，不再为它保留一整行空白。一次性移动，之后由
+       home-render 的 renderViewTabs 负责在重绘标签时把它保留在行尾。 */
+    function lnpMoveNetworkModeSelect() {
+        var doc = global.document;
+        var select = doc.querySelector('.navigation-toolbar .navigation-select');
+        var tabs = doc.getElementById('view-tabs');
+        if (!select || !tabs || select.dataset.lnpInTabs === '1') return;
+        tabs.appendChild(select);
+        select.dataset.lnpInTabs = '1';
+    }
+
     function lnpInit() {
         var doc = global.document;
         if (!doc) return;
+        lnpMoveNetworkModeSelect();
         var input = doc.getElementById('search-input');
         if (input) {
             if (!input.dataset.lnpBasePlaceholder) input.dataset.lnpBasePlaceholder = input.getAttribute('placeholder') || '';
