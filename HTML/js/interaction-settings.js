@@ -138,7 +138,9 @@
     // 执行动作
     // ================================
     function focusSearchBox() {
-        if (document.body.classList.contains('navigation-open')) {
+        // 合并模式下主搜索框就是快捷方式筛选框，聚焦即可，不要收起面板。
+        if (document.body.classList.contains('navigation-open') &&
+            getSetting('shortcutSearchMode', 'merged') === 'separate') {
             window.closeNavigation?.();
         }
         const input = document.getElementById('search-input');

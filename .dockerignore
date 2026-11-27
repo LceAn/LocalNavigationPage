@@ -33,6 +33,7 @@ node_modules/
 
 # 运行时 IP 黑名单，以及数据文件的备份 / 写入临时文件（同样含本机数据）
 HTML/data/blocked-ips.json
+HTML/data/api-token.json
 HTML/data/*.bak
 HTML/data/*.tmp
 logs/

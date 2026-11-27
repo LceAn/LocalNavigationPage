@@ -3,10 +3,14 @@
 //       批量进程表解析、多地址生成（局域网/Tailscale/回环绑定）、任意地址去重
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
     identify, isSystemPort, friendlyContainerName, titleRule, KNOWN_PORTS,
     parseProcessTable, pickLanAddresses, isLoopbackOnlyBinding,
-    buildServiceUrls, linkAddresses, probeTargetFor, NON_HTTP_PORTS
+    buildServiceUrls, linkAddresses, probeTargetFor, NON_HTTP_PORTS,
+    readDataPathFromEnv
 } from '../scan-local.mjs';
 
 const docker = (map) => new Map(Object.entries(map).map(([p, v]) => [Number(p), typeof v === 'string' ? { name: v, host: '0.0.0.0' } : v]));
@@ -243,4 +247,30 @@ test('NON_HTTP_PORTS: 从知识库推导纯协议端口，Web UI 端口保留探
     for (const p of [15672, 8384, 9091, 8112, 6789, 8096, 8080, 3000]) {
         assert.equal(NON_HTTP_PORTS.has(p), false, `端口 ${p} 不应被排除出探测`);
     }
+});
+
+// ---------- 本机 Docker 数据目录探测 ----------
+test('readDataPathFromEnv: 读取 .env 的 LNP_DATA_PATH（兼容 CRLF 与前后条目）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lnp-env-'));
+    const file = join(dir, '.env');
+    writeFileSync(file, 'LNP_DOCKER_PORT=8080\r\nLNP_DATA_PATH=C:/Users/dell/LocalNavigationPage-data\r\nTZ=Asia/Shanghai\r\n');
+    assert.equal(readDataPathFromEnv(file), 'C:/Users/dell/LocalNavigationPage-data');
+    rmSync(dir, { recursive: true, force: true });
+});
+
+test('readDataPathFromEnv: 去掉行内空格与包裹引号', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lnp-env-'));
+    const file = join(dir, '.env');
+    writeFileSync(file, '  LNP_DATA_PATH = "D:/nav data"  \n');
+    assert.equal(readDataPathFromEnv(file), 'D:/nav data');
+    rmSync(dir, { recursive: true, force: true });
+});
+
+test('readDataPathFromEnv: 文件不存在或没有该键时返回空串', () => {
+    assert.equal(readDataPathFromEnv(join(tmpdir(), 'lnp-missing-' + Date.now())), '');
+    const dir = mkdtempSync(join(tmpdir(), 'lnp-env-'));
+    const file = join(dir, '.env');
+    writeFileSync(file, 'LNP_DOCKER_PORT=9000\n');
+    assert.equal(readDataPathFromEnv(file), '');
+    rmSync(dir, { recursive: true, force: true });
 });

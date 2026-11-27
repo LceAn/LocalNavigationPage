@@ -50,21 +50,48 @@
         });
     }
 
+    function addressRow(item, chipText, cls) {
+        const row = element('div', 'server-address-row');
+        const chip = element('span', 'route-chip route-' + cls, chipText);
+        const link = element('a', 'server-address-url', item.url);
+        link.href = item.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        row.append(link, chip);
+        return row;
+    }
+
     function renderListening(status) {
         listeningBox.replaceChildren();
+        const seen = new Set();
         for (const item of status.listening || []) {
-            const row = element('div', 'server-address-row');
-            const cls = { 局域网: 'local', Tailscale: 'tunnel' }[item.label] || 'remote';
-            const chip = element('span', 'route-chip route-' + cls, item.label + ' · ' + (item.iface || item.family));
-            const link = element('a', 'server-address-url', item.url);
-            link.href = item.url;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            row.append(link, chip);
-            listeningBox.append(row);
+            if (!item?.address || seen.has(item.address)) continue;
+            seen.add(item.address);
+            const cls = { 局域网: 'local', Tailscale: 'tunnel', 'Tailscale 域名': 'tunnel', 虚拟网卡: 'remote' }[item.label] || 'remote';
+            listeningBox.append(addressRow(item, item.label + ' · ' + (item.iface || item.family), cls));
         }
+        // 浏览器实际用过的地址：补齐快照缺失、或 IP 变动后快照过期的情况
+        for (const item of status.observed || []) {
+            if (!item?.address || seen.has(item.address)) continue;
+            seen.add(item.address);
+            listeningBox.append(addressRow(item, '最近访问 · ' + (item.iface || '浏览器'), 'remote'));
+        }
+
         if (!listeningBox.children.length) {
-            listeningBox.append(element('p', 'form-hint', '没有发现对外可达的网卡地址（仅回环绑定）。'));
+            const message = status.container
+                ? '容器实例看不到宿主机网卡。请在宿主机执行 npm run docker:up 生成网络快照，或直接用局域网地址访问一次（会自动记录）。'
+                : '没有发现对外可达的网卡地址（仅回环绑定）。';
+            listeningBox.append(element('p', 'form-hint', message));
+            return;
+        }
+
+        if (status.container && status.hostNetworkUpdatedAt) {
+            const updated = new Date(status.hostNetworkUpdatedAt).getTime();
+            const days = Number.isFinite(updated) ? Math.floor((Date.now() - updated) / 86400000) : 0;
+            if (days >= 7) {
+                listeningBox.append(element('p', 'form-hint',
+                    `网络快照是 ${days} 天前的，换过网络或 IP 变动后请在宿主机重跑 npm run docker:up 刷新。`));
+            }
         }
     }
 
@@ -75,7 +102,7 @@
         const state = element('span', 'server-session-state');
         state.dataset.state = session.online ? 'online' : 'offline';
         state.append(element('span', 'server-session-dot'), element('span', '', session.online ? '在线' : '离线'));
-        const ipLabel = classifyIp(session.ip);
+        const ipLabel = session.gateway ? { label: '容器网关', cls: 'remote' } : classifyIp(session.ip);
         head.append(element('code', '', session.ip),
             element('span', 'server-session-badge route-' + ipLabel.cls, ipLabel.label),
             state,
@@ -91,11 +118,13 @@
         kick.type = 'button';
         const block = element('button', 'btn-secondary btn-sm is-danger', '拉黑');
         block.type = 'button';
-        if (session.self) {
-            // 本会话：服务端也会拒绝（回环保护），这里直接禁用并说明，避免误操作
+        if (session.self || session.gateway) {
+            // 本会话：服务端也会拒绝（回环保护）；容器网关：操作会影响所有访问
             kick.disabled = true;
             block.disabled = true;
-            kick.title = block.title = '不能对当前管理会话操作';
+            kick.title = block.title = session.gateway
+                ? '容器实例下这是 Docker 网关，操作会影响所有访问'
+                : '不能对当前管理会话操作';
         } else {
             kick.addEventListener('click', () => act('api/server/sessions/kick', { ip: session.ip }, `断开 ${session.ip} 的现有连接？对方下次请求仍可重连。`));
             block.addEventListener('click', () => act('api/server/blacklist', { ip: session.ip }, `拉黑 ${session.ip}？对方将无法访问本导航页，直到解除。`));
@@ -111,6 +140,10 @@
         const online = list.filter(s => s.online).length;
         const summary = element('p', 'form-hint', `共 ${list.length} 个会话（在线 ${online}），每 10 秒自动刷新`);
         sessionsBox.append(summary);
+        if (list.some(s => s.gateway)) {
+            sessionsBox.append(element('p', 'form-hint',
+                '容器实例拿不到真实客户端 IP：外部访问都会显示为 Docker 网关，会话区分仅供参考，不能对它踢下线或拉黑。'));
+        }
         if (!list.length) {
             sessionsBox.append(element('p', 'form-hint', '暂无会话记录'));
             return;

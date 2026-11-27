@@ -276,3 +276,136 @@
 | 164 | CI：容器冒烟测试 + Windows 任务 | 工具 | 冒烟脚本在本机对真实镜像跑通 |
 | 165 | README 一键安装说明改为可用的写法（环境变量、离线包、Windows 的 BOM） | 文档 | 命令与脚本行为逐条对应 |
 | 166 | 版本 1.50.0，230 项测试 + validate | 收尾 | npm test / validate |
+
+## 第 17 批(2026-11-27) — 本机 Docker 正式实例
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 145 | `docker-compose.local.yml`：独立数据目录、`local` 镜像 tag、TZ、LNP_CONTAINER | 部署 | `docker compose config` |
+| 146 | `.env.example` + `.env`（gitignore），npm scripts 增 up/update/status/logs/down | 部署 | 容器 32s 构建 + healthy |
+| 147 | 容器内扫描边界提示：`/api/server/status` 增 `container`，设置页提示条 | 体验 | CDP 截图 + hidden=false |
+| 148 | 修复「导入选中」被 `.btn-primary{width:100%}` 拉满整行 | 修复 | 截图复验 |
+| 149 | 宿主机扫描读 `.env` 的 LNP_DATA_PATH，直写容器数据目录 | 功能 | 导入函数实测 |
+| 150 | AI 收集提示词按同一优先级选目标文件 | 功能 | 提示词测试 |
+| 151 | 补 3 项 `.env` 解析测试，README 中英补部署段 | 测试/文档 | 233 项 + validate |
+| 152 | 版本 1.51.0，重建容器验证 1.51.0 + 提示条 | 收尾 | curl /api/server/status |
+
+## 第 18 批(2026-11-27) — 容器网络身份修复
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 153 | 新增 `host-network.mjs`：宿主机探测 LAN/Tailscale 写 `host-network.json`，docker:up/update 自动执行 | 修复 | 快照输出 10.0.0.142 + Tailscale |
+| 154 | 容器模式 `listening` 只读快照，无快照不回退容器网卡 | 修复 | `/api/server/status` 无 172.21 |
+| 155 | 新增 `observed`：从 Host 头学习真实访问地址，回环/容器网卡过滤，上限 12 | 功能 | 访问 LAN 后记录 10.0.0.142 |
+| 156 | 扫描器多地址改用快照，不再生成 172.x | 修复 | `/api/scan` lanAddresses 正确 |
+| 157 | Docker 网关识别：会话标 gateway，服务端拒绝踢/拉黑，前端置灰 | 安全 | 黑名单接口 400 |
+| 158 | 抽 `data-dir.mjs` / `net-rules.mjs`，扫描器与快照共用规则 | 重构 | 245 项测试 |
+| 159 | Dockerfile 补三个新模块（validate 依赖检查发现） | 修复 | validate 通过 |
+| 160 | 设置 → 服务：无快照引导、7 天过期提示、最近访问标签 | 体验 | CDP 截图 |
+| 161 | 版本 1.52.0，重建容器复验 | 收尾 | healthy + 接口实测 |
+
+## 第 19 批(2026-11-27) — AI 收集提示词环境化
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 162 | `/api/server/status` 增 `host`（platform / projectPath / dataPath / hostname） | 功能 | 容器接口返回 win32 + 绝对路径 |
+| 163 | 宿主机快照补 platform / projectPath / dataPath | 功能 | host-network.json 实测 |
+| 164 | 提示词参数化：目标文件、部署方式、平台命令、地址、链接数 | 重构 | Docker 提示词无 LNP_DATA_PATH 分支 |
+| 165 | 平台命令裁剪：Windows 不再列 ss / lsof | 体验 | 9 项提示词测试 |
+| 166 | 地址直接注入，去掉 ipconfig 探测要求 | 体验 | 提示词含 10.0.0.142 / Tailscale |
+| 167 | 面板说明与 meta 按环境显示，去掉写死路径 | 体验 | CDP 截图 |
+| 168 | 发现全新浏览器可把空 links 写回服务器 → flush 加初始化门槛 | 修复 | 服务端 409 保护 |
+| 169 | 服务端拒绝「非空 → 空」覆盖，主动清空带 X-Allow-Empty | 安全 | curl 409 + 文件保持 3 条 |
+| 170 | 恢复被清空的数据目录，版本 1.53.0，重建容器 | 收尾 | 247 测试 + validate |
+
+## 第 20 批(2026-11-27) — Tailscale 访问排查
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 171 | 实测监听 / 本机 IP / MagicDNS / 其他设备连接记录 / 防火墙 / tailscale ping | 排查 | 均为 200，链路经 DERP |
+| 172 | `host-network.mjs` 采集 MagicDNS 全名写入快照 | 功能 | dnsName 正确 |
+| 173 | 服务面板并列展示 IP 与「Tailscale 域名 · MagicDNS」 | 体验 | 三行地址截图 |
+| 174 | 版本 1.54.0，重建容器 | 收尾 | 247 测试 + validate |
+
+## 第 21 批(2026-11-27) — HTTP API 与令牌
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 175 | `api-token.mjs`：随机令牌、0600 落盘、定长比较、Bearer/X-API-Key 提取、轮换 | 新增 | 6 项测试 |
+| 176 | 写接口鉴权：同源放行 + Token；只读接口保持开放 | 安全 | 401 / 200 实测 |
+| 177 | `/api/server/api-info` 与 `/api/server/api-token/rotate` | 新增 | 接口返回 32 字符令牌 |
+| 178 | 设置 → API 页面：令牌、地址、端点、curl 示例、安全边界 | 新增 | 截图 + 复制 |
+| 179 | AI 收集「写入方式」切换，默认 API；提示词 API 版 | 重构 | 提示词测试 3 项 |
+| 180 | 目标地址优先外部可达，回环排最后，附备选地址 | 修复 | meta 显示 10.0.0.142 |
+| 181 | 集成测试统一携带令牌，补跨源 401/200 用例 | 测试 | 256 项 |
+| 182 | 版本 1.55.0，重建容器 | 收尾 | healthy + validate |
+
+## 第 22 批(2026-11-27) — 快捷方式面板恢复分组
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 183 | 恢复按 category 分组：标题 + 图标 + 数量 + 折叠箭头 | 修复 | 6 个分组实测 |
+| 184 | 分组排序：名称 / 数量 / 手动序（customCategoryOrder） | 功能 | 数量排序 MCP 第一 |
+| 185 | 组内排序：customTileOrder 优先，否则拼音名称 | 功能 | 5 项测试 |
+| 186 | 折叠状态持久化；搜索时强制展开并禁用折叠 | 体验 | aria + localStorage |
+| 187 | 设置新增「分组显示：按分组 / 平铺」 | 设置 | 平铺实测 |
+| 188 | cards/list/tiles 三布局 + 暗色 + 390px 适配 | 布局 | 截图 + 无溢出 |
+| 189 | 版本 1.56.0，261 测试 + validate | 收尾 | 重建容器 |
+
+## 第 23 批(2026-11-27) — 卡片设备与描述
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 190 | 数据模型加 `device` / `description`，前端修剪截断、空值不写 | 数据 | 5 项测试 |
+| 191 | 服务端 normalizeLink 保留，API 导入可直接带 | 数据 | server-config 通过 |
+| 192 | 卡片：名称下描述（cards 2 行 / list 1 行 / tiles 隐藏） | 展示 | 截图 |
+| 193 | 地址徽章后加设备标签，磁贴布局保留 | 展示 | 三布局截图 |
+| 194 | 编辑/新增弹窗新增两个字段 | 编辑 | 弹窗实测 |
+| 195 | 扫描器 50+ 服务描述 + device=hostname | 自动化 | descriptionFor 测试 |
+| 196 | `npm run backfill`：只补空缺、备份、原子写、默认预览 | 工具 | 31 条数据实测 |
+| 197 | 设备判定只认回环/本机网卡，路由器 NAS 不误标 | 修复 | 数据核对 |
+| 198 | 版本 1.57.0，266 测试 + validate，重建容器 | 收尾 | healthy |
+
+## 第 24 批(2026-11-27) — 主机注册表
+
+| 轮 | 内容 | 类型 | 验证 |
+|---|---|---|---|
+| 199 | 新增 `HTML/js/hosts.js`：ID 生成、规范化、按主机名/名称查找、幂等迁移 | 数据 | 11 项测试 |
+| 200 | 链接改存 `hostId`，`settings.hosts` 随共享设置同步 | 数据 | config PUT 实测 |
+| 201 | 服务端 `validateSharedConfig` 统一收敛主机与悬空引用 | 数据 | 校验测试 3 项 |
+| 202 | 服务启动自动迁移旧 `device`；扫描合并、`/api/links`、`/api/links/import` 自动登记 | 迁移 | 容器日志 + 接口 |
+| 203 | 设置 → 导航 → 主机：改名、复制 ID、服务清单、合并、删除、从链接补建 | 新增 | CDP 截图 |
+| 204 | 卡片主机标签显示可改名称，悬浮补主机名；编辑弹窗改「主机」+ 候选 | 体验 | 卡片截图 |
+| 205 | 存量数据迁移：31 条 → 1 台主机 / 29 条归属 | 数据 | `npm run hosts:migrate` |
+| 206 | 版本 1.58.0，277 测试 + validate，重建容器 | 收尾 | healthy |
+| 207 | 新增 `HTML/js/link-icons.js`：图标候选链纯函数（auto/service/legacy/letter、代理与在线回退） | 新增 | 7 项测试 |
+| 208 | 新增 `scripts/favicon-service.mjs`：解析 `<link rel="icon">` + 常见路径 + 魔数校验 + 同源重定向 | 新增 | 11 项测试 |
+| 209 | `GET /api/favicon` 同源代理：链接白名单 + 并发去重缓存（成功 6h/失败 10min）+ r 刷新序号 | 新增 | curl 实测 |
+| 210 | 卡片与最近使用改走候选链；`has-icon` 隐藏底层首字母 | 体验 | 31 服务 14 个真实 Logo |
+| 211 | 设置 → 通用偏好：`linkIconMode` 四档 + 重新获取服务图标 | 新增 | CDP |
+| 212 | 新增 `HTML/js/unified-search.js`：主框筛选快捷方式、回车打开首个匹配、面板开关钩子 | 新增 | 6 项测试 |
+| 213 | rail/top-bar/hero 布局合并后强制主框回正常流；搜索框浮标；独立框随模式显隐 | 体验 | CDP 截图 |
+| 214 | 版本 1.59.0，301 测试 + validate，重建容器 | 收尾 | healthy |
+| 215 | 卡片固定高度（--shortcut-height 定值 + 裁剪），描述溢出渐隐 + 悬停自动往返滚动（首次悬停判定 scrollHeight） | 体验 | CDP 截图 |
+| 216 | 链路徽章改右侧竖栏 route-scroll：默认露出约 3 个、悬停显示滚动条；主机徽章固定栏底 | 重构 | DOM 结构调整 |
+| 217 | `sortRouteUrlsByLatency`：延迟升序置顶、未测次之、离线垫底、稳定排序；探测后 refreshAutomaticRoutes 重排 + 徽标显示 ms | 新增 | 3 项测试 |
+| 218 | 「更多」按钮移竖栏顶部；AI 看板按钮贴主体右上；移除右上角 48px 拦截热区 | 体验 | 点偏误触消失 |
+| 219 | 列表/磁贴/移动端布局回退覆盖；reduced-motion 关闭描述滚动 | 兼容 | 三布局 + 768px |
+| 220 | 版本 1.60.0，304 测试 + validate，重建容器 | 收尾 | healthy |
+| 221 | 新增 `HTML/js/service-meta.js`：端口知识库 + 字段白名单 + 敏感字段剥离 + 连接串模板 + 去重键（Node / 浏览器共用） | 新增 | 8 项测试 |
+| 222 | `normalizeLink` / `validateSharedConfig` / `normalizeLinks` 支持 `kind=service` 无 URL 条目；所有类型统一剥离凭据字段 | 安全 | 5 项测试 |
+| 223 | `POST /api/service/inspect`：仅对已登记端口做 TCP 握手探测，目标来自配置/快照，拒绝任意 host/port（防 SSRF） | 新增 | 集成实测 online/offline |
+| 224 | 面板「端口服务」视图标签 + 服务卡片图标；主机页端口服务 chip 可点开详情 | 体验 | 2 项测试 |
+| 225 | `resource-details` 二级详情：监听状态 / 连接命令 / 1Password 凭证引用 / 「不存密码」说明 | 新增 | CDP 截图 |
+| 226 | `scan-local.mjs` 产出端口服务 + AI/MCP 类型；`mergeLinks` 按主机+端口去重 | 新增 | 5 项测试 |
+| 227 | `scan-panel.js` 分类展示与导入；新增「扫描 MCP / Skills 配置」按钮 | 体验 | `/api/catalog/scan` |
+| 228 | AI 收集提示词四类盘点 + 硬性禁止写入凭据 + Skills 发现命令 | 安全 | 4 项测试 |
+| 229 | 版本 1.61.0，325 测试 + validate，重建容器 | 收尾 | healthy |
+| 230 | 卡片左列 `thumb-col`：⋯ 左上角 + 图标 + 主机标识移回左侧主体 | 布局 | CDP 实测 31 卡 |
+| 231 | 线路 chip 文字换行完整显示；延迟右对齐；星标绝对定位；空竖栏隐藏 | 修复 | 88 标签 0 截断 |
+| 232 | 紧凑/极简密度与列表/磁贴/移动端布局适配 | 适配 | 截图 v162 |
+| 233 | 版本 1.62.0，325 测试 + validate，重建容器 | 收尾 | healthy |
+| 234 | 主机标识移到最左 logo 正下方（绝对定位铺宽），内容区顶部对齐 | 布局 | CDP：left 15 / belowLogo ✓ |
+| 235 | 线路标签简化：短标签直显、回环判「本地」，去「局域网 · 本地」叠加 | 文案 | 88 标签 0 复合 0 截断 |
+| 236 | 标签语义回归测试（短标签 / 回环 / 备注保留 / 编号区分） | 测试 | +1 项共 326 |
+| 237 | 版本 1.63.0，326 测试 + validate，重建容器 | 收尾 | healthy |

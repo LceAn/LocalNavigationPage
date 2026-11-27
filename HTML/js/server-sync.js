@@ -41,7 +41,7 @@ function mergeNavigationConfig(base, local, remote) {
 }
 
 (function () {
-    const sharedKeys = ['customCategories', 'customCategoryIcons', 'customCategoryOrder', 'customTileOrder', 'hiddenCatalogKeys', 'networkEnvironments'];
+    const sharedKeys = ['customCategories', 'customCategoryIcons', 'customCategoryOrder', 'customTileOrder', 'hiddenCatalogKeys', 'networkEnvironments', 'hosts'];
     let base = null;
     let busy = false;
     let applying = false;
@@ -57,6 +57,7 @@ function mergeNavigationConfig(base, local, remote) {
     }
     function defaultSharedSetting(key) {
         if (key === 'networkEnvironments') return getDefaultNetworkEnvironments();
+        if (key === 'hosts') return [];
         return ['customCategories', 'customCategoryOrder', 'hiddenCatalogKeys'].includes(key) ? [] : {};
     }
     function snapshot() {
@@ -91,15 +92,31 @@ function mergeNavigationConfig(base, local, remote) {
         if (!Array.isArray(data.links) || !data.revision) throw new Error('服务器配置格式异常');
         return data;
     }
-    async function writeConfig(data, revision) {
+    async function writeConfig(data, revision, allowEmpty = false) {
+        const headers = { 'Content-Type': 'application/json', 'If-Match': revision };
+        // 主动清空全部链接时显式声明，服务端默认拒绝「非空 → 空」的覆盖
+        if (allowEmpty) headers['X-Allow-Empty'] = '1';
         return fetch('api/config', {
-            method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': revision },
+            method: 'PUT', headers,
             body: JSON.stringify(data), signal: AbortSignal.timeout(10000)
         });
     }
+    let readyRetries = 0;
     async function flush() {
         clearTimeout(timer);
         if (busy || !dirty) return;
+        // 初次配置还没落地时 links 可能仍是空数组，直接写回会把服务器清空。
+        // 离线环境最多重试 5 次（约 3 秒）后放弃，改动仍在本地草稿里。
+        if (!window.serverConfigLoaded) {
+            if (readyRetries < 5) {
+                readyRetries += 1;
+                timer = setTimeout(flush, 600);
+            } else {
+                status('未连接服务器 · 修改已存在本机', 'offline');
+            }
+            return;
+        }
+        readyRetries = 0;
         busy = true;
         const saveGeneration = generation;
         const local = snapshot();
@@ -112,11 +129,11 @@ function mergeNavigationConfig(base, local, remote) {
                 payload = mergeNavigationConfig(base || remote, local, remote);
                 revision = remote.revision;
             }
-            let response = await writeConfig(payload, revision);
+            let response = await writeConfig(payload, revision, window.allowEmptyNavigationSave === true);
             if (response.status === 409) {
                 const remote = await readConfig();
                 payload = mergeNavigationConfig(base, local, remote);
-                response = await writeConfig(payload, remote.revision);
+                response = await writeConfig(payload, remote.revision, window.allowEmptyNavigationSave === true);
             }
             if (!response.ok) throw new Error(response.status === 409 ? '其他设备正在更新，草稿已保留，请重试' : '保存暂未完成，草稿已保留，请重试');
             const saved = await response.json();
@@ -124,6 +141,7 @@ function mergeNavigationConfig(base, local, remote) {
             if (generation === saveGeneration) {
                 applySnapshot(persisted);
                 dirty = false;
+                window.allowEmptyNavigationSave = false;
             } else {
                 applySnapshot(mergeNavigationConfig(local, snapshot(), persisted));
             }

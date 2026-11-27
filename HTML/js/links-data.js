@@ -480,6 +480,31 @@ function normalizeLinks(rawLinks) {
             tag: String(link?.tag || ''),
             enabled: link?.enabled !== false
         };
+        // 任何类型的入口都不落盘凭据（AI 收集 / 第三方写入可能夹带）
+        const sensitive = window.ServiceMeta?.SENSITIVE_FIELD_PATTERN;
+        if (sensitive) {
+            for (const key of Object.keys(normalized)) {
+                if (sensitive.test(key)) delete normalized[key];
+            }
+        }
+
+        // 一句话说明 + 主机归属（可选字段，空值不写入以保持数据干净）
+        if (typeof link?.description === 'string' && link.description.trim()) {
+            normalized.description = link.description.trim().slice(0, 120);
+        } else {
+            delete normalized.description;
+        }
+        // 新格式只存 hostId；device 是 1.57 之前的旧字段，由主机表迁移接管
+        if (typeof link?.hostId === 'string' && link.hostId.trim()) {
+            normalized.hostId = link.hostId.trim().slice(0, 40);
+        } else {
+            delete normalized.hostId;
+        }
+        if (typeof link?.device === 'string' && link.device.trim()) {
+            normalized.device = link.device.trim().slice(0, 80);
+        } else {
+            delete normalized.device;
+        }
 
         if (Array.isArray(link?.urls)) {
             normalized.urls = link.urls
@@ -503,6 +528,12 @@ function normalizeLinks(rawLinks) {
                 return null;
             }
         } else if (!Array.isArray(normalized.urls) || normalized.urls.length === 0) {
+            if (normalized.kind === 'service') {
+                // 端口服务：用同一份白名单清洗，剥掉可能随 AI 写入的密码/令牌字段
+                const cleaned = window.ServiceMeta?.sanitizeServiceLink?.(normalized);
+                if (!cleaned) return null;
+                return cleaned;
+            }
             if (!['mcp', 'skill'].includes(normalized.kind) || !String(normalized.copyValue || '').trim()) return null;
         }
 
@@ -512,6 +543,64 @@ function normalizeLinks(rawLinks) {
 
         return normalized;
     }).filter(Boolean);
+}
+
+// ================= 主机注册表 =================
+// 主机与链接解耦：链接只记 hostId，改名只改主机表。老数据的 device 字段仍可只读兜底。
+function getHosts() {
+    const list = getSetting('hosts', []);
+    return Array.isArray(list) ? list : [];
+}
+
+function saveHosts(list) {
+    setSetting('hosts', Array.isArray(list) ? list : []);
+    window.markNavigationDirty?.();
+}
+
+function getLinkHost(link) {
+    if (!window.HostRegistry || !link) return null;
+    return window.HostRegistry.hostForLink(link, getHosts());
+}
+
+function getLinkHostName(link) {
+    const host = getLinkHost(link);
+    if (host) return host.name;
+    return typeof link?.device === 'string' ? link.device : '';
+}
+
+// 按名称（或主机名）取主机，没有就登记一台。编辑弹窗里输入新名字时走这里。
+function ensureHostRecord(name) {
+    const text = String(name || '').trim();
+    if (!text || !window.HostRegistry) return null;
+    const list = getHosts();
+    const { host, created } = window.HostRegistry.ensureHost(list, { name: text, hostname: text });
+    if (created) saveHosts(list);
+    return host;
+}
+
+// 把链接上的旧 device 并进主机表（读取旧备份、导入旧 JSON 后调用）
+function migrateHostsInPlace() {
+    if (!window.HostRegistry) return false;
+    const list = getHosts();
+    const before = JSON.stringify(list);
+    let changed = false;
+    for (const link of links) {
+        if (link.hostId && list.some(host => host.id === link.hostId)) continue;
+        const name = String(link.device || '').trim();
+        if (!name) {
+            if (link.hostId) {
+                delete link.hostId;
+                changed = true;
+            }
+            continue;
+        }
+        const { host } = window.HostRegistry.ensureHost(list, { name, hostname: name });
+        link.hostId = host.id;
+        delete link.device;
+        changed = true;
+    }
+    if (JSON.stringify(list) !== before) saveHosts(list);
+    return changed;
 }
 
 function loadStoredLinks(defaultLinks) {

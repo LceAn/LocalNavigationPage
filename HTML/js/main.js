@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded", function () {
         .then(data => {
             bundledLinks = normalizeLinks(data.links);
             links = window.serverConfigLoaded ? bundledLinks : loadStoredLinks(bundledLinks);
+            migrateHostsInPlace();
             renderLinksByCategory(links);
             renderRecentLinks(links);
             renderLinksInSettingsIfVisible(links);
@@ -77,6 +78,7 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error('加载链接数据失败：', error);
             bundledLinks = normalizeLinks(fallbackLinks);
             links = window.serverConfigLoaded ? bundledLinks : loadStoredLinks(bundledLinks);
+            migrateHostsInPlace();
             renderLinksByCategory(links);
             renderRecentLinks(links);
             renderLinksInSettingsIfVisible(links);
@@ -405,6 +407,9 @@ document.addEventListener("DOMContentLoaded", function () {
         if (targetTab === 'groups') {
             renderCategoriesList();
         }
+        if (targetTab === 'hosts') {
+            window.renderHostsInSettings?.();
+        }
 
         applySettingsSearch();
     }
@@ -651,6 +656,8 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById('edit-name').value = '';
         document.getElementById('edit-category').value = settingsLinkCategory;
         document.getElementById('edit-tag').value = '';
+        const desc0 = document.getElementById('edit-description'); if (desc0) desc0.value = '';
+        const dev0 = document.getElementById('edit-device'); if (dev0) dev0.value = '';
         const rm0 = document.getElementById('edit-remarks'); if (rm0) rm0.value = '';
         document.getElementById('edit-thumbnail').value = '';
         // URL 列表预置一行空地址，新链接可直接填写
@@ -688,6 +695,8 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById('edit-name').value = link.name;
         document.getElementById('edit-category').value = link.category;
         document.getElementById('edit-tag').value = link.tag || '';
+        const desc1 = document.getElementById('edit-description'); if (desc1) desc1.value = link.description || '';
+        const dev1 = document.getElementById('edit-device'); if (dev1) dev1.value = getLinkHostName(link);
         const rm1 = document.getElementById('edit-remarks'); if (rm1) rm1.value = link.remarks || '';
         document.getElementById('edit-thumbnail').value = link.thumbnail || '';
         renderThumbnailPreview(link.thumbnail || '');
@@ -989,6 +998,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const category = document.getElementById('edit-category').value.trim();
         const tag = document.getElementById('edit-tag').value.trim();
         const remarks = (document.getElementById('edit-remarks')?.value || '').trim();
+        const description = (document.getElementById('edit-description')?.value || '').trim();
+        const device = (document.getElementById('edit-device')?.value || '').trim();
         const thumbnail = document.getElementById('edit-thumbnail').value.trim();
 
         // 获取 URL 列表，过滤掉空地址
@@ -1017,6 +1028,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const editingLinkId = window.editingLinkId;
         let savedLinkId = editingLinkId;
+        // 主机：选择已有名称或输入新名称都走 ensureHostRecord；留空表示不归属任何主机
+        const host = device ? ensureHostRecord(device) : null;
         // 获取第一个 URL 用于生成缩略图
         const firstUrl = validUrls[0]?.address || '';
         
@@ -1032,6 +1045,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 links[linkIndex].category = category || '未分类';
                 links[linkIndex].tag = tag;
                 links[linkIndex].remarks = remarks;
+                links[linkIndex].description = description;
+                if (host) links[linkIndex].hostId = host.id;
+                else delete links[linkIndex].hostId;
+                delete links[linkIndex].device;
                 links[linkIndex].thumbnail = thumbnail || (firstUrl ? defaultThumbnailFor(firstUrl) : '');
                 const aiApiKey = (document.getElementById('edit-ai-api-key')?.value || '').trim();
                 if (kind === 'ai' && aiApiKey) links[linkIndex].aiApiKey = aiApiKey;
@@ -1050,6 +1067,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 category: category || '未分类',
                 tag: tag,
                 remarks: remarks,
+                description: description,
+                ...(host ? { hostId: host.id } : {}),
                 thumbnail: thumbnail || (firstUrl ? defaultThumbnailFor(firstUrl) : '')
             };
             const aiApiKeyNew = (document.getElementById('edit-ai-api-key')?.value || '').trim();
@@ -1114,8 +1133,20 @@ document.addEventListener("DOMContentLoaded", function () {
         const datalist = document.getElementById('category-list');
         const categories = getAllCategoryNames(getNavigationItems(links, true));
         datalist.innerHTML = categories.map(c => `<option value="${escapeHTML(c)}">`).join('');
+        updateHostDatalist();
     }
     window.updateCategoryDatalist = updateCategoryDatalist;
+
+    // 主机候选：value 是显示名（可改），label 提示自动登记的主机名
+    function updateHostDatalist() {
+        const datalist = document.getElementById('host-list');
+        if (!datalist) return;
+        datalist.innerHTML = getHosts().map(host => {
+            const label = host.hostname && host.hostname !== host.name ? ` label="${escapeHTML(host.hostname)}"` : '';
+            return `<option value="${escapeHTML(host.name)}"${label}>`;
+        }).join('');
+    }
+    window.updateHostDatalist = updateHostDatalist;
 
     function getPersistentSettingsSnapshot() {
         // 直接返回 lnp:settings 容器（去掉 navigationLinks，因为 links 字段单独导出）
@@ -1431,6 +1462,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (clearLinksBtn) {
         clearLinksBtn.addEventListener('click', () => {
             if (!confirm(`确定要清空全部 ${links.length} 条链接吗？分组名和外观设置将保留。此操作不可恢复！`)) return;
+            // 服务端默认拒绝「非空 → 空」，这里是用户明确要清空，带一次性放行标记
+            window.allowEmptyNavigationSave = true;
             links = [];
             persistLinks();
             restartStatusMonitor();
@@ -1551,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.50.0';
+    const currentVersion = '1.63.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -2073,6 +2106,41 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    // 分组显示：按分类出标题并可折叠；关掉退回单一网格
+    const shortcutGroupingSelect = document.getElementById('shortcut-grouping');
+    if (shortcutGroupingSelect) {
+        const currentGrouping = getSetting('shortcutGrouping', 'grouped') === 'flat' ? 'flat' : 'grouped';
+        shortcutGroupingSelect.value = currentGrouping;
+        shortcutGroupingSelect.addEventListener('change', function () {
+            const grouping = this.value === 'flat' ? 'flat' : 'grouped';
+            setSetting('shortcutGrouping', grouping);
+            renderLinksByCategory(links);
+            showMessage(grouping === 'grouped' ? '快捷方式按分组显示' : '快捷方式改为平铺显示');
+        });
+    }
+
+    // 快捷方式搜索：并入主搜索框 / 保留面板内独立搜索框；合并模式的回车行为
+    {
+        const searchModeSel = document.getElementById('shortcut-search-mode');
+        if (searchModeSel) {
+            searchModeSel.value = getSetting('shortcutSearchMode', 'merged') === 'separate' ? 'separate' : 'merged';
+            searchModeSel.addEventListener('change', () => {
+                setSetting('shortcutSearchMode', searchModeSel.value);
+                window.applyUnifiedSearchMode?.();
+                showMessage(searchModeSel.value === 'merged' ? '快捷方式搜索已并入主搜索框' : '已恢复面板内独立搜索框');
+            });
+        }
+        const enterSel = document.getElementById('shortcut-search-enter');
+        if (enterSel) {
+            enterSel.value = getSetting('shortcutSearchEnter', 'open-first') === 'web' ? 'web' : 'open-first';
+            enterSel.addEventListener('change', () => {
+                setSetting('shortcutSearchEnter', enterSel.value);
+                window.applyUnifiedSearchMode?.();
+                showMessage(enterSel.value === 'web' ? '回车仍执行网页搜索' : '回车打开首个匹配结果');
+            });
+        }
+    }
+
     // 首页布局设置（密度）
     const homeDensitySelect = document.getElementById('home-density-select');
 
@@ -2213,15 +2281,35 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // favicon 提供商切换(即时重渲染)
+    // 链接图标：来源策略 + 在线服务回退 + 重新抓取
     {
+        const iconModeSel = document.getElementById('link-icon-mode');
+        if (iconModeSel) {
+            iconModeSel.value = getSetting('linkIconMode', 'auto');
+            iconModeSel.addEventListener('change', () => {
+                setSetting('linkIconMode', iconModeSel.value);
+                renderLinksByCategory(links);
+                renderRecentLinks(links);
+                const labels = { auto: '服务自身优先', service: '仅服务自身 Logo', legacy: '仅在线服务', letter: '仅首字母方块' };
+                showMessage('链接图标来源：' + (labels[iconModeSel.value] || ''));
+            });
+        }
         const fpSel = document.getElementById('favicon-provider-select');
         if (fpSel) {
             fpSel.value = getSetting('faviconProvider', 'google');
             fpSel.addEventListener('change', () => {
                 setSetting('faviconProvider', fpSel.value);
                 renderLinksByCategory(links);
-                showMessage('favicon 提供商已切换');
+                showMessage('在线图标服务已切换');
+            });
+        }
+        const refreshIconsBtn = document.getElementById('refresh-link-icons');
+        if (refreshIconsBtn) {
+            refreshIconsBtn.addEventListener('click', () => {
+                window.bumpLinkIconCacheBust?.();
+                renderLinksByCategory(links);
+                renderRecentLinks(links);
+                showMessage('已重新获取服务图标');
             });
         }
     }

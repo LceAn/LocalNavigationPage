@@ -371,7 +371,11 @@ test('CLI --merge: 目标文件损坏时中止且一字不动；可用时只追�
         const merged = run();
         assert.equal(merged.status, 0, merged.stderr);
         const doc = JSON.parse(await readFile(target, 'utf8'));
-        assert.deepEqual(doc.settings, { customCategories: ['保留'] });
+        assert.deepEqual(doc.settings.customCategories, ['保留']);
+        // 扫描结果按主机名登记成主机，设置里的其他内容不受影响
+        assert.equal(doc.settings.hosts.length, 1);
+        assert.equal(doc.settings.hosts[0].hostname, doc.settings.hosts[0].name);
+        assert.ok(doc.links.slice(1).every(link => link.hostId === doc.settings.hosts[0].id), '新链接都归属这台主机');
         assert.equal(doc.links[0].name, '原有');
         assert.ok(doc.links.length >= 2, '扫描到的服务应追加进去');
         assert.ok(doc.links.slice(1).every(link => link.ID > 5), '新 ID 接着原最大值排');

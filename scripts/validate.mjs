@@ -52,7 +52,10 @@ function validateLinks(relativePath) {
     const addresses = Array.isArray(link.urls)
       ? link.urls.map(item => item?.address)
       : [link.url];
-    if (!addresses.some(Boolean)) errors.push(`${label}: 缺少 url 或 urls`);
+    // 端口服务与纯命令型目录入口没有网页地址，用 port / copyValue 作标识
+    const isPortService = link.kind === 'service' && Number.isInteger(link.port) && link.port > 0 && link.port <= 65535;
+    const isResource = ['mcp', 'skill'].includes(link.kind) && String(link.copyValue || '').trim();
+    if (!addresses.some(Boolean) && !isPortService && !isResource) errors.push(`${label}: 缺少 url 或 urls`);
     for (const address of addresses.filter(Boolean)) {
       try {
         const parsed = new URL(address);

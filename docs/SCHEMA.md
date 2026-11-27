@@ -17,7 +17,46 @@
 | `urls[].address` | string | ✓ | 地址,强制 http/https/mailto/tel/ftp/file 白名单 |
 | `urls[].label` | string | – | 地址标签(如「内网」「公网」;含关键词会参与网络类型判定) |
 | `urls[].priority` | number | – | 优先级,小的为首选 |
-| `thumbnail` | string | – | 缩略图 URL;内网地址留空走首字母 + favicon |
+| `description` | string | – | 一句话说明(≤120 字),卡片名称下方最多两行;磁贴布局不显示 |
+| `hostId` | string | – | 所属主机 ID，指向 `settings.hosts[].id`；卡片显示主机名称，改名不影响关联 |
+| `device` | string | – | 旧字段（≤80 字），1.58 之前存主机名；读取时作为主机匹配兜底，写入时由服务端迁移为 `hostId` |
+| `thumbnail` | string | – | 缩略图 / 自定义图标 URL（手动填写优先级最高）；`s0.wp.com` 自动截图仅作为公网回退 |
+| `kind` | string | – | `site` / `service` / `ai` / `mcp` / `skill`；`service` 为端口服务，见下表 |
+
+### 端口服务（`kind: "service"`）
+
+表示 MySQL、SSH、Redis 这类**没有网页地址**的监听端口。与网页入口共用 `links` 数组、
+`settings.hosts` 主机注册表、`revision` 同步与 `POST /api/links/import`，不需要第二份数据文件。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `port` | number | ✓ | 1–65535 整数；与 `hostId` + `protocol` 组成去重键 |
+| `protocol` | string | – | `tcp`（默认）/ `udp` |
+| `service` | string | – | 服务标识，如 `mysql` / `ssh` / `redis`；缺省按端口知识库推断 |
+| `listen` | string | – | 收集时记录的绑定地址，如 `0.0.0.0` / `127.0.0.1` |
+| `processName` | string | – | 进程线索（非敏感） |
+| `source` | string | – | `scan` / `ai` / `manual`，谁发现的 |
+| `state` | string | – | `listen` / `online` / `offline` / `unknown` |
+| `lastSeen` | string | – | 最后发现时间（ISO） |
+| `credentialRef` | string | – | **外部密码管理器引用**（1Password / Bitwarden 深链，或 https URL），只做链接展示 |
+| `credentialHint` | string | – | 非敏感提示，如「账号 root」「条目名 prod-db」 |
+
+**安全约定（重要）**：这个内部系统可能被局域网内任意设备打开，因此**不提供任何密码字段**。
+`normalizeLink` / `validateSharedConfig` / 浏览器 `normalizeLinks` 只保留白名单字段，
+`password` / `token` / `apiKey` / `secret` / `privateKey` 等键一律剥离；AI 收集提示词也硬性禁止写入凭据。
+详情弹窗的「连接命令」只有 `<用户名>` 等占位符，`POST /api/service/inspect` 只对**已登记条目**做 TCP 握手
+（不读取 banner、不接受任意 host/port，防 SSRF）。
+
+## hosts(主机注册表，`settings.hosts`)
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` | string | ✓ | `h_` + 8 位；链接只认它，改名不变 |
+| `name` | string | ✓ | 显示名称，可改成「主力台式机」等；≤40 字 |
+| `hostname` | string | – | 扫描时自动登记的主机名（如 `DESKTOP-70HO5SO`），作为再扫描时的匹配依据；≤80 字 |
+| `createdAt` / `updatedAt` | string | – | ISO 时间戳 |
+
+同一主机名重复出现会复用同一条记录；改名后仍能按 `hostname` 找回。确实出现两条记录时，用设置里的「合并到…」把服务转过去再删除空壳。旧的 `device` 字符串在服务启动、`npm run hosts:migrate` 或设置页「从链接补建」时自动登记成主机。
 
 ### 网络类型判定(getUrlChoiceMeta)
 
@@ -61,6 +100,10 @@
 | `groupSortMode` | string | `name` / `count` / `custom` |
 | `customCategoryOrder` | array | 手动分组排序的分组名顺序 |
 | `customTileOrder` | object | 首页磁贴手动排序(按分组名 → ID 数组) |
+| `linkIconMode` | string | 卡片图标来源：`auto`(默认，服务自身 Logo 优先) / `service`(仅服务自身) / `legacy`(旧行为) / `letter`(仅首字母) |
+| `faviconProvider` | string | 在线图标回退服务：`google` / `duckduckgo`（仅公网域名，服务自身取不到时使用） |
+| `shortcutSearchMode` | string | 快捷方式搜索框：`merged`(并入首页主搜索框，默认) / `separate`(面板内独立) |
+| `shortcutSearchEnter` | string | 合并模式回车行为：`open-first`(打开首个匹配，默认) / `web`(仍搜网页) |
 | `defaultExpandFirst` | boolean | 加载后滚动定位到首个分组 |
 | `siteTitle` | string | 自定义站点标题(默认「我的导航」) |
 | `topButtonSettings` | object | 顶栏按钮配置(system 开关 + customButtons 数组) |

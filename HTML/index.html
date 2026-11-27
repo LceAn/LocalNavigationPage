@@ -14,17 +14,17 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.50.0">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.50.0">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.50.0">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.63.0">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.63.0">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.63.0">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.63.0">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.50.0">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.50.0">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.50.0">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.50.0">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.50.0">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.63.0">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.63.0">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.63.0">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.63.0">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.63.0">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.63.0">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
@@ -32,7 +32,7 @@
     <link rel="dns-prefetch" href="https://www.google.com">
     <meta name="theme-color" content="#5D5FEF">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F172A">
-    <link rel="manifest" href="manifest.webmanifest?v=1.50.0">
+    <link rel="manifest" href="manifest.webmanifest?v=1.63.0">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
 </head>
@@ -197,6 +197,7 @@
         <div class="search-container-wrapper">
             <!-- 搜索框和按钮 -->
             <div class="search-container">
+                <span class="search-mode-badge" aria-hidden="true">筛选快捷方式</span>
                 <input type="text" id="search-input" placeholder="输入搜索词，/引擎名 可指定引擎" aria-label="网页搜索" autocomplete="off">
                 <div class="search-buttons">
                     <button class="search-button" data-engine="百度">百度</button>
@@ -269,6 +270,10 @@
                     <button class="tab-button" role="tab" data-tab="groups">
                         <i class="ri-folder-settings-line" aria-hidden="true"></i>
                         <span class="tab-button-text"><span>分组</span></span>
+                    </button>
+                    <button class="tab-button" role="tab" data-tab="hosts">
+                        <i class="ri-server-line" aria-hidden="true"></i>
+                        <span class="tab-button-text"><span>主机</span></span>
                     </button>
                     <button class="tab-button" role="tab" data-tab="search">
                         <i class="ri-search-line" aria-hidden="true"></i>
@@ -357,6 +362,10 @@
                     <button class="tab-button" role="tab" data-tab="server">
                         <i class="ri-server-line" aria-hidden="true"></i>
                         <span class="tab-button-text"><span>服务</span></span>
+                    </button>
+                    <button class="tab-button" role="tab" data-tab="api">
+                        <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+                        <span class="tab-button-text"><span>API</span></span>
                     </button>
                     <button class="tab-button" role="tab" data-tab="about">
                         <i class="ri-information-line" aria-hidden="true"></i>
@@ -462,6 +471,28 @@
                                             </datalist>
                                         </div>
                                     </div>
+                                    <div class="form-item full-width">
+                                        <label for="edit-description">
+                                            <i class="ri-file-text-line"></i>
+                                            <span>描述</span>
+                                        </label>
+                                        <div class="input-wrapper">
+                                            <i class="ri-file-text-line input-icon"></i>
+                                            <input type="text" id="edit-description" name="edit-description" maxlength="60" placeholder="一句话说明用途，如「自托管 Git 服务」">
+                                        </div>
+                                    </div>
+                                    <div class="form-item full-width">
+                                        <label for="edit-device">
+                                            <i class="ri-computer-line"></i>
+                                            <span>主机</span>
+                                        </label>
+                                        <div class="input-wrapper">
+                                            <i class="ri-computer-line input-icon"></i>
+                                            <input type="text" id="edit-device" name="edit-device" maxlength="40" list="host-list" autocomplete="off" placeholder="如 主力台式机；留空表示不指定">
+                                            <datalist id="host-list"></datalist>
+                                        </div>
+                                        <small class="form-hint">服务跑在哪台机器上。可选择已登记的主机，或输入新名称自动登记；改名在 设置 → 导航 → 主机。</small>
+                                    </div>
                                     <div class="form-item">
                                         <label for="edit-tag">
                                             <i class="ri-price-tag-3-line"></i>
@@ -558,6 +589,47 @@
                             </button>
                         </div>
                         <div class="categories-list" id="categories-list"></div>
+                    </div>
+                </div>
+
+                <!-- 主机标签页：哪些服务跑在哪台设备上 -->
+                <div class="tab-content" id="hosts-tab">
+                    <div class="tab-header">
+                        <i class="ri-server-line"></i>
+                        <div>
+                            <h3>主机</h3>
+                            <p>哪些服务跑在哪台设备上；名称可改，关联不变</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-section" data-section-id="nav.hosts">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-computer-line"></i>
+                                <span>主机清单</span>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            <p class="form-hint">链接只记主机的唯一 ID，不记名称。所以把「DESKTOP-70HO5SO」改成「主力台式机」，服务不会脱钩。扫描和 AI 收集会按主机名自动登记，也可以手动添加。</p>
+                            <div class="hosts-toolbar">
+                                <button class="btn-secondary" id="host-add-btn" type="button">
+                                    <i class="ri-add-line" aria-hidden="true"></i>
+                                    <span>添加主机</span>
+                                </button>
+                                <button class="btn-secondary" id="host-sync-btn" type="button" title="把旧数据里的设备名补登记成主机">
+                                    <i class="ri-refresh-line" aria-hidden="true"></i>
+                                    <span>从链接补建</span>
+                                </button>
+                                <span class="hosts-count" id="hosts-sync-count" aria-live="polite"></span>
+                            </div>
+                            <div class="hosts-list" id="hosts-list"></div>
+                            <div class="hosts-empty" id="hosts-empty" hidden>
+                                <div class="empty-icon"><i class="ri-computer-line" aria-hidden="true"></i></div>
+                                <p>还没有登记主机</p>
+                                <span>扫描本机服务，或点「添加主机」手动建一台</span>
+                            </div>
+                            <p class="form-hint hosts-unassigned" id="hosts-unassigned"></p>
+                        </div>
                     </div>
                 </div>
                 
@@ -760,14 +832,34 @@
                     <div class="section-content">
                         <div class="option-item">
                             <div class="option-header">
+                                <i class="ri-focus-3-line"></i>
+                                <span>链接图标来源</span>
+                            </div>
+                            <select id="link-icon-mode" class="format-select">
+                                <option value="auto">服务自身优先（推荐）</option>
+                                <option value="service">仅服务自身 Logo</option>
+                                <option value="legacy">仅在线截图 / 图标服务</option>
+                                <option value="letter">仅首字母方块</option>
+                            </select>
+                        </div>
+                        <div class="option-item">
+                            <div class="option-header">
                                 <i class="ri-global-line"></i>
-                                <span>图标解析服务（google 不可达时切 duckduckgo）</span>
+                                <span>在线图标服务（取不到服务自身 Logo 时回退）</span>
                             </div>
                             <select id="favicon-provider-select" class="format-select">
                                 <option value="google" selected>Google S2</option>
                                 <option value="duckduckgo">DuckDuckGo</option>
                             </select>
                         </div>
+                        <div class="option-item">
+                            <div class="option-header">
+                                <i class="ri-refresh-line"></i>
+                                <span>图标缓存</span>
+                            </div>
+                            <button type="button" id="refresh-link-icons" class="btn-secondary">重新获取服务图标</button>
+                        </div>
+                        <p class="form-hint">「服务自身优先」由本机服务端直接读取目标服务声明的 favicon，内网 / Tailscale 服务也能显示自己的 Logo，不经第三方；仅当服务不提供图标时才回退到在线服务或首字母。Google S2 不可达时可切 DuckDuckGo。</p>
                         <div class="option-item">
                             <div class="option-header">
                                 <i class="ri-translate-2"></i>
@@ -927,8 +1019,38 @@
                                         <option value="plain">无框</option>
                                     </select>
                                 </div>
+                                <div class="option-item">
+                                    <div class="option-header">
+                                        <i class="ri-folder-2-line"></i>
+                                        <span>分组显示</span>
+                                    </div>
+                                    <select id="shortcut-grouping" class="format-select">
+                                        <option value="grouped">按分组（标题 + 折叠）</option>
+                                        <option value="flat">平铺（不分组）</option>
+                                    </select>
+                                </div>
+                                <div class="option-item">
+                                    <div class="option-header">
+                                        <i class="ri-search-line"></i>
+                                        <span>快捷方式搜索框</span>
+                                    </div>
+                                    <select id="shortcut-search-mode" class="format-select">
+                                        <option value="merged">并入首页主搜索框（推荐）</option>
+                                        <option value="separate">面板内独立搜索框</option>
+                                    </select>
+                                </div>
+                                <div class="option-item">
+                                    <div class="option-header">
+                                        <i class="ri-corner-down-left-line"></i>
+                                        <span>合并模式下按回车</span>
+                                    </div>
+                                    <select id="shortcut-search-enter" class="format-select">
+                                        <option value="open-first">打开首个匹配的快捷方式</option>
+                                        <option value="web">仍执行网页搜索</option>
+                                    </select>
+                                </div>
                             </div>
-                            <p class="form-hint">紧凑列表适合入口较多时快速扫读；图标磁贴更接近手机桌面；无框材质会去掉面板底色与描边，只保留卡片本身。</p>
+                            <p class="form-hint">紧凑列表适合入口较多时快速扫读；图标磁贴更接近手机桌面；无框材质会去掉面板底色与描边，只保留卡片本身。搜索框并入主搜索框后，面板打开时直接在顶部输入即可筛选，不再出现第二个搜索框；Shift + 回车或点击引擎按钮仍可网页搜索。</p>
                         </div>
                     </div>
 
@@ -1986,11 +2108,19 @@
                             </div>
 
                             <div class="scan-mode-panel" id="scan-panel-script" data-scan-panel="script" role="tabpanel" aria-labelledby="scan-mode-script">
-                                <p class="form-hint">在导航服务器上自动发现监听端口（netstat / Docker / 进程名三层识别），按「本地 / 局域网 / Tailscale」生成多地址入口，勾选后导入。需要在运行服务的设备上执行。</p>
+                                <p class="form-hint">自动发现监听端口：<b>网页服务</b>、<b>端口服务</b>（MySQL / SSH / Redis 等）、<b>AI</b>、<b>MCP</b> 都会分类收集；端口服务进入面板的「端口服务」视图，点卡片可看监听与连接信息。凭证只保存 1Password 等外部引用，<b>不存密码</b>。</p>
+                                <div class="scan-container-hint" id="scan-container-hint" hidden>
+                                    <i class="ri-information-line" aria-hidden="true"></i>
+                                    <span>当前是 Docker 实例，端口扫描只能看到容器内部（一般是它自己）。要收集宿主机上的服务，请用 <b>AI 收集</b>，或在宿主机执行 <code>npm run scan -- --merge</code> —— 会自动写入本容器的数据目录。</span>
+                                </div>
                                 <div class="scan-panel-actions">
                                     <button class="btn-primary" id="scan-local-btn" type="button">
                                         <i class="ri-radar-line" aria-hidden="true"></i>
                                         <span>扫描本机服务</span>
+                                    </button>
+                                    <button class="btn-secondary" id="scan-catalog-btn" type="button" title="扫描本机 MCP 配置与 Skills 目录，收录到 MCP / Skills 视图">
+                                        <i class="ri-node-tree" aria-hidden="true"></i>
+                                        <span>扫描 MCP / Skills 配置</span>
                                     </button>
                                     <label class="toggle-switch scan-probe-toggle" title="HTTP 探测页面标题，服务名更准确，耗时约半分钟">
                                         <input type="checkbox" id="scan-probe-toggle">
@@ -2002,7 +2132,14 @@
                             </div>
 
                             <div class="scan-mode-panel" id="scan-panel-ai" data-scan-panel="ai" role="tabpanel" aria-labelledby="scan-mode-ai" hidden>
-                                <p class="form-hint">把下面这段提示词整段复制，丢给 Claude Code、Codex、Cursor 等<b>能执行命令、能写本地文件</b>的 AI。它会自己盘点端口、识别服务，直接合并进 <code>HTML/data/links.json</code>，完成后刷新页面即可。纯聊天窗口无法完成。</p>
+                                <p class="form-hint">把下面这段提示词整段复制，丢给 Claude Code、Codex、Cursor 等<b>能执行命令、能联网</b>的 AI。默认通过 API 回传，AI 不需要碰服务器上的文件，在别的电脑上扫描也能写进来。</p>
+                                <div class="ai-collect-mode">
+                                    <span class="ai-mode-label">写入方式</span>
+                                    <div class="segmented" id="ai-collect-mode" role="radiogroup" aria-label="AI 收集写入方式">
+                                        <button type="button" role="radio" data-write="api" aria-checked="true">API 写入</button>
+                                        <button type="button" role="radio" data-write="file" aria-checked="false">本地文件</button>
+                                    </div>
+                                </div>
                                 <div class="ai-prompt-card">
                                     <div class="ai-prompt-head">
                                         <span class="ai-prompt-title"><i class="ri-sparkling-2-line" aria-hidden="true"></i>收集提示词</span>
@@ -2023,7 +2160,7 @@
                                 <ol class="ai-collect-steps">
                                     <li><b>复制</b><span>整段带走，不用改路径</span></li>
                                     <li><b>交给 AI</b><span>粘贴进能读写本机文件的对话框</span></li>
-                                    <li><b>刷新页面</b><span>写回 links.json 后立即生效</span></li>
+                                    <li><b>刷新页面</b><span>回传后刷新即可生效</span></li>
                                 </ol>
                             </div>
                         </div>
@@ -2204,6 +2341,103 @@
 
                 </div>
 
+                <!-- API：外部脚本 / AI 通过 HTTP 写入 -->
+                <div class="tab-content" id="api-tab">
+                    <div class="tab-header">
+                        <i class="ri-code-s-slash-line"></i>
+                        <div>
+                            <h3>API</h3>
+                            <p>外部脚本与 AI 通过 HTTP 写入服务清单；不需要访问数据文件，任何设备都能回传</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-section" data-section-id="api.token">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-key-2-line"></i>
+                                <span>访问令牌</span>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            <p class="form-hint">写接口需要 <code>Authorization: Bearer &lt;token&gt;</code>。令牌等同写入权限，只发给可信的 AI 或脚本；怀疑泄露就重置。</p>
+                            <div class="api-token-row">
+                                <code id="api-token-value" class="api-token-value">••••••••••••</code>
+                                <button class="btn-secondary" id="api-token-reveal" type="button">
+                                    <i class="ri-eye-line" aria-hidden="true"></i><span>显示</span>
+                                </button>
+                                <button class="btn-secondary" id="api-token-copy" type="button">
+                                    <i class="ri-file-copy-line" aria-hidden="true"></i><span>复制</span>
+                                </button>
+                                <button class="btn-secondary" id="api-token-rotate" type="button">
+                                    <i class="ri-refresh-line" aria-hidden="true"></i><span>重置</span>
+                                </button>
+                            </div>
+                            <p class="form-hint api-token-meta" id="api-token-meta"></p>
+                        </div>
+                    </div>
+
+                    <div class="settings-section" data-section-id="api.base">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-link"></i>
+                                <span>服务地址</span>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            <p class="form-hint">其他设备上的 AI 用其中任意一个地址都能写入；局域网 / Tailscale 地址来自宿主机快照。</p>
+                            <div id="api-base-list" class="api-base-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="settings-section" data-section-id="api.endpoints">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-list-check-2"></i>
+                                <span>端点</span>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            <div id="api-endpoint-list" class="api-endpoint-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="settings-section" data-section-id="api.example">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-terminal-box-line"></i>
+                                <span>调用示例</span>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            <p class="form-hint">服务清单先存成 JSON，再整批导入；服务端负责去重、分配 ID 与原子写入，重复调用不会产生重复条目。</p>
+                            <pre class="api-example" id="api-example" tabindex="0"></pre>
+                            <div class="api-example-actions">
+                                <button class="btn-primary" id="api-example-copy" type="button">
+                                    <i class="ri-file-copy-line" aria-hidden="true"></i><span>复制示例</span>
+                                </button>
+                                <button class="btn-secondary" id="api-open-ai" type="button">
+                                    <i class="ri-sparkling-2-line" aria-hidden="true"></i><span>去 AI 收集</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-section" data-section-id="api.security">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-shield-keyhole-line"></i>
+                                <span>安全边界</span>
+                            </div>
+                        </div>
+                        <div class="section-content">
+                            <div class="scan-container-hint">
+                                <i class="ri-information-line" aria-hidden="true"></i>
+                                <span>令牌只保护写接口；读接口（<code>GET /api/links</code>、<code>GET /api/config</code>）仍然开放。导航页本身没有登录，能打开页面的人就能在设置里看到令牌——只适合局域网 / Tailscale 内使用，不要直接暴露到公网。需要公网访问时请前置带认证的反向代理。</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 网络与选路 -->
                 <div class="tab-content" id="network-tab">
                     <div class="tab-header">
@@ -2264,7 +2498,7 @@
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.50.0</span></span>
+                                <span class="about-version">v<span id="current-version">1.63.0</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
@@ -2339,7 +2573,7 @@
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>230 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>326 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2393,29 +2627,35 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.50.0" defer></script>
-<script src="js/links-data.js?v=1.50.0" defer></script>
-<script src="js/ai-models.js?v=1.50.0" defer></script>
-<script src="js/scan-panel.js?v=1.50.0" defer></script>
-<script src="js/server-panel.js?v=1.50.0" defer></script>
-<script src="js/network-environments.js?v=1.50.0" defer></script>
-<script src="js/navigation.js?v=1.50.0" defer></script>
-<script src="js/server-sync.js?v=1.50.0" defer></script>
-<script src="js/catalog.js?v=1.50.0" defer></script>
-<script src="js/resource-details.js?v=1.50.0" defer></script>
-<script src="js/home-render.js?v=1.50.0" defer></script>
-<script src="js/settings-links.js?v=1.50.0" defer></script>
-<script src="js/weather-effects.js?v=1.50.0" defer></script>
-<script src="js/display.js?v=1.50.0" defer></script>
-<script src="js/search-engines.js?v=1.50.0" defer></script>
-<script src="js/launcher.js?v=1.50.0" defer></script>
-<script src="js/main.js?v=1.50.0" defer></script>
-<script src="js/ai-collect-prompt.js?v=1.50.0" defer></script>
-<script src="js/ai-collect.js?v=1.50.0" defer></script>
-<script src="js/interaction-settings.js?v=1.50.0" defer></script>
-<script src="js/ambient-particles.js?v=1.50.0" defer></script>
-<script src="js/atmosphere-settings.js?v=1.50.0" defer></script>
-<script src="js/toolbar.js?v=1.50.0" defer></script>
-<script src="js/darkMode.js?v=1.50.0" defer></script>
+<script src="js/storage.js?v=1.63.0" defer></script>
+<script src="js/hosts.js?v=1.63.0" defer></script>
+<script src="js/service-meta.js?v=1.63.0" defer></script>
+<script src="js/links-data.js?v=1.63.0" defer></script>
+<script src="js/link-icons.js?v=1.63.0" defer></script>
+<script src="js/ai-models.js?v=1.63.0" defer></script>
+<script src="js/scan-panel.js?v=1.63.0" defer></script>
+<script src="js/server-panel.js?v=1.63.0" defer></script>
+<script src="js/api-panel.js?v=1.63.0" defer></script>
+<script src="js/network-environments.js?v=1.63.0" defer></script>
+<script src="js/navigation.js?v=1.63.0" defer></script>
+<script src="js/unified-search.js?v=1.63.0" defer></script>
+<script src="js/server-sync.js?v=1.63.0" defer></script>
+<script src="js/catalog.js?v=1.63.0" defer></script>
+<script src="js/resource-details.js?v=1.63.0" defer></script>
+<script src="js/home-render.js?v=1.63.0" defer></script>
+<script src="js/settings-links.js?v=1.63.0" defer></script>
+<script src="js/hosts-settings.js?v=1.63.0" defer></script>
+<script src="js/weather-effects.js?v=1.63.0" defer></script>
+<script src="js/display.js?v=1.63.0" defer></script>
+<script src="js/search-engines.js?v=1.63.0" defer></script>
+<script src="js/launcher.js?v=1.63.0" defer></script>
+<script src="js/main.js?v=1.63.0" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.63.0" defer></script>
+<script src="js/ai-collect.js?v=1.63.0" defer></script>
+<script src="js/interaction-settings.js?v=1.63.0" defer></script>
+<script src="js/ambient-particles.js?v=1.63.0" defer></script>
+<script src="js/atmosphere-settings.js?v=1.63.0" defer></script>
+<script src="js/toolbar.js?v=1.63.0" defer></script>
+<script src="js/darkMode.js?v=1.63.0" defer></script>
 </body>
 </html>

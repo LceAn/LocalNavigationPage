@@ -13,14 +13,21 @@
 import { configRevision, readConfigFile, readJsonFile, writeConfigFile, validateSharedConfig } from './config-store.mjs';
 import { createCatalogService } from './catalog-service.mjs';
 import { scanLocalServices } from './scan-local.mjs';
-import { networkInterfaces } from 'node:os';
+import { parseHostHeader } from './host-network.mjs';
+import { isContainerGatewayIp } from './net-rules.mjs';
+import { loadOrCreateToken, rotateToken, tokenMatches, extractToken } from './api-token.mjs';
+import { ensureHost, findHost, migrateHostRegistry, normalizeHosts } from './hosts.mjs';
+import { isServiceLink, normalizeServiceLink, serviceIdentity } from './service-meta.mjs';
+import { faviconCacheKey, isAllowedFaviconTarget, originOf, registeredOrigins, resolveServiceIcon, rewriteLoopbackTarget } from './favicon-service.mjs';
+import { networkInterfaces, hostname } from 'node:os';
+import { connect } from 'node:net';
 import { writeFile, mkdir, copyFile, constants } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { stat, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, normalize, resolve, relative, isAbsolute, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync, readFileSync } from 'node:fs';
 import { format } from 'node:util';
 
 // 设置了 LNP_LOG_FILE 时（scripts/manage.mjs 和登录自启脚本都以隐藏窗口启动本服务），没有控制台可写：
@@ -48,6 +55,8 @@ const dataRoot = resolve(process.env.LNP_DATA_DIR || join(root, 'data'));
 const linksJsonPath = join(dataRoot, 'links.json');
 const blockedIpsPath = join(dataRoot, 'blocked-ips.json');
 const catalogService = createCatalogService({ dataRoot, defaultCatalogPath: join(root, 'data/catalog.json.default') });
+// 写接口令牌：外部 AI / 脚本带 Authorization: Bearer <token> 即可写入，不需要文件权限
+let apiToken = loadOrCreateToken(dataRoot);
 
 const portArgument = process.argv[2];
 const port = portArgument === undefined ? 8080 : Number(portArgument);
@@ -57,6 +66,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   flushThenExit(2);
 }
 const bindHost = process.env.SERVE_HOST || '::';
+// 容器实例：网卡是 Docker 网桥，不能把 172.x 当成对外地址
+const isContainer = process.env.LNP_CONTAINER === '1' || existsSync('/.dockerenv');
 
 // Docker 镜像只带运行必需的文件，可能没有 package.json；读不到时报告 unknown，不让接口 500
 async function packageVersion() {
@@ -94,9 +105,29 @@ async function loadLinks() {
   } catch (error) { throw new Error('读取链接配置失败: ' + error.message); }
 }
 
-async function saveLinks(links) {
+async function saveLinks(links, hosts) {
   const doc = await readConfigFile(linksJsonPath);
-  await writeConfigFile(linksJsonPath, { ...doc, links });
+  const next = { ...doc, links };
+  if (Array.isArray(hosts)) next.settings = { ...(doc.settings || {}), hosts };
+  await writeConfigFile(linksJsonPath, next);
+}
+
+// 写接口统一的主机关联：带有效 hostId 就清掉旧 device；只有 device 的按主机名补建主机。
+function attachHost(hosts, link) {
+  if (!link) return link;
+  const existing = typeof link.hostId === 'string' ? findHost(hosts, { id: link.hostId }) : null;
+  if (existing) {
+    link.hostId = existing.id;
+    delete link.device;
+    return link;
+  }
+  delete link.hostId;
+  const device = String(link.device || '').trim().slice(0, 80);
+  if (!device) return link;
+  const { host } = ensureHost(hosts, { name: device, hostname: device });
+  link.hostId = host.id;
+  delete link.device;
+  return link;
 }
 
 function isValidUrl(u) {
@@ -106,8 +137,32 @@ function isValidUrl(u) {
   } catch { return false; }
 }
 
+// 只做 TCP 三次握手，超时 900ms；不发送任何数据，也不读取 banner。
+function tcpProbe(host, port, timeoutMs = 900) {
+  return new Promise(resolve => {
+    const start = Date.now();
+    let done = false;
+    let socket;
+    const finish = ok => {
+      if (done) return;
+      done = true;
+      try { socket?.destroy(); } catch { /* 已断开 */ }
+      resolve(ok ? Math.max(1, Date.now() - start) : null);
+    };
+    try { socket = connect({ host, port }); }
+    catch { finish(false); return; }
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
 function normalizeLink(input) {
   if (!input || typeof input !== 'object') return null;
+  // 端口服务（MySQL / SSH / Redis…）没有网页地址：走独立白名单，
+  // normalizeServiceLink 只返回允许字段，password / token / secret 之类一律丢弃。
+  if (input.kind === 'service') return normalizeServiceLink(input);
   const name = String(input.name || '').trim();
   const urls = Array.isArray(input.urls) ? input.urls : null;
   if (urls && urls.some(item => !item || !isValidUrl(item.address))) return null;
@@ -120,6 +175,10 @@ function normalizeLink(input) {
     ...(input.copyValue !== undefined ? { copyValue: String(input.copyValue) } : {}),
     ...(input.catalogKey !== undefined ? { catalogKey: String(input.catalogKey) } : {}),
     ...(input.remarks !== undefined ? { remarks: String(input.remarks) } : {}),
+    // 卡片上的一句话说明与运行设备（API 导入 / AI 收集会带）
+    ...(input.description !== undefined ? { description: String(input.description).slice(0, 120) } : {}),
+    ...(input.device !== undefined ? { device: String(input.device).slice(0, 80) } : {}),
+    ...(input.hostId !== undefined ? { hostId: String(input.hostId).slice(0, 40) } : {}),
     ...(input.kind !== undefined ? { kind: String(input.kind) } : {}),
     ...(input.enabled !== undefined ? { enabled: input.enabled !== false } : {}),
     category: String(input.category || '未分类').trim() || '未分类',
@@ -154,9 +213,66 @@ function readBody(req) {
   });
 }
 
+// ================= 服务自身 Logo 代理 =================
+// 同一 origin 的并发请求只抓一次；成功缓存 6h、失败缓存 10min，避免离线服务被反复探测。
+// r 参数（前端「重新获取图标」时递增）参与 key，点一次只重抓一次，而不是每次渲染都重抓。
+const faviconCache = new Map();
+const FAVICON_TTL_OK = 6 * 60 * 60 * 1000;
+const FAVICON_TTL_FAIL = 10 * 60 * 1000;
+const FAVICON_CACHE_LIMIT = 300;
+
+async function serveFavicon(res, target, bust, selfHost) {
+  let origins;
+  try { origins = registeredOrigins(await loadLinks()); }
+  catch (error) { json(res, 500, { error: '读取链接配置失败: ' + error.message }); return; }
+  // 白名单是关键安全边界：只允许配置里已登记的服务，且不能是导航页自己。
+  // 浏览器选的首选地址可能是 127.0.0.1，而代理在服务端（容器里回环是容器自己）：
+  // 先把回环目标改写成同端口、已登记的非回环地址，再校验与缓存。
+  const resolvedTarget = rewriteLoopbackTarget(target, origins);
+  if (!isAllowedFaviconTarget(resolvedTarget, origins, [selfHost])) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('favicon target not allowed');
+    return;
+  }
+  const key = faviconCacheKey(originOf(resolvedTarget)) + (bust ? ':' + String(bust).slice(0, 20) : '');
+  let entry = faviconCache.get(key);
+  const ttl = entry && !entry.pending ? (entry.result ? FAVICON_TTL_OK : FAVICON_TTL_FAIL) : Infinity;
+  if (entry && Date.now() - entry.at > ttl) { faviconCache.delete(key); entry = null; }
+
+  let result;
+  if (entry) {
+    result = await (entry.pending || Promise.resolve(entry.result));
+  } else {
+    const pending = resolveServiceIcon(resolvedTarget, { origins, blockedHosts: [selfHost] });
+    faviconCache.set(key, { at: Date.now(), pending });
+    try { result = await pending; } catch { result = null; }
+    faviconCache.set(key, { at: Date.now(), result });
+    if (faviconCache.size > FAVICON_CACHE_LIMIT) {
+      [...faviconCache.keys()].slice(0, Math.floor(FAVICON_CACHE_LIMIT / 2)).forEach(item => faviconCache.delete(item));
+    }
+  }
+  if (!result) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('no favicon');
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': result.contentType,
+    'Content-Length': result.body.length,
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(result.body);
+}
+
 // ================= API 路由 =================
 // body 由入口统一读完传入（见下方「请求体在入队之前读完」）
 async function handleApi(req, res, pathname, body) {
+  // GET /api/favicon?url=<origin>&r=<可选刷新序号> —— 同源回传服务自身声明的图标。
+  // 只读、不走写队列、不需要令牌（和 /api/config 一样），但目标必须来自链接白名单。
+  if (req.method === 'GET' && pathname === '/api/favicon') {
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    await serveFavicon(res, query.get('url') || '', query.get('r') || '', req.headers.host);
+    return true;
+  }
   if (pathname === '/api/config') {
     const doc = await readConfigFile(linksJsonPath);
     const revision = configRevision(doc);
@@ -170,8 +286,14 @@ async function handleApi(req, res, pathname, body) {
         return true;
       }
       let config;
-      try { config = validateSharedConfig(body); }
+      try { config = validateSharedConfig(body, doc); }
       catch (error) { json(res, 400, { error: error.message }); return true; }
+      // 防误清空：非空配置不能被空数组静默覆盖（客户端加载竞态曾导致过）。
+      // 用户主动「清空全部链接」会带 X-Allow-Empty: 1。
+      if (doc.links.length > 0 && config.links.length === 0 && req.headers['x-allow-empty'] !== '1') {
+        json(res, 409, { error: '拒绝把非空配置覆盖为空；如确需清空，请在设置 → 数据 → 清空全部链接中操作' });
+        return true;
+      }
       const next = { ...doc, ...config };
       await writeConfigFile(linksJsonPath, next);
       json(res, 200, { revision: configRevision(next), total: next.links.length });
@@ -200,7 +322,7 @@ async function handleApi(req, res, pathname, body) {
     // limit 缺省、为空或非法时表示不限制：不能让 null 经 Number() 变成 0 而把结果清空
     const requestedLimit = Number(query.limit);
     try {
-      const { lanAddresses, services } = await scanLocalServices({
+      const { lanAddresses, services, portServices } = await scanLocalServices({
         probe: query.probe === true,
         deep: query.deep === true,
         exclude: Array.isArray(query.exclude) ? query.exclude.map(Number) : [],
@@ -211,15 +333,51 @@ async function handleApi(req, res, pathname, body) {
       const links = await loadLinks();
       const addressesOf = link => (link.urls || [{ address: link.url }]).map(item => item.address).filter(Boolean);
       const existing = new Set(links.flatMap(addressesOf));
+      const existingPorts = new Set(links.filter(isServiceLink).map(item => `${String(item.protocol || 'tcp').toLowerCase()}:${item.port}`));
+      const scanHostname = isContainer ? (hostSnapshot()?.hostname || hostname()) : hostname();
       json(res, 200, {
         lanAddresses,
-        services: services.map(service => ({ ...service, exists: service.urls.some(url => existing.has(url.address)) }))
+        device: scanHostname,
+        services: services.map(service => ({ ...service, exists: service.urls.some(url => existing.has(url.address)) })),
+        // 非 HTTP 端口（MySQL / SSH / Redis…）也能被收集并导入
+        portServices: (portServices || []).map(service => ({
+          ...service, device: scanHostname,
+          exists: existingPorts.has(`${String(service.protocol || 'tcp').toLowerCase()}:${service.port}`)
+        }))
       });
     } catch (error) { json(res, 500, { error: error.message || '扫描失败' }); }
     return true;
   }
+  // POST /api/service/inspect —— 端口服务详情里的「检测连通性」。
+  // 目标只能来自 links.json 已登记的 service 条目 + 宿主机网络快照，接口不接受任意 host/port，
+  // 否则会变成 SSRF；只做 TCP connect，不发任何数据、不抓 banner。
+  if (req.method === 'POST' && pathname === '/api/service/inspect') {
+    try {
+      const links = await loadLinks();
+      const wanted = String(body?.linkId ?? body?.id ?? '').trim();
+      const link = links.find(item => String(item.ID) === wanted);
+      if (!isServiceLink(link)) { json(res, 404, { error: '端口服务不存在' }); return true; }
+      const port = Number(link.port);
+      // listen 可能是 0.0.0.0 / 127.0.0.1 / 10.0.0.5 / *:3306 / [::]:3306
+      const listenHost = String(link.listen || '').trim()
+        .replace(/^\[|\]$/g, '').replace(/:\d+$/, '').replace(/^\*|:$/g, '');
+      const snapshot = isContainer ? hostSnapshot() : null;
+      const snapshotHost = snapshot?.addresses?.[0]?.address || '';
+      let target = listenHost && !/^(0\.0\.0\.0|127\.0\.0\.1|localhost|::1|::)$/i.test(listenHost) ? listenHost : '';
+      if (!target) target = isContainer ? snapshotHost : '127.0.0.1';
+      if (!target) { json(res, 200, { state: 'unknown', message: '容器内没有宿主机地址快照，无法从容器回环检测', port }); return true; }
+      const ms = await tcpProbe(target, port);
+      json(res, 200, {
+        state: ms === null ? 'offline' : 'online', ms, target, port,
+        checkedAt: new Date().toISOString(),
+        message: ms === null ? '端口未响应（可能只对宿主机本机开放）' : `TCP 可连接 · ${ms}ms`
+      });
+    } catch (error) { json(res, 500, { error: error.message || '检测失败' }); }
+    return true;
+  }
   // ---- 服务管理（设置 → 服务）：监听地址 / 在线会话 / IP 黑名单 ----
   if (req.method === 'GET' && pathname === '/api/server/status') {
+    const snapshot = isContainer ? hostSnapshot() : { updatedAt: '' };
     json(res, 200, {
       version: await packageVersion(),
       // 供 scripts/manage.mjs 核对「这个端口上是不是我启动的那个进程」
@@ -227,8 +385,41 @@ async function handleApi(req, res, pathname, body) {
       startedAt: new Date(startedAt).toISOString(),
       uptimeMs: Date.now() - startedAt,
       bindHost,
-      listening: listeningAddresses()
+      // 容器内跑时端口扫描只能看到容器自身，前端据此给出收集方式提示
+      container: isContainer,
+      listening: listeningAddresses(),
+      // 浏览器实际用过的地址（含局域网 / Tailscale / 反代域名），用于补全快照缺失或过期的情况
+      observed: observedAddresses(),
+      hostNetworkUpdatedAt: snapshot.updatedAt,
+      listeningSource: isContainer ? 'host' : 'local',
+      // 宿主机平台 / 项目路径 / 数据目录：AI 收集提示词据此生成确定的目标，不用 AI 自己找
+      host: hostInfo()
     });
+    return true;
+  }
+  if (req.method === 'GET' && pathname === '/api/server/api-info') {
+    json(res, 200, {
+      token: apiToken.token,
+      tokenSource: apiToken.source,
+      createdAt: apiToken.createdAt,
+      baseUrls: listeningAddresses().map(item => item.url),
+      endpoints: [
+        { method: 'POST', path: '/api/links/import', desc: '批量导入服务（只增不删，地址重复自动跳过）', auth: true },
+        { method: 'POST', path: '/api/links', desc: '新增单条链接', auth: true },
+        { method: 'GET', path: '/api/links', desc: '读取全部链接', auth: false },
+        { method: 'GET', path: '/api/config', desc: '读取完整配置与 revision', auth: false },
+        { method: 'GET', path: '/api/favicon', desc: '按已登记服务的 origin 回传它自己的图标', auth: false },
+        { method: 'POST', path: '/api/scan', desc: '扫描服务器所在机器的端口（含非 HTTP 端口服务）', auth: false },
+        { method: 'POST', path: '/api/service/inspect', desc: '检测已登记端口服务的 TCP 连通性', auth: false }
+      ]
+    });
+    return true;
+  }
+  if (req.method === 'POST' && pathname === '/api/server/api-token/rotate') {
+    const result = rotateToken(dataRoot);
+    if (result.error) { json(res, 400, result); return true; }
+    apiToken = { ...result, source: 'file' };
+    json(res, 200, { token: apiToken.token, createdAt: apiToken.createdAt });
     return true;
   }
   if (req.method === 'GET' && pathname === '/api/server/sessions') {
@@ -238,6 +429,7 @@ async function handleApi(req, res, pathname, body) {
   if (req.method === 'POST' && pathname === '/api/server/sessions/kick') {
     const ip = normalizeIp(body?.ip);
     if (!ip) { json(res, 400, { error: '需要 ip' }); return true; }
+    if (isGatewayClient(ip)) { json(res, 400, { error: '这是 Docker 网关地址，断开它会踢掉所有访问' }); return true; }
     const targets = [...(openSockets.get(ip) || [])].filter(socket => socket !== req.socket && !socket.destroyed);
     targets.forEach(socket => socket.destroy());
     json(res, 200, { kicked: targets.length, ip });
@@ -247,6 +439,7 @@ async function handleApi(req, res, pathname, body) {
     const ip = normalizeIp(body?.ip);
     if (!ip || !/^[0-9a-f.:]+$/i.test(ip)) { json(res, 400, { error: 'IP 格式无效' }); return true; }
     if (isLoopbackIp(ip)) { json(res, 400, { error: '不能屏蔽本机回环地址，否则会把管理入口锁死' }); return true; }
+    if (isGatewayClient(ip)) { json(res, 400, { error: '容器实例拿不到真实客户端 IP（当前显示的是 Docker 网关），拉黑会误伤所有访问' }); return true; }
     if (!blockedIps.has(ip)) {
       blockedIps.add(ip);
       blockedMeta.push({ ip, note: String(body?.note || '').slice(0, 80), blockedAt: new Date().toISOString() });
@@ -279,34 +472,58 @@ async function handleApi(req, res, pathname, body) {
   if (req.method === 'POST' && pathname === '/api/links') {
     const link = normalizeLink(body);
     if (!link) { json(res, 400, { error: '需要 name 和合法的 http/https url' }); return true; }
-    const links = await loadLinks();
+    const doc = await readConfigFile(linksJsonPath);
+    const links = Array.isArray(doc.links) ? doc.links : [];
+    const hosts = normalizeHosts(doc.settings?.hosts);
+    attachHost(hosts, link);
     const newId = links.length > 0 ? Math.max(...links.map(l => l.ID || 0)) + 1 : 1;
     const newLink = { ID: newId, ...link };
     links.push(newLink);
-    await saveLinks(links);
-    json(res, 201, { created: newLink });
+    await saveLinks(links, hosts);
+    json(res, 201, { created: newLink, host: hosts.find(host => host.id === newLink.hostId) || null });
     return true;
   }
 
   // POST /api/links/import (批量)
   if (req.method === 'POST' && pathname === '/api/links/import') {
     if (!Array.isArray(body?.links)) { json(res, 400, { error: 'body 需 {links: [...]}' }); return true; }
-    const links = await loadLinks();
+    const doc = await readConfigFile(linksJsonPath);
+    const links = Array.isArray(doc.links) ? doc.links : [];
+    const hosts = normalizeHosts(doc.settings?.hosts);
     const addresses = link => (link.urls || [{ address: link.url }]).map(item => item.address).filter(Boolean);
     const existingUrls = new Set(links.flatMap(addresses));
+    // 端口服务没有 URL，按「主机 + 协议 + 端口」去重
+    const existingServices = new Set(links.filter(isServiceLink).map(serviceIdentity));
     let nextId = links.length > 0 ? Math.max(...links.map(l => l.ID || 0)) + 1 : 1;
     let added = 0;
     const invalid = [];
     for (const raw of body.links) {
       const norm = normalizeLink(raw);
       if (!norm) { invalid.push(raw); continue; }
+      if (isServiceLink(norm)) {
+        attachHost(hosts, norm);
+        const key = serviceIdentity(norm);
+        if (existingServices.has(key)) continue;
+        existingServices.add(key);
+        links.push({ ID: nextId++, ...norm });
+        added++;
+        continue;
+      }
       if (addresses(norm).some(address => existingUrls.has(address))) continue; // 去重
+      attachHost(hosts, norm);
       links.push({ ID: nextId++, ...norm });
       addresses(norm).forEach(address => existingUrls.add(address));
       added++;
     }
-    await saveLinks(links);
-    json(res, 200, { added, skippedDuplicates: body.links.length - added - invalid.length, invalid });
+    await saveLinks(links, hosts);
+    json(res, 200, {
+      added,
+      skippedDuplicates: body.links.length - added - invalid.length,
+      invalid,
+      hosts: hosts.length,
+      // AI 收集回报时能看出服务挂到了哪台主机
+      hostNames: [...new Set((added > 0 ? links.slice(-added) : []).map(link => hosts.find(host => host.id === link.hostId)?.name).filter(Boolean))]
+    });
     return true;
   }
 
@@ -314,20 +531,25 @@ async function handleApi(req, res, pathname, body) {
   const idMatch = pathname.match(/^\/api\/links\/(\d+)$/);
   if (idMatch) {
     const id = parseInt(idMatch[1], 10);
-    const links = await loadLinks();
+    const doc = await readConfigFile(linksJsonPath);
+    const links = Array.isArray(doc.links) ? doc.links : [];
+    const hosts = normalizeHosts(doc.settings?.hosts);
     const idx = links.findIndex(l => l.ID === id);
     if (idx === -1) { json(res, 404, { error: `链接 ID=${id} 不存在` }); return true; }
 
     if (req.method === 'PUT') {
       const input = { ...links[idx], ...body };
+      if (body.device !== undefined && body.hostId === undefined) delete input.hostId;
       if (body.url && !body.urls) delete input.urls;
       const normalized = normalizeLink(input);
       if (!normalized) { json(res, 400, { error: '链接字段无效' }); return true; }
+      if (body.hostId === null || body.hostId === '') delete normalized.hostId;
+      attachHost(hosts, normalized);
       const merged = { ...links[idx], ...normalized };
       if (normalized.urls) delete merged.url;
       else delete merged.urls;
       links[idx] = merged;
-      await saveLinks(links);
+      await saveLinks(links, hosts);
       json(res, 200, { updated: merged });
       return true;
     }
@@ -341,7 +563,7 @@ async function handleApi(req, res, pathname, body) {
   }
 
   // 未匹配的 /api/ 路径
-  json(res, 404, { error: 'API 路径不存在', available: ['GET /api/config', 'PUT /api/config', 'GET /api/catalog', 'POST /api/catalog/scan', 'POST /api/catalog/inspect', 'POST /api/scan', 'GET /api/server/status', 'GET /api/server/sessions', 'POST /api/server/sessions/kick', 'POST /api/server/blacklist', 'DELETE /api/server/blacklist/:ip', 'GET /api/links', 'POST /api/links', 'POST /api/links/import', 'PUT /api/links/:id', 'DELETE /api/links/:id'] });
+  json(res, 404, { error: 'API 路径不存在', available: ['GET /api/favicon', 'GET /api/config', 'PUT /api/config', 'GET /api/catalog', 'POST /api/catalog/scan', 'POST /api/catalog/inspect', 'POST /api/scan', 'POST /api/service/inspect', 'GET /api/server/status', 'GET /api/server/sessions', 'POST /api/server/sessions/kick', 'POST /api/server/blacklist', 'DELETE /api/server/blacklist/:ip', 'GET /api/links', 'POST /api/links', 'POST /api/links/import', 'PUT /api/links/:id', 'DELETE /api/links/:id'] });
   return true;
 }
 
@@ -379,6 +601,8 @@ function recordSession(ip, req, pathname) {
   const entry = sessions.get(ip) || { ip, firstSeen: now, requests: 0, userAgent: '', paths: [] };
   entry.lastSeen = now;
   entry.requests += 1;
+  // 容器模式下这里通常是 Docker 网关（NAT 改写后的源地址），不是真实客户端
+  entry.gateway = isGatewayClient(ip);
   const ua = req.headers['user-agent'];
   if (ua) entry.userAgent = String(ua).slice(0, 160);
   if (!entry.paths.includes(pathname) && entry.paths.length < 8) entry.paths.push(pathname);
@@ -390,7 +614,155 @@ function recordSession(ip, req, pathname) {
 }
 
 const VIRTUAL_IFACE_PATTERN = /vethernet|wsl|vmware|virtualbox|hyper-?v|loopback|docker|veth|tap|bridge/i;
+
+// ================= 对外地址：宿主机快照 + 真实访问 Host =================
+// 容器里 networkInterfaces() 只有 Docker 网桥（172.x），把它当"局域网"会把用户带进死路。
+// 两个来源互补：
+//   1. host-network.json —— 宿主机执行 npm run docker:up 时写入的真实网卡快照（无需先访问）
+//   2. observedHosts     —— 从实际请求的 Host 头学习（用户从局域网 / Tailscale 访问过一次就记住）
+const HOST_SNAPSHOT_FILE = join(dataRoot, 'host-network.json');
+const HOST_SNAPSHOT_TTL_MS = 5000;
+let hostSnapshotCache = {
+  readAt: 0,
+  list: [],
+  updatedAt: '',
+  host: { platform: '', projectPath: '', dataPath: '', hostname: '', dnsName: '', updatedAt: '' }
+};
+
+const normalizeFsPath = value => (typeof value === 'string' ? value.replace(/\\/g, '/') : '');
+const emptyHostSnapshot = () => ({
+  readAt: 0,
+  list: [],
+  updatedAt: '',
+  host: { platform: '', projectPath: '', dataPath: '', hostname: '', dnsName: '', updatedAt: '' }
+});
+
+function hostSnapshot() {
+  const now = Date.now();
+  if (now - hostSnapshotCache.readAt < HOST_SNAPSHOT_TTL_MS) return hostSnapshotCache;
+  try {
+    const doc = JSON.parse(readFileSync(HOST_SNAPSHOT_FILE, 'utf8'));
+    const list = Array.isArray(doc.addresses)
+      ? doc.addresses
+          .filter(item => item && typeof item.address === 'string' && item.address)
+          .map(item => ({
+            address: item.address,
+            label: item.label === 'Tailscale' ? 'Tailscale' : '局域网',
+            iface: typeof item.iface === 'string' && item.iface ? item.iface : '宿主机'
+          }))
+      : [];
+    hostSnapshotCache = {
+      readAt: now,
+      list,
+      updatedAt: typeof doc.updatedAt === 'string' ? doc.updatedAt : '',
+      host: {
+        platform: typeof doc.platform === 'string' ? doc.platform : '',
+        projectPath: normalizeFsPath(doc.projectPath),
+        dataPath: normalizeFsPath(doc.dataPath),
+        hostname: typeof doc.hostname === 'string' ? doc.hostname : '',
+        dnsName: typeof doc.dnsName === 'string' ? doc.dnsName : '',
+        updatedAt: typeof doc.updatedAt === 'string' ? doc.updatedAt : ''
+      }
+    };
+  } catch {
+    hostSnapshotCache = { ...emptyHostSnapshot(), readAt: now };
+  }
+  return hostSnapshotCache;
+}
+
+// 宿主机的平台 / 路径：容器里必须看快照，源码运行时就是进程自身
+function hostInfo() {
+  if (isContainer) return hostSnapshot().host;
+  return {
+    platform: process.platform,
+    projectPath: normalizeFsPath(resolve(root, '..')),
+    dataPath: normalizeFsPath(dataRoot),
+    hostname: hostname(),
+    dnsName: '',
+    updatedAt: ''
+  };
+}
+
+const containerAddresses = new Set(
+  Object.values(networkInterfaces()).flat()
+    .filter(addr => addr && (addr.family === 'IPv4' || addr.family === 'IPv6'))
+    .map(addr => addr.address)
+);
+const observedHosts = new Map(); // host -> { host, port, proto, count, lastSeen }
+const OBSERVED_HOST_LIMIT = 12;
+
+// 记录浏览器实际使用的 Host。只用于展示「我从哪个地址进来过」，不参与鉴权。
+function noteRequestHost(req) {
+  const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const proto = forwarded === 'https' || req.socket.encrypted ? 'https' : 'http';
+  const parsed = parseHostHeader(req.headers.host, proto === 'https' ? 443 : port);
+  if (!parsed) return;
+  const { host } = parsed;
+  if (containerAddresses.has(host)) return; // 容器自身网卡，不是对外地址
+  const previous = observedHosts.get(host);
+  observedHosts.set(host, {
+    host,
+    port: parsed.port,
+    proto,
+    count: (previous?.count || 0) + 1,
+    lastSeen: Date.now()
+  });
+  if (observedHosts.size > OBSERVED_HOST_LIMIT) {
+    let oldestKey = '';
+    let oldestAt = Infinity;
+    for (const [key, value] of observedHosts) {
+      if (value.lastSeen < oldestAt) { oldestAt = value.lastSeen; oldestKey = key; }
+    }
+    if (oldestKey) observedHosts.delete(oldestKey);
+  }
+}
+
+function isGatewayClient(ip) {
+  return isContainerGatewayIp(ip, isContainer, hostSnapshot().list.map(item => item.address));
+}
+
+function observedAddresses() {
+  return [...observedHosts.values()]
+    .sort((a, b) => b.lastSeen - a.lastSeen)
+    .map(item => {
+      const display = item.host.includes(':') ? `[${item.host}]` : item.host;
+      return {
+        iface: '浏览器',
+        family: item.host.includes(':') ? 'IPv6' : 'IPv4',
+        address: item.host,
+        url: `${item.proto}://${display}:${item.port}`,
+        label: '最近访问',
+        lastSeen: new Date(item.lastSeen).toISOString(),
+        source: 'observed'
+      };
+    });
+}
+
 function listeningAddresses() {
+  // 容器实例：返回宿主机快照，绝不再把容器网卡当对外地址
+  if (isContainer) {
+    const snapshot = hostSnapshot();
+    const list = snapshot.list.map(item => ({
+      iface: item.iface,
+      family: 'IPv4',
+      address: item.address,
+      url: `http://${item.address}:${port}`,
+      label: item.label,
+      source: 'host'
+    }));
+    // MagicDNS 域名与 Tailscale IP 是两条独立路径：DNS 被代理软件拦截时 IP 仍可用，反之亦然
+    if (snapshot.host.dnsName && list.some(item => item.label === 'Tailscale')) {
+      list.push({
+        iface: 'MagicDNS',
+        family: 'IPv4',
+        address: snapshot.host.dnsName,
+        url: `http://${snapshot.host.dnsName}:${port}`,
+        label: 'Tailscale 域名',
+        source: 'host'
+      });
+    }
+    return list;
+  }
   const list = [];
   for (const [ifaceName, addrs] of Object.entries(networkInterfaces())) {
     for (const addr of addrs || []) {
@@ -404,7 +776,7 @@ function listeningAddresses() {
       else if (isV4 && (parts[0] === 10 || parts[0] === 192 && parts[1] === 168 || parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)) label = VIRTUAL_IFACE_PATTERN.test(ifaceName) ? '虚拟网卡' : '局域网';
       else if (/tailscale/i.test(ifaceName)) label = 'Tailscale';
       const display = addr.family === 'IPv6' ? `[${addr.address}]` : addr.address;
-      list.push({ iface: ifaceName, family: addr.family, address: display, url: `http://${display}:${port}`, label });
+      list.push({ iface: ifaceName, family: addr.family, address: display, url: `http://${display}:${port}`, label, source: 'local' });
     }
   }
   return list;
@@ -423,7 +795,7 @@ function sessionListFor(ip) {
 
 // ================= 静态文件服务器 =================
 // 不写文件、但可能很慢的 POST 接口：不进写队列
-const READ_ONLY_API = new Set(['/api/scan', '/api/catalog/inspect']);
+const READ_ONLY_API = new Set(['/api/scan', '/api/catalog/inspect', '/api/service/inspect']);
 // /data/ 目录允许对外提供的文件（页面只读取这几个）
 const PUBLIC_DATA_FILES = new Set(['links.json', 'catalog.json', 'links.json.default', 'catalog.json.default']);
 let apiWriteQueue = Promise.resolve();
@@ -446,14 +818,22 @@ const server = createServer(async (req, res) => {
     }
     if (pathname.endsWith('/')) pathname += 'index.html';
     recordSession(clientIp, req, pathname);
+    noteRequestHost(req);
 
     // API 路由（/api/ 前缀不走静态文件）
     if (pathname.startsWith('/api/')) {
       try {
         const mutation = !['GET', 'HEAD'].includes(req.method);
-        if (mutation && (req.headers['sec-fetch-site'] === 'cross-site' ||
-            (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host))) {
-          json(res, 403, { error: '需要同源请求' });
+        // 写接口的两种放行方式：同源页面（浏览器自带 Sec-Fetch-Site）或 Bearer Token。
+        // 外部 AI / 脚本用 token，不需要登录页面，也不需要文件权限。
+        const sameOrigin = req.headers['sec-fetch-site'] === 'same-origin' ||
+          (req.headers.origin && (() => {
+            try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; }
+          })());
+        const tokenRequired = mutation && !READ_ONLY_API.has(pathname);
+        const authorized = !tokenRequired || sameOrigin || tokenMatches(apiToken.token, extractToken(req));
+        if (mutation && !authorized) {
+          json(res, 401, { error: '写接口需要访问令牌：Authorization: Bearer <token>（设置 → API 可查看）' });
           return;
         }
         // 请求体在入队之前读完：上传卡住的请求只拖住它自己，不会拖住后面所有写操作
@@ -543,6 +923,22 @@ server.on('error', error => {
   } else console.error('服务器错误：' + error.message);
   flushThenExit(1);
 });
+
+// 启动时整理一次主机登记：老数据只有 device 字符串，这里补成主机表并回填 hostId。
+// 只改内存里的 doc，确认有变化才落盘；文件不存在或损坏时不阻断启动。
+async function migrateHostsOnStartup() {
+  try {
+    const doc = await readConfigFile(linksJsonPath);
+    const { changed, hosts } = migrateHostRegistry(doc);
+    if (!changed) return;
+    await writeConfigFile(linksJsonPath, doc);
+    console.log(`主机登记已整理：${hosts.length} 台`);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.warn('主机登记整理跳过：' + error.message);
+  }
+}
+
+await migrateHostsOnStartup();
 
 server.listen(port, bindHost, () => {
   console.log(`导航页已启动: http://127.0.0.1:${port}/  (绑定: ${bindHost})`);

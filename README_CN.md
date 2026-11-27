@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.50.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.63.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-230-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-326-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 
 **AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills,全部收进一个导航页。
@@ -103,9 +103,42 @@ node scripts/manage.mjs uninstall  # 卸载（保留项目文件和数据）
 
 ### Docker
 
+通用部署（数据挂 `HTML/data`）：
+
 ```bash
 docker compose up -d --build
 ```
+
+**本机长期运行（与源码开发隔离）**——日常用这个：
+
+```bash
+cp .env.example .env    # 填 LNP_DATA_PATH（宿主机数据目录）与端口
+npm run docker:up       # 构建并启动，等健康检查通过才返回
+npm run docker:update   # 代码更新后重建并重启，数据保留
+npm run docker:status   # 容器状态
+npm run docker:logs     # 跟随日志
+```
+
+数据落在 `.env` 指定的宿主机目录，不碰 `HTML/data`。`docker:up` / `docker:update` 会顺手生成宿主机网络快照 `host-network.json`，容器据此在「设置 → 服务」展示真实的局域网 / Tailscale 地址（容器里通常只有 Docker 网桥，看不到这些；IP 变了跑 `npm run host-network` 刷新即可）。容器内的「本机服务扫描」只能看到容器自身，收集宿主机服务请在宿主机执行 `npm run scan -- --merge`（会自动写入该目录），或使用设置里的「AI 收集」。
+
+### HTTP API
+
+外部脚本与 AI 可以不碰数据文件，直接通过 HTTP 写入：
+
+- **设置 → API** 查看访问令牌、可达地址与端点
+- `POST /api/links/import` 批量导入：只增不删、任意地址重复自动跳过、服务端分配 ID
+- 写接口需要 `Authorization: Bearer <token>`；同源页面请求自动放行
+- 令牌首次启动生成，存于数据目录 `api-token.json`（0600）；也可用 `LNP_API_TOKEN` 环境变量覆盖
+- 读接口（`GET /api/links`、`GET /api/config`）保持开放；导航页本身没有登录，只适合局域网 / Tailscale 内使用
+
+```bash
+curl -sS -X POST "http://10.0.0.142:8080/api/links/import" \
+  -H "Authorization: Bearer $LNP_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @services.json
+```
+
+设置里的「AI 收集」默认就使用这条链路：AI 在任意电脑上扫描完，把服务清单 POST 回来即可，不需要访问服务器文件系统。
 
 ## AI 时代功能
 
@@ -231,7 +264,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 ## 开发
 
 ```bash
-npm test               # 230 项单元测试
+npm test               # 326 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描(含 AI/MCP 发现)

@@ -74,6 +74,10 @@
         return block;
     }
 
+    function serviceHost() {
+        return typeof getLinkHost === 'function' ? getLinkHost(item) : null;
+    }
+
     function renderConnection() {
         connectionPanel.replaceChildren();
         const state = detail.status?.state || 'checking';
@@ -81,7 +85,16 @@
         status.dataset.state = state;
         status.append(element('span', 'resource-state-dot'), element('span', '', loading ? '正在检测' : detail.status?.message || '等待检测'));
         connectionPanel.append(status);
-        if (detail.kind === 'ai') {
+        if (detail.kind === 'service') {
+            const host = serviceHost();
+            connectionPanel.append(info('监听端口', String(item.port || ''), true));
+            connectionPanel.append(info('协议', String(item.protocol || 'tcp').toUpperCase()));
+            connectionPanel.append(info('服务类型', item.service || item.name));
+            connectionPanel.append(info('绑定地址', item.listen || '未记录'));
+            connectionPanel.append(info('所属主机', host?.name || item.device || '未指定'));
+            connectionPanel.append(info('发现方式', { scan: '脚本扫描', ai: 'AI 收集', manual: '手动添加' }[item.source] || '未记录'));
+            if (item.lastSeen) connectionPanel.append(info('最后发现', new Date(item.lastSeen).toLocaleString()));
+        } else if (detail.kind === 'ai') {
             const urls = getSafeLinkUrls(item).filter(url => isSafeUrl(url.address, ['http:', 'https:']));
             if (urls.length > 1) {
                 const label = element('label', 'resource-info');
@@ -164,7 +177,7 @@
         connectionPanel.append(info('检测位置', detail.detectionLocation || '导航服务器'));
         const fields = element('div', 'resource-connection-fields');
         [...connectionPanel.children].slice(1).forEach(node => fields.append(node));
-        const toggle = action(detail.kind === 'mcp' ? '连接详情' : detail.kind === 'ai' ? '服务信息' : '技能信息', () => {
+        const toggle = action(detail.kind === 'mcp' ? '连接详情' : detail.kind === 'ai' ? '服务信息' : detail.kind === 'service' ? '监听信息' : '技能信息', () => {
             const expanded = connectionPanel.dataset.expanded !== 'true';
             connectionPanel.dataset.expanded = String(expanded);
             toggle.setAttribute('aria-expanded', String(expanded));
@@ -175,7 +188,9 @@
     }
 
     function renderTabs() {
-        const views = detail.kind === 'mcp'
+        const views = detail.kind === 'service'
+            ? [['listen', '监听状态'], ['connect', '连接与凭证']]
+            : detail.kind === 'mcp'
             ? [['tools', '工具', detail.tools?.length], ['config', '接入配置']]
             : detail.kind === 'ai'
                 ? [['models', '模型', detail.models?.length], ['config', '接入配置']]
@@ -352,7 +367,51 @@
 
     function renderContent() {
         content.replaceChildren();
-        if (activeTab === 'tools') {
+        if (activeTab === 'listen' && detail.kind === 'service') {
+            const state = detail.status?.state || 'checking';
+            const card = element('div', 'resource-service-state');
+            card.dataset.state = state;
+            card.append(element('i', state === 'online' ? 'ri-checkbox-circle-line' : state === 'offline' ? 'ri-close-circle-line' : 'ri-loader-4-line'));
+            card.append(element('strong', '', loading ? '正在检测端口…' : detail.status?.message || '等待检测'));
+            content.append(card,
+                element('p', 'resource-muted', '检测由导航服务器发起：只做 TCP 连接、不发送任何数据、不读取 banner。容器部署下若服务只绑定宿主机回环，可能显示未响应。'),
+                action('重新检测', () => load(true)));
+            const rows = element('div', 'resource-service-fields');
+            rows.append(info('探测目标', detail.probe?.target ? `${detail.probe.target}:${item.port}` : '尚未检测', true));
+            rows.append(info('响应延迟', detail.probe?.ms ? `${detail.probe.ms}ms` : '—'));
+            rows.append(info('进程线索', item.processName || '未记录'));
+            rows.append(info('说明', item.description || item.remarks || '—'));
+            content.append(rows);
+        } else if (activeTab === 'connect' && detail.kind === 'service') {
+            const host = serviceHost();
+            const command = window.ServiceMeta?.serviceConnection?.(item, host) || `${host?.hostname || '127.0.0.1'}:${item.port}`;
+            const header = element('div', 'resource-section-heading');
+            header.append(element('h3', '', '连接命令（不含密码）'), copyButton(command, '复制命令'));
+            content.append(header,
+                element('p', 'resource-muted', '用户名、数据库名等用占位符表示，请在本地终端替换；密码请在密码管理器中查询，不要写进导航页。'),
+                element('pre', 'resource-config-code', command));
+            const vault = element('div', 'resource-credential-box');
+            vault.append(element('h3', '', '凭证引用'));
+            const ref = String(item.credentialRef || '').trim();
+            let safeRef = '';
+            try {
+                const parsed = new URL(ref);
+                if (window.ServiceMeta?.SAFE_REF_SCHEMES?.test?.(parsed.protocol)) safeRef = ref;
+            } catch { /* 非法引用不渲染成链接 */ }
+            if (safeRef) {
+                const link = element('a', 'resource-vault-link', '在密码管理器中打开');
+                link.href = safeRef;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.append(element('i', 'ri-external-link-line'));
+                vault.append(link);
+            } else {
+                vault.append(element('p', 'resource-muted', '尚未设置凭证引用。可以在编辑弹窗里填入 1Password / Bitwarden 等密码管理器的深链。'));
+            }
+            if (item.credentialHint) vault.append(info('凭证提示', item.credentialHint));
+            vault.append(element('p', 'resource-hint', '安全约定：本系统不存储任何密码、密钥或令牌；收集提示词也会主动剥离这类字段。'));
+            content.append(vault);
+        } else if (activeTab === 'tools') {
             const toolbar = element('div', 'resource-tool-toolbar');
             const count = element('span', 'resource-muted');
             const search = element('input', 'resource-tool-search');
@@ -431,7 +490,7 @@
         renderContent();
         refresh.disabled = loading;
         refresh.classList.toggle('is-loading', loading);
-        document.getElementById('resource-status').textContent = loading ? '正在从导航服务器读取' : detail.kind === 'mcp' && detail.status?.state === 'available' ? '工具清单来自本次服务发现' : detail.kind === 'ai' && detail.status?.state === 'available' ? '模型清单来自本次探测' : detail.status?.message || '';
+        document.getElementById('resource-status').textContent = loading ? '正在从导航服务器读取' : detail.kind === 'service' ? (detail.status?.message || '') : detail.kind === 'mcp' && detail.status?.state === 'available' ? '工具清单来自本次服务发现' : detail.kind === 'ai' && detail.status?.state === 'available' ? '模型清单来自本次探测' : detail.status?.message || '';
         const checked = detail.checkedAt ? new Date(detail.checkedAt) : null;
         document.getElementById('resource-checked').textContent = checked && !Number.isNaN(checked.getTime()) ? `${detail.cached ? '缓存检测' : '检测'} ${checked.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '';
         if (restoreSearch) {
@@ -450,6 +509,22 @@
         render();
         const timer = setTimeout(() => controller.abort(), Math.max(26000, (window.catalogInspectionTimeoutMs || 20000) + 6000));
         try {
+            if (detail.kind === 'service') {
+                // 端口服务不走目录检测：由服务端对已登记条目做白名单 TCP 连通探测
+                const response = await fetch('api/service/inspect', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ linkId: item.ID }), signal: controller.signal
+                });
+                if (!response.ok) {
+                    let error;
+                    try { error = await response.json(); } catch { /* 静态托管没有检测 API */ }
+                    throw new Error(error?.error || '端口检测服务不可用');
+                }
+                const result = await response.json();
+                if (current !== generation || !dialog.open) return;
+                detail = { ...detail, probe: result, checkedAt: result.checkedAt, detectionLocation: '导航服务器 TCP 探测', status: { state: result.state || 'unknown', message: result.message || '' } };
+                return;
+            }
             const response = await fetch('api/catalog/inspect', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ catalogKey: item.catalogKey, linkId: item.catalog ? undefined : item.ID, address: address || undefined, refresh: force, ...(detail.kind === 'ai' && item.aiApiKey ? { apiKey: item.aiApiKey } : {}) }),
@@ -495,16 +570,16 @@
         const kind = getNavigationItemKind(entry);
         const preferred = getPreferredUrlInfo(entry);
         address = getSafeLinkUrls(entry).length && /^https?:\/\//i.test(preferred?.address || '') ? preferred.address : '';
-        activeTab = kind === 'mcp' ? 'tools' : kind === 'ai' ? 'models' : 'guide';
+        activeTab = kind === 'service' ? 'listen' : kind === 'mcp' ? 'tools' : kind === 'ai' ? 'models' : 'guide';
         toolQuery = '';
         visibleTools = 50;
         modelQuery = '';
         visibleModels = 60;
         connectionPanel.dataset.expanded = 'false';
-        detail = { ...entry, kind, tools: [], files: [], models: [], status: { state: 'checking' }, connection: kind === 'mcp' ? { transport: entry.transport || (address ? 'http' : 'stdio'), command: entry.command, args: entry.args, endpoint: address } : undefined };
+        detail = { ...entry, kind, tools: [], files: [], models: [], probe: null, status: { state: 'checking' }, connection: kind === 'mcp' ? { transport: entry.transport || (address ? 'http' : 'stdio'), command: entry.command, args: entry.args, endpoint: address } : undefined };
         document.getElementById('resource-title').textContent = entry.name;
         document.getElementById('resource-description').textContent = entry.remarks || entry.description || '';
-        document.getElementById('resource-kind').textContent = kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : 'SKILL';
+        document.getElementById('resource-kind').textContent = kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
         const avatar = document.getElementById('resource-avatar');
         avatar.className = 'resource-avatar ' + tileHueClass(entry.name);
         avatar.textContent = String(entry.name || '?').slice(0, 1).toUpperCase();

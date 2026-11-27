@@ -61,8 +61,15 @@ function renderRecentLinks(allLinks) {
         const firstUrl = getPreferredUrlInfo(link);
         const safeUrl = firstUrl?.address || '#';
         const name = escapeHTML(link.name || '未命名');
-        const icon = isSafeUrl(link.thumbnail)
-            ? `<img class="recent-link-icon" src="${sanitizeUrl(link.thumbnail, '', ['http:', 'https:'])}" alt="" loading="lazy" onerror="this.remove()">`
+        // 与卡片一致：优先服务自身 Logo（同源代理），自定义图片次之。
+        const recentSources = typeof buildLinkIconSources === 'function'
+            ? buildLinkIconSources(link, safeUrl, { mode: 'service', isRemote: false })
+            : [];
+        const iconUrl = recentSources.length
+            ? escapeHTML(recentSources[0].src)
+            : (isSafeUrl(link.thumbnail) ? escapeHTML(sanitizeUrl(link.thumbnail, '', ['http:', 'https:'])) : '');
+        const icon = iconUrl
+            ? `<img class="recent-link-icon" src="${iconUrl}" alt="" loading="lazy" onerror="this.remove()">`
             : '';
         return `<a class="recent-link" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" title="${name}" data-link-id="${link.ID}">${icon}<span>${name}</span></a>`;
     }).join('');
@@ -83,7 +90,7 @@ function renderRecentLinks(allLinks) {
 // 统一入口类型筛选，分组在设置中管理。
 function renderViewTabs() {
     const tabs = document.getElementById('view-tabs');
-    const kinds = [['', '全部'], ['site', '网站与服务'], ['ai', 'AI'], ['mcp', 'MCP'], ['skill', 'Skills']];
+    const kinds = [['', '全部'], ['site', '网站与服务'], ['service', '端口服务'], ['ai', 'AI'], ['mcp', 'MCP'], ['skill', 'Skills']];
     tabs.hidden = false;
     tabs.innerHTML = kinds.map(([kind, label]) => `<button type="button" class="view-tab ${navigationKind === kind ? 'active' : ''}" data-kind="${kind}" aria-pressed="${navigationKind === kind}">${label}</button>`).join('');
     tabs.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
@@ -93,6 +100,112 @@ function renderViewTabs() {
 }
 
 let currentViewType = '';
+
+// ================= 快捷方式分组 =================
+const NAV_COLLAPSED_KEY = 'navCollapsedCategories';
+
+function getNavCollapsedCategories() {
+    const saved = getSetting(NAV_COLLAPSED_KEY, []);
+    return new Set(Array.isArray(saved) ? saved.map(String) : []);
+}
+
+function saveNavCollapsedCategories(set) {
+    setSetting(NAV_COLLAPSED_KEY, [...set]);
+}
+
+// 按 category 归组；空分类名统一落到「未分类」
+function groupNavigationItems(items) {
+    const groups = new Map();
+    for (const item of items) {
+        const name = String(item.category || '').trim() || '未分类';
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(item);
+    }
+    return groups;
+}
+
+// 分组排序：名称 / 链接数量 / 手动序（customCategoryOrder，由设置页的上下移动维护）
+function sortNavGroups(groups) {
+    const mode = getSetting('groupSortMode', 'name');
+    const entries = [...groups.entries()];
+    if (mode === 'count') {
+        return entries.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'zh-CN'));
+    }
+    if (mode === 'custom') {
+        const order = getSetting('customCategoryOrder', []);
+        const rank = new Map((Array.isArray(order) ? order : []).map((name, index) => [String(name), index]));
+        return entries.sort((a, b) => (rank.get(a[0]) ?? 1e9) - (rank.get(b[0]) ?? 1e9) || a[0].localeCompare(b[0], 'zh-CN'));
+    }
+    return entries.sort((a, b) => a[0].localeCompare(b[0], 'zh-CN'));
+}
+
+// 组内排序：customTileOrder[分类] 优先，其余按名称（中文拼音）
+function sortNavCategoryItems(category, items) {
+    const tileOrder = getSetting('customTileOrder', {}) || {};
+    const order = Array.isArray(tileOrder[category]) ? tileOrder[category] : null;
+    const list = [...items];
+    if (order) {
+        const rank = new Map(order.map((id, index) => [String(id), index]));
+        return list.sort((a, b) => (rank.get(String(a.ID)) ?? 1e9) - (rank.get(String(b.ID)) ?? 1e9));
+    }
+    return list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN'));
+}
+
+// 分类图标：自定义 ri- 图标优先，其余按名称自动推断
+function navCategoryIconClass(name) {
+    const custom = (getCustomCategoryIcons && getCustomCategoryIcons()[name]) || '';
+    if (typeof custom === 'string' && /^ri-[A-Za-z0-9-]+$/.test(custom)) return custom;
+    return categoryIconFor(name);
+}
+
+function createNavCategorySection(category, items, options) {
+    const section = document.createElement('section');
+    section.className = 'nav-category' + (options.collapsed ? ' is-collapsed' : '');
+    section.dataset.category = category;
+
+    const header = document.createElement('button');
+    header.type = 'button';
+    header.className = 'nav-category-header';
+    header.setAttribute('aria-expanded', String(!options.collapsed));
+    if (!options.allowToggle) {
+        header.disabled = true;
+        header.title = '搜索时自动展开全部分组';
+    }
+
+    const icon = document.createElement('i');
+    icon.className = 'nav-category-icon ' + navCategoryIconClass(category);
+    icon.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('span');
+    title.className = 'nav-category-title';
+    title.textContent = category;
+    const count = document.createElement('span');
+    count.className = 'nav-category-count';
+    count.textContent = String(items.length);
+    count.title = items.length + ' 个入口';
+    const chevron = document.createElement('i');
+    chevron.className = 'nav-category-toggle ri-arrow-down-s-line';
+    chevron.setAttribute('aria-hidden', 'true');
+    header.append(icon, title, count, chevron);
+
+    header.addEventListener('click', () => {
+        if (!options.allowToggle) return;
+        const collapsedNow = section.classList.toggle('is-collapsed');
+        header.setAttribute('aria-expanded', String(!collapsedNow));
+        const set = getNavCollapsedCategories();
+        if (collapsedNow) set.add(category);
+        else set.delete(category);
+        saveNavCollapsedCategories(set);
+    });
+
+    const list = document.createElement('ul');
+    list.className = 'link-list navigation-grid';
+    for (const item of sortNavCategoryItems(category, items)) {
+        list.append(getSafeLinkUrls(item).length ? createHomeLinkElement(item) : createCatalogTile(item));
+    }
+
+    section.append(header, list);
+    return section;
+}
 
 function renderLinksByCategory(allLinks) {
     const container = document.getElementById('link-container');
@@ -105,13 +218,30 @@ function renderLinksByCategory(allLinks) {
         return navigationQuery.split(/\s+/).filter(Boolean).every(term => text.includes(term));
     });
     renderViewTabs();
-    const list = document.createElement('ul');
-    list.className = 'link-list navigation-grid';
-    filtered.forEach(item => {
-        const tile = getSafeLinkUrls(item).length ? createHomeLinkElement(item) : createCatalogTile(item);
-        list.appendChild(tile);
-    });
-    container.replaceChildren(list);
+
+    // 分组显示（默认）：按分类出标题 + 折叠；关掉后退回单一网格
+    const grouped = getSetting('shortcutGrouping', 'grouped') !== 'flat';
+    if (grouped) {
+        // 搜索时强制展开，避免命中项藏在折叠分组里
+        const searching = Boolean(navigationQuery.trim());
+        const collapsed = getNavCollapsedCategories();
+        const fragment = document.createDocumentFragment();
+        for (const [category, items] of sortNavGroups(groupNavigationItems(filtered))) {
+            fragment.append(createNavCategorySection(category, items, {
+                collapsed: !searching && collapsed.has(category),
+                allowToggle: !searching
+            }));
+        }
+        container.replaceChildren(fragment);
+    } else {
+        const list = document.createElement('ul');
+        list.className = 'link-list navigation-grid';
+        filtered.forEach(item => {
+            list.append(getSafeLinkUrls(item).length ? createHomeLinkElement(item) : createCatalogTile(item));
+        });
+        container.replaceChildren(list);
+    }
+
     if (getSetting('showThumbnails', true) === false) {
         container.querySelectorAll('.link-card-thumbnail').forEach(thumbnail => { thumbnail.style.display = 'none'; });
     }
@@ -123,9 +253,23 @@ function renderLinksByCategory(allLinks) {
     }
     applyHomeCategoryDisplayMode();
     refreshLinkStatusDots();
+    watchDescriptionScroll(container);
 }
 
-// 每个状态点绑定自己的 URL，检测结果同步到气泡与默认地址菜单。
+// 描述文字是否真的放不下，只有在面板可见、布局稳定后才测得准：
+// 首次悬停到某张卡片时判定一次并打标，之后由 CSS 接管滚动动画。
+function watchDescriptionScroll(container) {
+    if (!container || container.dataset.descWatch === '1') return;
+    container.dataset.descWatch = '1';
+    container.addEventListener('mouseover', event => {
+        const desc = event.target?.closest?.('.link-card-desc');
+        if (!desc || desc.dataset.scrollChecked === '1') return;
+        desc.dataset.scrollChecked = '1';
+        if (desc.scrollHeight > desc.clientHeight + 2) desc.classList.add('is-scrollable');
+    });
+}
+
+// 每个状态点绑定自己的 URL，检测结果同步到气泡、延迟徽标与默认地址菜单。
 function refreshLinkStatusDots() {
     document.querySelectorAll('.url-state[data-probe-url]').forEach(dot => {
         const status = getUrlProbeState(dot.dataset.probeUrl);
@@ -139,6 +283,8 @@ function refreshLinkStatusDots() {
             const suffix = chip.classList.contains('is-default') ? '，默认访问' : '';
             chip.title = `${label} · ${status.text}\n${chip.href}`;
             chip.setAttribute('aria-label', `${chip.dataset.linkName}，${label}，${status.text}${suffix}，点击打开`);
+            const ms = chip.querySelector('.route-chip-ms');
+            if (ms) ms.textContent = Number.isFinite(status.ms) && status.ms > 0 ? Math.round(status.ms) + 'ms' : '';
         }
     });
 }
@@ -168,6 +314,17 @@ function refreshAutomaticRoutes() {
                 chip.append(icon);
             }
         });
+        // 探测结果落地后重排竖栏：延迟最低的线路始终在最上面
+        const rail = card.querySelector('.route-scroll');
+        if (rail) {
+            const railUrls = getSafeLinkUrls(link);
+            const ordered = sortRouteUrlsByLatency(railUrls, address => getCachedStatusForUrl(address));
+            const byAddress = new Map(Array.from(rail.querySelectorAll('.route-chip')).map(chip => [chip.dataset.address, chip]));
+            ordered.forEach(url => {
+                const chip = byAddress.get(url.address);
+                if (chip) rail.append(chip);
+            });
+        }
     });
     refreshLinkStatusDots();
 }
@@ -180,15 +337,44 @@ function createUrlStatusIndicator(address) {
     return dot;
 }
 
+// 地址自带的简短名称（本地 / 局域网 / Tailscale…）直接作为按钮文字：
+// 「本地」就是「本地」，不再拼成「局域网 · 本地」「局域网 · 局域网」这种重复又占宽的组合。
+const PLAIN_ROUTE_LABELS = new Set([
+    '本地', '本地网络', '本地回环', '回环', '局域网', '公网', '内网穿透', 'Tailscale',
+    'localhost', 'loopback', 'LAN', 'WAN'
+]);
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
+function isLoopbackAddress(host) {
+    const value = String(host || '').toLowerCase();
+    return LOOPBACK_HOSTS.has(value) || value.startsWith('127.');
+}
 function getRouteChipLabel(url, safeUrls) {
     const type = getUrlChoiceMeta(url).type;
     const parsed = new URL(url.address, window.location.href);
     const protocol = parsed.protocol;
     const host = parsed.hostname;
-    const tunnelName = isTunnelHost(host) || /tailscale/i.test(url.label || '') ? 'Tailscale' : '内网穿透';
-    const name = { 'file:': '本地文件', 'mailto:': '邮件', 'tel:': '电话', 'ftp:': 'FTP' }[protocol] || { local: '局域网', tunnel: tunnelName, remote: '公网' }[type];
+    const label = String(url.label || '').trim();
+    if (PLAIN_ROUTE_LABELS.has(label)) return label;
+    const tunnelName = isTunnelHost(host) || /tailscale/i.test(label) ? 'Tailscale' : '内网穿透';
+    const name = { 'file:': '本地文件', 'mailto:': '邮件', 'tel:': '电话', 'ftp:': 'FTP' }[protocol]
+        || (isLoopbackAddress(host) ? '本地' : { local: '局域网', tunnel: tunnelName, remote: '公网' }[type]);
     const peers = safeUrls.filter(item => getUrlChoiceMeta(item).type === type);
-    return peers.length > 1 ? `${name} · ${url.label || peers.indexOf(url) + 1}` : name;
+    return peers.length > 1 ? `${name} · ${label || peers.indexOf(url) + 1}` : name;
+}
+
+// 链路竖栏排序：测到延迟的线路按延迟升序（最低在最上面），
+// 在线但没测到延迟的次之，不可达的垫底；同级别保持原有配置顺序（稳定排序）。
+function sortRouteUrlsByLatency(urls, statusLookup) {
+    const info = url => {
+        const status = statusLookup(url.address) || {};
+        if (status.online === false) return { group: 2, ms: Number.POSITIVE_INFINITY };
+        if (Number.isFinite(status.ms) && status.ms > 0) return { group: 0, ms: status.ms };
+        return { group: 1, ms: Number.POSITIVE_INFINITY };
+    };
+    return Array.from(urls)
+        .map((url, index) => Object.assign({ url, index }, info(url)))
+        .sort((a, b) => a.group - b.group || a.ms - b.ms || a.index - b.index)
+        .map(entry => entry.url);
 }
 
 function createHomeLinkElement(link, preferredType = '') {
@@ -206,64 +392,53 @@ function createHomeLinkElement(link, preferredType = '') {
     linkCard.className = 'link-card';
     linkCard.dataset.linkId = link.ID;
     linkCard.setAttribute('aria-label', `${link.name}，默认访问 ${getRouteChipLabel(preferredUrlInfo, safeUrls)}`);
-    linkCard.title = [link.remarks, link.name, preferredUrlInfo.address].filter(Boolean).join('\n');
+    linkCard.title = [link.remarks, link.description, link.name, preferredUrlInfo.address].filter(Boolean).join('\n');
+    // 左列：⋯ 按钮（左上角）+ 服务图标 + 主机标识；右侧竖栏只放线路按钮
+    const thumbCol = document.createElement('div');
+    thumbCol.className = 'thumb-col';
     const thumbnail = document.createElement('div');
     thumbnail.className = 'link-card-thumbnail';
-    const thumbnailUrl = sanitizeUrl(link.thumbnail, '', ['http:', 'https:']);
-    // 外部截图服务访问不到内网/隧道地址，mshots 缩略图必然加载失败；直接跳过
-    let thumbnailReachable = Boolean(thumbnailUrl);
-    if (thumbnailReachable && preferredMeta.type !== 'remote') {
-        try {
-            if (new URL(thumbnailUrl, window.location.href).hostname === 's0.wp.com') {
-                thumbnailReachable = false;
-            }
-        } catch {
-            thumbnailReachable = false;
-        }
-    }
-
-    // 首字母方块作底，尝试叠加站点 favicon；favicon 加载失败则保留首字母
+    // 首字母方块始终作底：图片加载期间不空白，全部候选失败时也不会裂图。
     const applyLetterAvatar = () => {
         thumbnail.classList.add('placeholder', 'letter', tileHueClass(link.name));
         thumbnail.textContent = String(link.name || '?').trim().charAt(0).toUpperCase() || '?';
-        try {
-            const host = new URL(preferredUrlInfo.address, window.location.href).hostname;
-            // 内网/隧道主机名不发给第三方 favicon 服务：既取不到，也白白泄露内网拓扑
-            if (host && host !== window.location.hostname && preferredMeta.type === 'remote') {
-                const fav = document.createElement('img');
-                fav.className = 'link-card-favicon';
-                const provider = getSetting('faviconProvider', 'google');
-                fav.src = provider === 'duckduckgo'
-                    ? `https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`
-                    : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`;
-                fav.alt = '';
-                fav.loading = 'lazy';
-                fav.decoding = 'async';
-                // 加载失败：移除 img，露出底层首字母
-                fav.addEventListener('error', () => fav.remove());
-                thumbnail.appendChild(fav);
-            }
-        } catch (_) { /* 地址非法则只用首字母 */ }
+        thumbnail.classList.remove('has-icon');
     };
+    applyLetterAvatar();
 
-    if (thumbnailReachable) {
-        // 用 <img loading="lazy"> 替代 background-image：可被浏览器跳过屏外请求，
-        // 并显式声明尺寸以避免加载时布局抖动。
+    // 图标候选链：自定义图片 → 服务自身 Logo（/api/favicon 同源代理）→ 在线截图/favicon → 首字母。
+    // 内网与 Tailscale 服务也能显示它自己的 logo，不再依赖第三方服务能否访问内网。
+    const iconSources = typeof buildLinkIconSources === 'function'
+        ? buildLinkIconSources(link, preferredUrlInfo.address, {
+            mode: getSetting('linkIconMode', 'auto'),
+            faviconProvider: getSetting('faviconProvider', 'google'),
+            isRemote: preferredMeta.type === 'remote',
+            cacheBust: typeof getLinkIconCacheBust === 'function' ? getLinkIconCacheBust() : 0
+        })
+        : [];
+    if (iconSources.length) {
         const img = document.createElement('img');
-        img.src = thumbnailUrl;
+        img.className = 'link-card-favicon';
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
         img.width = 48;
         img.height = 48;
-        // 缩略图加载失败（服务不可达、离线等）回退首字母，避免裂图
-        img.addEventListener('error', () => {
-            img.remove();
-            applyLetterAvatar();
-        });
+        let iconIndex = 0;
+        const tryNextIcon = () => {
+            if (iconIndex >= iconSources.length) {
+                img.remove();
+                applyLetterAvatar();
+                return;
+            }
+            const candidate = iconSources[iconIndex++];
+            img.dataset.iconKind = candidate.kind;
+            img.src = candidate.src;
+        };
+        img.addEventListener('load', () => thumbnail.classList.add('has-icon'));
+        img.addEventListener('error', tryNextIcon);
         thumbnail.appendChild(img);
-    } else {
-        applyLetterAvatar();
+        tryNextIcon();
     }
 
 
@@ -273,24 +448,23 @@ function createHomeLinkElement(link, preferredType = '') {
     title.className = 'link-card-title';
     title.textContent = link.name || '未命名';
     content.append(title);
-    linkCard.append(thumbnail, content);
+    // 一句话说明：卡片高度固定，放不下的文字由底部渐隐提示、悬停时缓慢滚动展示
+    if (link.description) {
+        const description = document.createElement('p');
+        description.className = 'link-card-desc';
+        const descText = document.createElement('span');
+        descText.className = 'desc-text';
+        descText.textContent = link.description;
+        description.append(descText);
+        description.title = link.description;
+        content.append(description);
+    }
+    thumbCol.append(thumbnail);
+    linkCard.append(thumbCol, content);
 
     function openPreferredUrl(event) {
-        // 卡片内的任何控件（更多按钮、小按钮、）都不应该顺带触发「打开地址」
+        // 卡片内的任何控件（按钮、菜单热区）都不应该顺带触发「打开地址」
         if (event.target.closest?.('button, [role="button"], [data-no-open]')) return;
-        // 右上角 48px 角落是「更多」的热区：按钮只有 30px，点偏 1–2px 会落到卡片上，
-        // 于是表现为「点三个点却打开了地址」。这里把整块角落都拦下来开菜单。
-        if (safeUrls.length && event.detail !== 0 && typeof event.clientX === 'number') {
-            const rect = linkCard.getBoundingClientRect();
-            if (event.clientX >= rect.right - 48 && event.clientY <= rect.top + 48) {
-                const more = shell.querySelector('.route-settings-button');
-                if (more) {
-                    event.preventDefault();
-                    openRoutePopover(link, more);
-                    return;
-                }
-            }
-        }
         preferredUrlInfo = safeUrls.find(url => preferredType && getUrlChoiceMeta(url).type === preferredType) || getPreferredUrlInfo(link, safeUrls);
         if (['mcp', 'skill'].includes(getNavigationItemKind(link))) {
             event.preventDefault();
@@ -316,6 +490,14 @@ function createHomeLinkElement(link, preferredType = '') {
     });
     shell.append(linkCard);
 
+    const routes = document.createElement('div');
+    routes.className = 'route-chips';
+    const routeScroll = document.createElement('div');
+    routeScroll.className = 'route-scroll';
+    routeScroll.setAttribute('aria-label', `${link.name} 的访问地址`);
+
+    // 「更多」按钮放在卡片左上角（图标列顶部）：主机标识回到左侧，
+    // 线路竖栏整列让给地址按钮，右上角也不再有任何元素压着线路列表
     if (safeUrls.length) {
         shell.classList.add('has-route-options');
         const options = document.createElement('button');
@@ -338,10 +520,10 @@ function createHomeLinkElement(link, preferredType = '') {
             event.stopPropagation();
             openRoutePopover(link, options);
         });
-        shell.append(options);
+        thumbCol.prepend(options);
     }
 
-    // AI 入口：右上角「模型看板」按钮（点击卡片本体仍打开聊天界面）
+    // AI 入口：主体右上角的「模型看板」按钮（点击卡片本体仍打开聊天界面）
     if (getNavigationItemKind(link) === 'ai') {
         const board = document.createElement('button');
         board.type = 'button';
@@ -354,7 +536,7 @@ function createHomeLinkElement(link, preferredType = '') {
             event.stopPropagation();
             openResourceDetails(link, board);
         });
-        shell.append(board);
+        linkCard.append(board);
         // 轻量探测模型数量（浏览器直连 + 60s 缓存），命中后显示徽标
         if (typeof probeAiModelCount === 'function') {
             probeAiModelCount(link).then(count => {
@@ -368,10 +550,9 @@ function createHomeLinkElement(link, preferredType = '') {
         }
     }
 
-    const routes = document.createElement('div');
-    routes.className = 'route-chips';
-    routes.setAttribute('aria-label', `${link.name} 的访问地址`);
-    safeUrls.forEach(url => {
+    // 链路竖栏：延迟最低的线路排最上面（探测数据回来后由 refreshAutomaticRoutes 重排）
+    const orderedUrls = sortRouteUrlsByLatency(safeUrls, address => getCachedStatusForUrl(address));
+    orderedUrls.forEach(url => {
         const chip = document.createElement('a');
         chip.className = 'route-chip route-' + getUrlChoiceMeta(url).type;
         chip.href = url.address;
@@ -379,12 +560,19 @@ function createHomeLinkElement(link, preferredType = '') {
         chip.rel = 'noopener noreferrer';
         chip.dataset.routeLabel = getRouteChipLabel(url, safeUrls);
         chip.dataset.linkName = link.name;
+        chip.dataset.address = url.address;
         const isDefault = url.address === preferredUrlInfo.address;
         chip.classList.toggle('is-default', isDefault);
         const text = document.createElement('span');
         text.className = 'route-chip-label';
         text.textContent = chip.dataset.routeLabel;
-        chip.append(createUrlStatusIndicator(url.address), text);
+        const ms = document.createElement('small');
+        ms.className = 'route-chip-ms';
+        const cached = getCachedStatusForUrl(url.address);
+        if (cached && Number.isFinite(cached.ms) && cached.ms > 0 && cached.online !== false) {
+            ms.textContent = Math.round(cached.ms) + 'ms';
+        }
+        chip.append(createUrlStatusIndicator(url.address), text, ms);
         if (isDefault && safeUrls.length > 1) {
             const star = document.createElement('i');
             star.className = 'ri-star-fill';
@@ -395,8 +583,30 @@ function createHomeLinkElement(link, preferredType = '') {
             recordRecentLink(link);
             recordVisitCount(link.ID);
         });
-        routes.append(chip);
+        routeScroll.append(chip);
     });
+    routes.append(routeScroll);
+    // 主机：显示在卡片最左侧、logo 下方，沿底部横向铺开，不再挤在名称/描述下面。
+    // 显示主机表里的名称（可改），悬浮提示里带上自动登记的主机名。
+    const host = getLinkHost(link);
+    const hostName = host ? host.name : (link.device || '');
+    if (hostName) {
+        const device = document.createElement('span');
+        device.className = 'device-chip';
+        device.dataset.device = hostName;
+        if (host) device.dataset.hostId = host.id;
+        device.title = host?.hostname && host.hostname !== hostName
+            ? `${hostName}（主机名 ${host.hostname}）`
+            : '服务运行在 ' + hostName;
+        const icon = document.createElement('i');
+        icon.className = 'ri-computer-line';
+        icon.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span');
+        name.className = 'device-chip-name';
+        name.textContent = hostName;
+        device.append(icon, name);
+        thumbCol.append(device);
+    }
     shell.append(routes);
     listItem.append(shell);
     return listItem;

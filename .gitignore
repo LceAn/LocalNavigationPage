@@ -5,6 +5,13 @@ node_modules/
 *.log
 temp/
 links-local.json
+
+# 本机 Docker 部署配置（含本机数据路径）
+.env
+.env.local
+
+# 本机环境说明（主机名、路径、端口等私有信息，仅本地保留）
+/LOCAL_ENV.md
 # 本地工具数据（记忆/缓存）
 .workbuddy/
 catalog.json
@@ -23,3 +30,6 @@ logs/
 
 # ZCode 本地会话目录
 .zcode/
+
+# 写入 API 的访问令牌（等同写权限）
+HTML/data/api-token.json

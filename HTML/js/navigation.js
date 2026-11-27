@@ -3,6 +3,13 @@ let navigationKind = '';
 let navigationQuery = '';
 let navigationLayoutAnimations = [];
 
+// 合并搜索模式下由 unified-search.js 驱动：主搜索框的输入统一从这里收口，
+// 与面板内 #navigation-search 走完全相同的筛选逻辑。
+function setNavigationQuery(value) {
+    navigationQuery = String(value || '').trim().toLowerCase();
+    renderLinksByCategory(links);
+}
+
 function transitionNavigationLayout(updateLayout) {
     const elements = [...document.querySelectorAll('.home-header > .page-header, .home-header > .search-container-wrapper, .top-right-buttons')];
     const previous = elements.map(element => element.getBoundingClientRect());
@@ -56,6 +63,7 @@ function openNavigation(kind = '') {
     window.updateCategoryActionButtonState?.();
     window.refreshNavigationFromServer?.();
     if (typeof probeLinkStatuses === 'function') void probeLinkStatuses(getNavigationItems());
+    window.onNavigationOpened?.();
 }
 
 function closeNavigation() {
@@ -72,10 +80,12 @@ function closeNavigation() {
     if (document.getElementById('navigation-view').contains(document.activeElement)) {
         document.getElementById('open-navigation').focus({ preventScroll: true });
     }
+    window.onNavigationClosed?.();
 }
 
 function createCatalogTile(item) {
     if (getSafeLinkUrls(item).length) return createHomeLinkElement(item);
+    const kind = getNavigationItemKind(item);
     const li = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -94,7 +104,20 @@ function createCatalogTile(item) {
     subtitle.textContent = item.enabled === false ? '已停用' : getNavigationItemKind(item) === 'skill' ? '使用指南与能力' : '连接与工具';
     content.append(title, subtitle);
     button.append(icon, content);
-    if (['mcp', 'skill'].includes(getNavigationItemKind(item))) {
+    if (kind === 'service') {
+        // 端口服务（MySQL / SSH / Redis…）：没有网页地址，点击打开二级详情看监听与连接信息
+        button.classList.add('service-resource');
+        icon.classList.add('service-icon');
+        icon.textContent = '';
+        const glyph = document.createElement('i');
+        glyph.className = window.ServiceMeta?.serviceIconFor?.(item) || 'ri-server-line';
+        glyph.setAttribute('aria-hidden', 'true');
+        icon.append(glyph);
+        subtitle.textContent = window.ServiceMeta?.serviceSummary?.(item) || `${item.protocol || 'tcp'} : ${item.port}`;
+        button.title = `${item.name} · ${subtitle.textContent}\n点击查看监听与连接信息`;
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.addEventListener('click', () => openResourceDetails(item, button));
+    } else if (['mcp', 'skill'].includes(getNavigationItemKind(item))) {
         button.setAttribute('aria-haspopup', 'dialog');
         button.addEventListener('click', () => openResourceDetails(item, button));
     } else {

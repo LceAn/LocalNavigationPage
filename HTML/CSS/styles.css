@@ -1243,6 +1243,8 @@ body.home-categories-open #link-container {
   /* 给favicon一个白底，避免透明favicon与首字母重叠看不清 */
   background: var(--bg-secondary);
 }
+/* 图标加载成功后藏掉底层首字母（白底与渐变方块保留作衬底） */
+.link-card-thumbnail.placeholder.letter.has-icon { color: transparent; }
 
 .category-panel-backdrop {
   position: fixed;

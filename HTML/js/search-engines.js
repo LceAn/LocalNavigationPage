@@ -478,11 +478,13 @@ function updateSearchPlaceholder() {
     const isZh = String(getSetting('language', 'zh-CN') || 'zh-CN').toLowerCase().startsWith('zh');
     if (!engine || !isZh || mode === 'all') {
         input.placeholder = base;
-        return;
+    } else {
+        input.placeholder = mode === 'hidden'
+            ? `在「${engine.name}」中搜索，/引擎名 可切换`
+            : `输入搜索词，回车用「${engine.name}」搜索`;
     }
-    input.placeholder = mode === 'hidden'
-        ? `在「${engine.name}」中搜索，/引擎名 可切换`
-        : `输入搜索词，回车用「${engine.name}」搜索`;
+    // 合并搜索模式下由 unified-search.js 最后覆盖提示文案。
+    if (typeof window !== 'undefined') window.applyUnifiedSearchPlaceholder?.(input);
 }
 
 // 更新搜索框按钮

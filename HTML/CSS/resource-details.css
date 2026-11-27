@@ -158,3 +158,18 @@ body.resource-detail-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     .resource-dialog[open], .resource-state-dot, .resource-icon-button.is-loading i { animation: none; }
 }
+
+/* ---- 端口服务（kind: service）二级详情 ---- */
+.resource-state[data-state="online"] .resource-state-dot { background: #35987b; box-shadow: 0 0 0 4px rgb(53 152 123 / .1); }
+.resource-state[data-state="offline"] .resource-state-dot { background: #c76c73; box-shadow: 0 0 0 4px rgb(199 108 115 / .09); }
+.resource-service-state { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--glass-line, rgb(148 163 184 / .2)); border-radius: 14px; background: var(--glass-card, rgb(148 163 184 / .06)); }
+.resource-service-state > i { font-size: 20px; color: #b29a60; }
+.resource-service-state > strong { font-size: 13px; font-weight: 550; }
+.resource-service-state[data-state="online"] > i { color: #35987b; }
+.resource-service-state[data-state="offline"] > i { color: #c76c73; }
+.resource-service-fields { margin-top: 18px; }
+.resource-credential-box { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--glass-line, rgb(148 163 184 / .2)); }
+.resource-credential-box h3 { margin: 0 0 10px; font-size: 13px; font-weight: 550; }
+.resource-vault-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid rgb(var(--primary-rgb) / .25); border-radius: 10px; background: rgb(var(--primary-rgb) / .07); color: var(--primary-color); font-size: 12px; text-decoration: none; }
+.resource-vault-link:hover { background: rgb(var(--primary-rgb) / .14); }
+.resource-vault-link > i { font-size: 14px; }

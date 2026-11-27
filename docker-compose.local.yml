@@ -1,0 +1,28 @@
+# 本地正式运行实例（与源码开发环境隔离）
+#
+# 用途：在自己机器上长期跑一份导航页，源码目录只用来开发与测试。
+# 与根目录 docker-compose.yml 的区别：
+#   - 数据不挂到 HTML/data，而是宿主机独立目录（由 .env 的 LNP_DATA_PATH 指定）
+#   - 镜像 tag 固定为 local，更新时覆盖，不影响 registry 上的 latest
+#
+# 用法：
+#   cp .env.example .env    # 填好 LNP_DATA_PATH
+#   npm run docker:up       # 首次构建并启动
+#   npm run docker:update   # 代码更新后重建并重启（数据保留）
+services:
+  local-navigation-page:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lcean/local-navigation-page:local
+    container_name: local-navigation-page
+    ports:
+      - "${LNP_DOCKER_PORT:-8080}:8080"
+    environment:
+      # 容器默认 UTC，不设时区会让时钟、天气昼夜判断整体偏 8 小时
+      TZ: "${TZ:-Asia/Shanghai}"
+      # 前端据此提示「容器内端口扫描只能看到容器自身」
+      LNP_CONTAINER: "1"
+    volumes:
+      - "${LNP_DATA_PATH:?请复制 .env.example 为 .env 并设置 LNP_DATA_PATH}:/data"
+    restart: unless-stopped

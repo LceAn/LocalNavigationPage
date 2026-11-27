@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.50.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.63.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-230-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-326-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 
@@ -104,9 +104,42 @@ The port given at install time is remembered (`logs/service.json`), so later com
 
 ### Docker
 
+Generic deployment (data mounted at `HTML/data`):
+
 ```bash
 docker compose up -d --build
 ```
+
+**Long-running local instance (isolated from source)** — recommended for daily use:
+
+```bash
+cp .env.example .env    # set LNP_DATA_PATH (host data dir) and port
+npm run docker:up       # build + start, returns only after health check passes
+npm run docker:update   # rebuild and restart after code changes, data preserved
+npm run docker:status   # container status
+npm run docker:logs     # follow logs
+```
+
+Data lives in the host directory from `.env`, never in `HTML/data`. `docker:up` / `docker:update` also writes a host network snapshot (`host-network.json`), which the container uses to show real LAN / Tailscale addresses under Settings → Server (a container only sees the Docker bridge; re-run `npm run host-network` after an IP change). Inside the container, "scan local services" only sees the container itself; to collect host services run `npm run scan -- --merge` on the host (it writes to that directory automatically), or use "AI collect" in settings.
+
+### HTTP API
+
+External scripts and AI agents can write without touching the data file:
+
+- **Settings → API** shows the token, reachable addresses and endpoints
+- `POST /api/links/import` — append-only batch import, address duplicates skipped, IDs assigned server-side
+- Write endpoints require `Authorization: Bearer <token>`; same-origin page requests are allowed automatically
+- The token is generated on first start and stored at `<data>/api-token.json` (0600); override with `LNP_API_TOKEN`
+- Read endpoints (`GET /api/links`, `GET /api/config`) stay open; there is no login, so keep it on LAN / Tailscale
+
+```bash
+curl -sS -X POST "http://10.0.0.142:8080/api/links/import" \
+  -H "Authorization: Bearer $LNP_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @services.json
+```
+
+"AI collect" in settings uses this path by default: the agent scans any machine and posts the service list back, with no filesystem access to the server.
 
 ## AI-Era Features
 
@@ -241,7 +274,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 230 unit tests
+npm test               # 326 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

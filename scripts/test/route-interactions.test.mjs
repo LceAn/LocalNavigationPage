@@ -85,3 +85,28 @@ test('气泡区分 Tailscale、其他穿透地址及非网页协议', () => {
     assert.equal(context.getRouteChipLabel(url, [url]), expected);
   }
 });
+
+test('线路按钮标签：自带简短名称直接显示，不再叠「局域网 · 本地」', () => {
+  const { context } = interactionFixture();
+  const { api } = loadDataLayer();
+  context.URL = URL;
+  context.location = { href: 'http://localhost/' };
+  context.getUrlChoiceMeta = api.getUrlChoiceMeta;
+  context.isTunnelHost = api.isTunnelHost;
+  const one = (address, label, all) => context.getRouteChipLabel({ address, label }, all || [{ address, label }]);
+  // 真实数据里的短标签：本地就本地，局域网就局域网
+  assert.equal(one('http://127.0.0.1:3000', '本地'), '本地');
+  assert.equal(one('http://192.168.1.5:3000', '局域网'), '局域网');
+  assert.equal(one('http://100.90.1.2:3000', 'Tailscale'), 'Tailscale');
+  assert.equal(one('http://192.168.1.6:3000', '本地网络'), '本地网络');
+  // 无标签时按地址细分：回环→本地，局域网→局域网，公网→公网
+  assert.equal(one('http://127.0.0.1:8080', ''), '本地');
+  assert.equal(one('http://192.168.1.7:8080', ''), '局域网');
+  assert.equal(one('https://example.com', ''), '公网');
+  // 具体备注（FRP / 公司）仍保留类型名语义
+  assert.equal(one('http://192.168.1.2', '公司'), '局域网');
+  assert.equal(one('https://public.example.com', 'FRP'), '内网穿透');
+  // 同类型多条且都无短标签时才用编号区分
+  const urls = [{ address: 'http://192.168.1.5:1', label: '' }, { address: 'http://192.168.1.5:2', label: '' }];
+  assert.equal(context.getRouteChipLabel(urls[0], urls), '局域网 · 1');
+});

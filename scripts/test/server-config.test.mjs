@@ -12,6 +12,24 @@ const withTimeout = (promise, ms, label) => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} 超过 ${ms}ms 未完成`)), ms))
 ]);
 
+// 写接口需要 Bearer Token：从测试数据目录读取，自动附加到 /api/ 的写请求。
+// 需要验证「无令牌被拒绝」的用例，传 { noToken: true } 跳过自动附加。
+const rawFetch = globalThis.fetch;
+let apiToken = '';
+globalThis.fetch = (input, init = {}) => {
+  const url = typeof input === 'string' ? input : input.url;
+  const method = String(init.method || 'GET').toUpperCase();
+  const { noToken, ...rest } = init;
+  if (apiToken && !noToken && url.includes('/api/') && method !== 'GET' && method !== 'HEAD') {
+    rest.headers = { ...(rest.headers || {}), Authorization: 'Bearer ' + apiToken };
+  }
+  return rawFetch(input, rest);
+};
+
+async function readApiToken(directory) {
+  return JSON.parse(await readFile(join(directory, 'api-token.json'), 'utf8')).token;
+}
+
 // 低位随机端口：49152 以上会被扫描器按设计当成动态端口过滤
 async function reservePort() {
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -35,6 +53,7 @@ async function startServer(port, directory) {
     once(child.stdout, 'data'),
     once(child, 'exit').then(([code]) => { throw new Error('server exit ' + code); })
   ]);
+  apiToken = await readApiToken(directory);
   return child;
 }
 
@@ -60,6 +79,7 @@ test('共享配置保留多地址，拒绝陈旧版本、无效输入与跨源�
       once(processHandle.stdout, 'data'),
       once(processHandle, 'exit').then(([code]) => { throw new Error('server exit ' + code); })
     ]);
+    apiToken = await readApiToken(directory);
   }
   async function stop() {
     const exited = once(processHandle, 'exit');
@@ -76,17 +96,23 @@ test('共享配置保留多地址，拒绝陈旧版本、无效输入与跨源�
       { address: 'https://example.com', label: '公网', priority: 3 }
     ];
     const config = { links: [{ ID: 1, name: 'AI 服务', category: 'AI', urls }], settings: { customCategories: ['AI', '空分类'], networkEnvironments: [{id:'home',name:'家里',route:'local',probeUrl:'http://127.0.0.1:8080'}] } };
-    const put = (revision, body = config, headers = {}) => fetch(base + '/api/config', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': revision, ...headers }, body: JSON.stringify(body)
-    });
+    const put = (revision, body = config, extra = {}) => {
+      const { noToken, ...headers } = extra;
+      return fetch(base + '/api/config', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': revision, ...headers },
+        body: JSON.stringify(body), noToken
+      });
+    };
     const results = await Promise.all([put(original.revision), put(original.revision)]);
     assert.deepEqual(results.map(response => response.status).sort(), [200, 409]);
     const saved = await (await fetch(base + '/api/config')).json();
     assert.deepEqual(saved.links[0].urls, urls);
     assert.deepEqual(saved.settings.customCategories, ['AI', '空分类']);
     assert.equal((await put(saved.revision, { links: [{ ID: 1, name: 'bad', url: 'javascript:alert(1)' }] })).status, 400);
-    assert.equal((await put(saved.revision, config, { Origin: 'https://other.example' })).status, 403);
-    assert.equal((await put(saved.revision, config, { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+    assert.equal((await put(saved.revision, config, { Origin: 'https://other.example', noToken: true })).status, 401);
+    assert.equal((await put(saved.revision, config, { 'Sec-Fetch-Site': 'cross-site', noToken: true })).status, 401);
+    // 带令牌的跨源写入必须成功：这正是 API 的用途
+    assert.equal((await put(saved.revision, config, { Origin: 'https://other.example' })).status, 200);
     const apiUpdate = await fetch(base + '/api/links/1', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '更新 AI' }) });
     assert.equal(apiUpdate.status, 200);
     assert.deepEqual((await apiUpdate.json()).updated.urls, urls);
@@ -144,6 +170,7 @@ test('/api/scan 返回服务清单并标注已存在的地址，导入端点按�
   });
   try {
     await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(([code]) => { throw new Error('server exit ' + code); })]);
+    apiToken = await readApiToken(directory);
     const scanned = await (await fetch(base + '/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
     assert.ok(Array.isArray(scanned.services) && scanned.services.length >= 1, '至少发现自身监听端口');
     const self = scanned.services.find(s => s.port === port);
@@ -181,6 +208,7 @@ test('/api/server：监听地址与会话自我标记、踢下线保护当前连
   });
   try {
     await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(([code]) => { throw new Error('server exit ' + code); })]);
+    apiToken = await readApiToken(directory);
     // 状态：监听地址至少含回环可达信息、版本号
     const status = await (await fetch(base + '/api/server/status')).json();
     assert.ok(status.listening.length >= 1 || process.platform === 'win32');
@@ -258,7 +286,7 @@ test('卡住的上传只拖住它自己，后面的写请求照常完成；超�
   const stalled = connect({ host: '127.0.0.1', port });
   try {
     // 声明了 64 字节的请求体却只发一半，然后不再动
-    stalled.write('POST /api/links HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 64\r\n\r\n{"name":"half"');
+    stalled.write('POST /api/links HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ' + apiToken + '\r\nContent-Type: application/json\r\nContent-Length: 64\r\n\r\n{"name":"half"');
     await new Promise(resolve => setTimeout(resolve, 300));
     // 回归：旧实现在写队列里面才读请求体，这个卡住的请求会让后面所有保存操作一起排队
     const normal = await withTimeout(fetch(base + '/api/links', {

@@ -17,6 +17,8 @@ function getLinkSearchText(link) {
         link.kind,
         link.remarks,
         link.copyValue,
+        // 单元测试会单独加载本文件，数据层函数可能不存在
+        typeof getLinkHostName === 'function' ? getLinkHostName(link) : (link.device || ''),
         ...urls.flatMap(url => [url.address, url.label])
     ].filter(Boolean).join(' ').toLowerCase();
 }

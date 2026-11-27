@@ -26,7 +26,9 @@ function element(extra = {}) {
     };
 }
 
-function loadPanel({ links = [], port = '8095' } = {}) {
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function loadPanel({ links = [], port = '8095', status = {} } = {}) {
     const ids = {};
     const document = {
         getElementById(id) { return ids[id] || null; },
@@ -47,8 +49,9 @@ function loadPanel({ links = [], port = '8095' } = {}) {
     document.querySelectorAll = selector => (selector === '[data-scan-panel]' ? [panels.script, panels.ai] : []);
 
     const window = { AiCollectPrompt: { buildAiCollectPrompt } };
-    new Function('window', 'self', 'document', 'navigator', 'location', 'links', source)(
-        window, window, document, {}, { protocol: 'http:', port }, links
+    const fetch = async () => ({ ok: true, json: async () => status });
+    new Function('window', 'self', 'document', 'navigator', 'location', 'links', 'fetch', source)(
+        window, window, document, {}, { protocol: 'http:', port }, links, fetch
     );
     const click = mode => ids['scan-mode'].fire('click', {
         target: { closest: selector => (selector === '[data-mode]' ? tabs[mode] : null) }
@@ -56,8 +59,9 @@ function loadPanel({ links = [], port = '8095' } = {}) {
     return { ids, tabs, panels, document, click };
 }
 
-test('AI 收集面板：提示词结尾不再带 JS 源码', () => {
+test('AI 收集面板：提示词结尾不再带 JS 源码', async () => {
     const { ids } = loadPanel();
+    await tick();
     const text = ids['ai-prompt-body'].textContent;
     // 回归：旧实现里 function currentVersion() 遮蔽了外层变量，String(自己) 得到整段函数源码，
     // 结尾成了「vfunction currentVersion() { ... } 设置面板生成」
@@ -65,26 +69,31 @@ test('AI 收集面板：提示词结尾不再带 JS 源码', () => {
     assert.doesNotMatch(text, /function currentVersion|typeof currentVersion|vfunction/);
 });
 
-test('AI 收集面板：关于页面的版本号会被注入提示词，且与 package.json 一致', () => {
+test('AI 收集面板：关于页面的版本号会被注入提示词，且与 package.json 一致', async () => {
     const { ids, click } = loadPanel();
     ids['current-version'] = element({ textContent: version });
     click('ai');
+    await tick();
     assert.ok(ids['ai-prompt-body'].textContent.endsWith(`—— 提示词结束（由 LocalNavigationPage v${version} 设置面板生成）`));
     assert.doesNotMatch(ids['ai-prompt-body'].textContent, /function/);
 });
 
-test('AI 收集面板：切换标签时显隐面板并重建提示词，注入现有分类与自身端口', () => {
+test('AI 收集面板：切换标签时显隐面板并重建提示词，注入当前环境与分类', async () => {
     const links = [{ category: '监控' }, { category: 'AI 工具' }, { category: '监控' }, { category: '  ' }, {}];
-    const { ids, tabs, panels, click } = loadPanel({ links, port: '8095' });
+    const status = { container: true, host: { platform: 'win32', projectPath: 'C:/proj', dataPath: 'C:/data', hostname: 'PC' }, listening: [{ address: '10.0.0.142', label: '局域网' }] };
+    const { ids, tabs, panels, click } = loadPanel({ links, port: '8095', status });
 
     click('ai');
+    await tick();
     assert.equal(panels.ai.hidden, false);
     assert.equal(panels.script.hidden, true);
     assert.equal(tabs.ai['aria-selected'], 'true');
     assert.equal(tabs.ai.tabIndex, 0);
     assert.equal(tabs.script.tabIndex, -1);
-    assert.equal(ids['ai-prompt-meta'].textContent, '已注入 2 个现有分类 · 跳过导航页端口 8095');
+    assert.equal(ids['ai-prompt-meta'].textContent, 'Docker 实例 · 写入 C:/data/links.json · 2 个现有分类 · 跳过端口 8095');
     assert.match(ids['ai-prompt-body'].textContent, /已有这些分类[\s\S]*监控、AI 工具/);
+    assert.match(ids['ai-prompt-body'].textContent, /部署方式：Docker 容器/);
+    assert.match(ids['ai-prompt-body'].textContent, /局域网 10\.0\.0\.142/);
 
     click('script');
     assert.equal(panels.script.hidden, false);

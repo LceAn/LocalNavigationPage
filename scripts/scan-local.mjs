@@ -4,9 +4,9 @@
 // 三层识别：Docker 容器名 → 知名服务库(端口) → 进程/端口段兜底
 //
 // 用法：
-//   npm run scan                    扫描并生成 HTML/data/links-local.json
+//   npm run scan                    扫描并生成 <数据目录>/links-local.json（默认 HTML/data）
 //   npm run scan -- --probe         HTTP 探测页面标题（更准确，稍慢；自动识别 https）
-//   npm run scan -- --merge         合并进 links.json（只增不改不删，任意地址重叠跳过；原文件损坏时中止）
+//   npm run scan -- --merge         合并进 <数据目录>/links.json（只增不改不删，任意地址重叠跳过；原文件损坏时中止）
 //   npm run scan -- --host <ip>     手动指定唯一主机（单地址模式，默认自动多地址）
 //   npm run scan -- --local-only    只生成 127.0.0.1 地址（关闭局域网/Tailscale 地址）
 //   npm run scan -- --deep          深度探测 AI 模型接口与 MCP 端点（可叠加 --probe）
@@ -23,14 +23,20 @@
 // 一个服务一条链接：同一个 Docker 容器、或同一个进程监听的多个端口会合并成一条，
 // 网页端口进 urls（主端口的多线路地址在前），协议端口（BT / 数据库等）写进 remarks。
 //
+// 数据目录优先级：--out（配合 --merge）> LNP_DATA_DIR > 项目根 .env 的 LNP_DATA_PATH（Docker）> HTML/data。
+//
 // 零依赖；Windows(netstat+tasklist) / Linux(ss) / macOS(lsof)；WSL2 兼容。
 
 import { execSync } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync, renameSync, copyFileSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, hostname } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseJsonText } from './config-store.mjs';
+import { readDataPathFromEnv, resolveDataDir } from './data-dir.mjs';
+import { isVirtualAddress } from './net-rules.mjs';
+import { ensureHost, normalizeHosts } from './hosts.mjs';
+import { isServiceLink, normalizeServiceLink, serviceIdentity, serviceMetaForPort } from './service-meta.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -54,8 +60,10 @@ const LIMIT = parseInt(val('--limit'), 10) || Infinity;
 const PROBE_CONCURRENCY = Math.max(1, parseInt(val('--probe-concurrency'), 10) || 16);
 const PROBE_TIMEOUT = Math.max(500, parseInt(val('--probe-timeout'), 10) || 2500);
 const HOST = HOST_OVERRIDE || '127.0.0.1';
-// 运行数据目录与 scripts/serve.mjs、scripts/mcp-server.mjs 保持一致：LNP_DATA_DIR 优先，默认 HTML/data
-const DATA_DIR = process.env.LNP_DATA_DIR ? resolve(process.env.LNP_DATA_DIR) : join(root, 'HTML', 'data');
+// 运行数据目录与 scripts/serve.mjs、scripts/mcp-server.mjs 保持一致：
+// LNP_DATA_DIR 优先；其次项目根 .env 里的 LNP_DATA_PATH（本机 Docker 部署的数据目录，
+// 让宿主机扫描能直接写进正在运行的容器）；都没有才用源码里的 HTML/data。
+const DATA_DIR = resolveDataDir(root);
 const OUT = val('--out') ? resolve(val('--out')) : join(DATA_DIR, 'links-local.json');
 const LINKS_JSON = val('--out') ? OUT : join(DATA_DIR, 'links.json');
 
@@ -166,6 +174,74 @@ const TITLE_RULES = [
     [/cyberchef/i, 'CyberChef', '开发工具'],
     [/it-?tools/i, 'IT Tools', '开发工具'],
 ];
+
+// 常见自托管服务的一句话说明：扫描时自动写进卡片，避免"点进去才知道是什么"
+const SERVICE_DESCRIPTIONS = [
+    [/路由器|router/i, '局域网路由器的管理后台'],
+    [/\bnas\b|群晖|synology|qnap/i, '网络附加存储的文件与管理入口'],
+    [/jellyfin/i, '开源媒体服务器，管理和播放影视库'],
+    [/emby/i, 'Emby 媒体服务器，多端播放影视'],
+    [/plex/i, 'Plex 媒体服务器，整理与串流影音'],
+    [/navidrome/i, '自托管音乐流媒体，支持 Subsonic 客户端'],
+    [/immich/i, '自托管照片与视频备份，替代云端相册'],
+    [/photoprism/i, '基于 AI 的照片管理与检索'],
+    [/audiobookshelf/i, '有声书与播客服务器'],
+    [/gitea/i, '轻量自托管 Git 服务，托管代码仓库'],
+    [/gitlab/i, '代码托管与 CI/CD 一体化平台'],
+    [/portainer/i, 'Docker 容器与镜像的图形化管理'],
+    [/nginx proxy manager/i, '反向代理与 SSL 证书管理面板'],
+    [/homepage/i, '自托管服务的聚合首页与仪表盘'],
+    [/uptime kuma/i, '服务可用性监控与告警'],
+    [/goofish/i, '服务状态监控面板'],
+    [/grafana/i, '指标可视化与监控仪表盘'],
+    [/prometheus/i, '指标采集、存储与告警'],
+    [/netdata/i, '主机性能实时监控'],
+    [/port-light/i, '端口与网络诊断工具集'],
+    [/it[ -]?tools/i, '常用开发与运维小工具集合'],
+    [/cyberchef/i, '数据编解码、加密与格式转换工具'],
+    [/att&ck|attack navigator/i, 'ATT&CK 战术矩阵浏览与标注'],
+    [/misp/i, '开源威胁情报共享平台'],
+    [/禅道|zentao/i, '项目管理与缺陷跟踪'],
+    [/opencode/i, '终端里的 AI 编程助手'],
+    [/adguard/i, 'DNS 广告拦截与内网 DNS 管理'],
+    [/stirling pdf/i, '本地 PDF 合并、转换与处理'],
+    [/filebrowser/i, '网页版文件管理器'],
+    [/alist/i, '多存储聚合的文件列表与网盘挂载'],
+    [/cloudreve/i, '自托管网盘与文件分享'],
+    [/vaultwarden|bitwarden/i, '自托管密码管理器，兼容 Bitwarden 客户端'],
+    [/n8n/i, '可视化自动化工作流编排'],
+    [/node-?red/i, '基于流程图的自动化编排'],
+    [/home assistant/i, '智能家居设备控制与自动化中枢'],
+    [/ollama/i, '本地大模型运行环境'],
+    [/open ?webui/i, '本地大模型的网页聊天界面'],
+    [/one ?api/i, '多模型 API 聚合与密钥管理'],
+    [/dify/i, 'LLM 应用编排与知识库平台'],
+    [/minio/i, '兼容 S3 的对象存储服务'],
+    [/rabbitmq/i, '消息队列管理与监控面板'],
+    [/adminer/i, '轻量数据库管理工具'],
+    [/phpmyadmin/i, 'MySQL 网页管理工具'],
+    [/mysql|mariadb|postgres|redis|mongo/i, '数据库服务'],
+    [/memos/i, '轻量自托管笔记与碎片记录'],
+    [/outline|bookstack|wiki/i, '团队知识库与文档协作'],
+    [/freshrss|miniflux/i, '自托管 RSS 阅读器'],
+    [/syncthing/i, '点对点文件同步'],
+    [/q?bittorrent|transmission|deluge/i, 'BT 下载与做种管理'],
+    [/speedtest/i, '局域网带宽测速'],
+    [/dozzle/i, 'Docker 容器实时日志查看'],
+    [/cockpit/i, 'Linux 主机网页管理面板'],
+    [/webmin/i, 'Linux 系统管理面板'],
+    [/jenkins/i, '持续集成与构建流水线'],
+    [/jupyter/i, '交互式 Notebook 开发环境'],
+    [/tensorboard/i, '模型训练可视化']
+];
+
+function descriptionFor(name) {
+    const text = String(name || '');
+    for (const [re, desc] of SERVICE_DESCRIPTIONS) {
+        if (re.test(text)) return desc;
+    }
+    return '';
+}
 
 // ================= 工具 =================
 function sh(cmd, timeoutMs = 8000) {
@@ -325,11 +401,8 @@ function ipv4Class(ip, ifaceName = '') {
     return null;                                                          // 公网/虚拟网等不自动生成
 }
 
-// 虚拟网卡特征：WSL / Hyper-V / VMware / VirtualBox / 容器 —— 这些地址对外不可达，不该生成
-const VIRTUAL_IFACE = /vethernet|wsl|vmware|virtualbox|hyper-?v|loopback|docker|veth|zerotier|tap|bridge/i;
-// VirtualBox / libvirt 默认创建的宿主机虚拟网络。它们的网卡名可能就叫「以太网」，
-// 从名字上看不出来，只能按网段识别；否则会占掉局域网名额，把 Tailscale 地址挤掉。
-const VIRTUAL_SUBNETS = [/^192\.168\.56\./, /^192\.168\.99\./, /^192\.168\.122\./];
+// 虚拟网卡特征（WSL / Hyper-V / VMware / VirtualBox / 容器）与 VirtualBox 默认网段，
+// 统一由 net-rules.mjs 提供；宿主机网络快照用同一套规则，避免两处判断不一致。
 
 // 从 os.networkInterfaces() 结果挑选可生成的地址：局域网优先于 Tailscale，合计最多 2 个。
 // 虚拟网卡（WSL 等）默认排除；若机器只有虚拟网卡则保留一个，避免空手而归。
@@ -340,7 +413,7 @@ function pickLanAddresses(ifaces) {
             if (a.internal || a.family !== 'IPv4') continue;
             const kind = ipv4Class(a.address, ifaceName);
             if (kind === 'lan') {
-                const isVirtual = VIRTUAL_IFACE.test(ifaceName) || VIRTUAL_SUBNETS.some(re => re.test(a.address));
+                const isVirtual = isVirtualAddress(ifaceName, a.address);
                 (isVirtual ? virtual : lan).push({ address: a.address, label: '局域网' });
             } else if (kind === 'cgnat') {
                 ts.push({ address: a.address, label: 'Tailscale' });
@@ -354,6 +427,24 @@ function pickLanAddresses(ifaces) {
     const realLan = dedup(lan);
     const lanPick = realLan.length ? realLan : dedup(virtual).slice(0, 1);
     return [...lanPick.slice(0, 2), ...dedup(ts).slice(0, 1)].slice(0, 2);
+}
+
+// 容器实例的网卡是 Docker 网桥（172.x），拿它生成地址会把容器 IP 写进链接。
+// 宿主机执行过 host-network.mjs 后，优先用数据目录里的真实地址快照。
+function readHostSnapshot(dataDir = DATA_DIR) {
+    try {
+        const doc = JSON.parse(readFileSync(join(dataDir, 'host-network.json'), 'utf8'));
+        if (!Array.isArray(doc.addresses)) return [];
+        return doc.addresses
+            .filter(item => item && typeof item.address === 'string' && item.address)
+            .map(item => ({ address: item.address, label: item.label === 'Tailscale' ? 'Tailscale' : '局域网' }));
+    } catch { return []; }
+}
+
+function resolveLanAddresses() {
+    const snapshot = readHostSnapshot();
+    if (snapshot.length) return snapshot.slice(0, 3);
+    return pickLanAddresses(networkInterfaces());
 }
 
 // 构建多地址 urls：本地恒为 priority 1；--host 覆盖时退化为单地址；loopback-only 不加局域网
@@ -536,6 +627,35 @@ const NON_HTTP_PORTS = (() => {
     return base;
 })();
 
+function serviceIdentityOf(link) {
+    return serviceIdentity(link);
+}
+
+// 一个非 HTTP 监听端口 → 一条端口服务记录（MySQL / SSH / Redis…）。
+// 以前这些端口只被写进网页服务的 remarks，现在单独成条目，能在「端口服务」视图里看到。
+function isPortServiceEntry(entry) {
+    return NON_HTTP_PORTS.has(entry.port) || Boolean(serviceMetaForPort(entry.port).service);
+}
+function toPortService(entry, dockerMap, scannedAt) {
+    const id = identify(entry, dockerMap, entry.probe);
+    const known = serviceMetaForPort(entry.port);
+    return normalizeServiceLink({
+        name: known.name || id.name,
+        port: entry.port,
+        protocol: 'tcp',
+        service: known.service || String(id.name).toLowerCase(),
+        category: known.service ? known.category : id.category,
+        listen: [...entry.addrs][0] || '0.0.0.0',
+        processName: entry.processName || '',
+        tag: entry.container ? 'Docker' : '',
+        source: 'scan',
+        state: 'listen',
+        lastSeen: scannedAt,
+        device: hostname(),
+        remarks: entry.container ? `Docker 容器 ${entry.container.name}` : ''
+    });
+}
+
 // ================= 扫描核心（CLI 与导航服务器 /api/scan 共用） =================
 
 // 深度探测的先后顺序：AI 工具 → 常见 Web 类别 → 其余，同类按端口升序
@@ -558,7 +678,7 @@ async function scanLocalServices(options = {}) {
 
     const dockerMap = getDockerMap(run);
     const processMap = buildProcessMap(run);
-    const lanAddresses = (!hostOverride && !options.localOnly) ? pickLanAddresses(networkInterfaces()) : [];
+    const lanAddresses = (!hostOverride && !options.localOnly) ? resolveLanAddresses() : [];
 
     // 逐端口登记。系统服务过滤放在识别之前，并且不碰 Docker 端口：
     // Docker 发布的端口在宿主机上归属代理进程，按进程名过滤会把它们一起误伤。
@@ -624,7 +744,10 @@ async function scanLocalServices(options = {}) {
     const grouped = groupServices(services);
     const finalList = Number.isFinite(limit) ? grouped.slice(0, limit) : grouped;
     finalList.sort((a, b) => a.category.localeCompare(b.category, 'zh-CN') || a.port - b.port);
-    return { lanAddresses, services: finalList, dedupCount: grouped.filter(g => g.ports.length > 1).length };
+    // 非 HTTP 端口也产出为可导入的端口服务；不参与网页服务的分组与 limit。
+    const scannedAt = new Date().toISOString();
+    const portServices = entries.filter(isPortServiceEntry).map(entry => toPortService(entry, dockerMap, scannedAt));
+    return { lanAddresses, services: finalList, portServices, dedupCount: grouped.filter(g => g.ports.length > 1).length };
 }
 
 // ================= 合并（--merge） =================
@@ -650,17 +773,33 @@ function normalizeAddress(address) {
 function mergeLinks(existing, incoming) {
     const current = Array.isArray(existing?.links) ? existing.links : [];
     const seen = new Set(current.flatMap(link => linkAddresses(link).map(normalizeAddress)));
+    // 端口服务没有 URL，按「主机 + 协议 + 端口」去重
+    const seenServices = new Set(current.filter(isServiceLink).map(serviceIdentity));
+    const hosts = normalizeHosts(existing?.settings?.hosts);
     let nextId = current.reduce((max, link) => Math.max(max, link.ID || 0), 0) + 1;
     const links = [...current];
     let added = 0;
     for (const link of incoming) {
         const addresses = linkAddresses(link).map(normalizeAddress);
         if (addresses.some(address => seen.has(address))) continue;
-        links.push({ ...link, ID: nextId++ });
+        // 扫描结果带的是 device（主机名）。在这里就登记成主机，避免链接只认一个会变的字符串。
+        const device = String(link.device || '').trim();
+        const { host } = device ? ensureHost(hosts, { name: device, hostname: device }) : { host: null };
+        const stored = { ...link, ID: nextId++ };
+        delete stored.device;
+        if (host) stored.hostId = host.id;
+        if (isServiceLink(stored)) {
+            const key = serviceIdentity(stored);
+            if (seenServices.has(key)) { nextId -= 1; continue; }
+            seenServices.add(key);
+        }
+        links.push(stored);
         addresses.forEach(address => seen.add(address));
         added += 1;
     }
-    return { doc: { ...existing, links }, added };
+    const doc = { ...existing, links };
+    if (hosts.length) doc.settings = { ...(existing?.settings || {}), hosts };
+    return { doc, added };
 }
 
 // 先写临时文件再改名：写到一半失败也不会留下残缺的数据文件
@@ -681,7 +820,7 @@ async function main() {
     log(`${C.dim}   模式: ${modeParts.join(' + ')}${C.x}\n`);
 
     const scanStart = Date.now();
-    const { lanAddresses, services: finalList } = await scanLocalServices({
+    const { lanAddresses, services: finalList, portServices } = await scanLocalServices({
         probe: PROBE,
         deep: DEEP,
         keepSystem: has('--keep-system'),
@@ -721,16 +860,21 @@ async function main() {
     }
 
     // 深度探测的结果写进备注：导航页悬停磁贴即可看到模型清单 / MCP 路径
-    const links = finalList.map((svc, i) => ({
+    const device = hostname();
+    const webLinks = finalList.map((svc, i) => ({
         ID: i + 1,
         name: svc.name,
-        kind: 'site',
+        // 探到 /api/tags、/v1/models 或 /mcp 的入口按真实类型入库，不再一律当网站
+        kind: svc.ai ? 'ai' : svc.mcp ? 'mcp' : 'site',
         urls: svc.urls,
         category: svc.category,
         tag: svc.tag,
         thumbnail: '',
+        device,
+        ...(descriptionFor(svc.name) ? { description: descriptionFor(svc.name) } : {}),
         ...(svc.remarks ? { remarks: svc.remarks } : {})
     }));
+    const links = [...webLinks, ...portServices.map((svc, i) => ({ ...svc, ID: webLinks.length + i + 1 }))];
 
     const scannedAt = new Date().toISOString();
     const host = HOST_OVERRIDE || '127.0.0.1';
@@ -755,7 +899,7 @@ async function main() {
 
     if (JSON_OUT) {
         // 管道友好：纯 JSON 到 stdout,无表格无颜色
-        console.log(JSON.stringify({ scannedAt, host, lanAddresses, links, ...(merge ? { merge } : {}) }, null, 2));
+        console.log(JSON.stringify({ scannedAt, host, lanAddresses, links, portServices, ...(merge ? { merge } : {}) }, null, 2));
         return;
     }
     if (LIST_ONLY) {
@@ -778,7 +922,7 @@ async function main() {
             const fresh = links.filter(l => !linkAddresses(l).some(a => urls.has(normalizeAddress(a))));
             if (fresh.length) {
                 log(`\n${C.y}💡 相比当前 links.json 有 ${fresh.length} 个新服务：${C.x}`);
-                fresh.slice(0, 8).forEach(f => log(`   + ${f.urls[0].address}  ${C.dim}${f.name}${C.x}`));
+                fresh.slice(0, 8).forEach(f => log(`   + ${linkAddresses(f)[0] || (f.kind === 'service' ? `${f.protocol}:${f.port}` : '')}  ${C.dim}${f.name}${C.x}`));
                 if (fresh.length > 8) log(`   … 还有 ${fresh.length - 8} 个`);
             }
         } catch { /* 当前数据文件读不了就不提示，不影响生成结果 */ }
@@ -966,7 +1110,8 @@ export {
     probeTargetFor, NON_HTTP_PORTS, buildProcessMap, collectPorts, getDockerMap, groupServices, groupKeyOf,
     pickPrimaryPort, probeAiModels, probeMcp, parseDockerPs, parseUnixPortLines, parseWindowsNetstat,
     readLinksDocument, mergeLinks, normalizeAddress, deepRank, MULTI_TENANT_PROCESSES, AUXILIARY_PORTS,
-    SYSTEM_PROCESS_NAMES
+    SYSTEM_PROCESS_NAMES, readDataPathFromEnv, readHostSnapshot, descriptionFor,
+    isPortServiceEntry, toPortService
 };
 
 // 仅直接运行时执行（便于测试 import 纯函数）。放在文件末尾：main() 同步跑到第一个 await 之前，
