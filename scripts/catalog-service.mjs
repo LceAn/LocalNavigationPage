@@ -3,6 +3,7 @@ import { resolve, join, dirname, basename } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { inspectMcp, McpConnectionError } from './mcp-client.mjs';
+import { readJsonFile } from './config-store.mjs';
 import { collectCatalog, maskArg, maskArgs, parseSkillMarkdown } from './scan-catalog.mjs';
 
 const SENSITIVE = /token|secret|password|passwd|api[-_]?key|auth|credential/i;
@@ -68,7 +69,7 @@ function redact(value, secrets) {
 }
 
 async function jsonFile(path) {
-  return JSON.parse(await readFile(path, 'utf8'));
+  return readJsonFile(path);
 }
 
 function resourceKind(entry) {
@@ -144,15 +145,17 @@ export function createCatalogService({ dataRoot, defaultCatalogPath, mcpConfigPa
     })().finally(() => { scanTask = null; });
     return scanTask;
   }
-  async function resolveEntry(query) {
+  async function resolveEntry(query = {}) {
     const catalog = await readCatalog();
     const document = await jsonFile(join(dataRoot, 'links.json'));
     const saved = query.linkId != null ? document.links?.find(item => String(item.ID) === String(query.linkId)) : null;
+    if (!saved && !query.catalogKey) throw new McpConnectionError('目录条目不存在或已移除', 'not_found');
     const key = saved?.catalogKey || query.catalogKey;
     const sourceMcp = (catalog.mcpServers || []).find(item => 'mcp:' + item.name === key);
     const sourceSkill = (catalog.skills || []).find(item => 'skill:' + item.name === key);
     const original = sourceMcp || sourceSkill;
-    const override = saved || document.links?.find(item => item.catalogKey === key);
+    // 普通链接没有 catalogKey 字段（值为 undefined），不能用 undefined 去匹配，否则会命中第一条普通链接
+    const override = saved || document.links?.find(item => key && item.catalogKey === key);
     if (!override && !original) throw new McpConnectionError('目录条目已更新，请刷新页面', 'not_found');
     const entry = { ...original, ...override, kind: override?.kind || (sourceMcp ? 'mcp' : sourceSkill ? 'skill' : resourceKind(override)), catalogKey: key };
     if (!['mcp', 'skill', 'ai'].includes(entry.kind)) throw new McpConnectionError('该条目使用网页访问方式', 'invalid_resource');
@@ -271,16 +274,15 @@ export function createCatalogService({ dataRoot, defaultCatalogPath, mcpConfigPa
       const timer = setTimeout(() => controller.abort(), Math.min(inspectionTimeoutMs, 8000));
       try {
         const response = await fetch(joinEndpoint(selected, path), { headers: { ...headers }, signal: controller.signal });
-        clearTimeout(timer);
-        if (!response.ok) { lastError = `HTTP ${response.status}`; continue; }
+        if (!response.ok) { response.body?.cancel().catch(() => {}); lastError = `HTTP ${response.status}`; continue; }
+        // 定时器要覆盖到响应体读完：只发响应头就不再往下发的服务，不能把探测拖到 fetch 默认的 5 分钟超时
         const body = await response.json();
         if (!shape(body)) { lastError = '响应结构不匹配'; continue; }
         const models = body.data?.length ?? body.models?.length ?? 0;
         return { ...result, api, endpoint: selected, data: body, status: { state: 'available', message: `发现 ${models} 个模型` } };
       } catch (error) {
-        clearTimeout(timer);
         lastError = error?.name === 'AbortError' ? '探测超时' : '连接失败';
-      }
+      } finally { clearTimeout(timer); }
     }
     return { ...result, status: { state: 'unavailable', message: `无法读取模型列表：${lastError}。确认服务已启动且地址正确` } };
   }

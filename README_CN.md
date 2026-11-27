@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.46.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.50.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-172-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-230-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 
 **AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills,全部收进一个导航页。
@@ -52,31 +52,54 @@ npm run scan -- --merge       # 合并进导航页
 curl -fsSL https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.sh | bash
 ```
 
-**Windows (PowerShell):**
+**Windows（PowerShell 5.1 及以上）:**
 ```powershell
-irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1 | iex
+# install.ps1 以带 BOM 的 UTF-8 保存（Windows PowerShell 5.1 需要它），irm 会保留这个标记，所以先去掉
+iex ((irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1).TrimStart([char]0xFEFF))
 ```
 
-自动检测操作系统、检查 Node.js、注册系统服务（systemd / launchd / 开机自启）。支持指定端口和离线安装。
+自动检测操作系统、检查 Node.js 18+、注册后台服务（Linux 的 systemd 用户服务 / macOS 的 launchd / Windows 的登录自启脚本）并立即启动。安装、启动、停止都以「端口真的有应答」为准，不会只打印一句成功。
 
-**离线安装**（内网环境）:
+选项在各平台都是环境变量：`INSTALL_PORT`、`INSTALL_DIR`、`INSTALL_MODE=offline`、`OFFLINE_PACKAGE`、`LNP_REPO_URL`（走镜像）。Windows 上同名选项也可以当参数用（`-Port`、`-InstallDir`……）。
+
 ```bash
-# 在有网的机器上下载项目打包,拷贝到目标机器后:
-bash install.sh   # 自动检测当前目录的离线包
+# Linux / macOS：指定端口和目录
+curl -fsSL https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.sh | INSTALL_PORT=9000 INSTALL_DIR=/opt/lnp bash
 ```
+
+```powershell
+# Windows：指定端口和目录
+$env:INSTALL_PORT = 9000; $env:INSTALL_DIR = 'D:\lnp'
+iex ((irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1).TrimStart([char]0xFEFF))
+```
+
+**离线安装**（内网环境）——在有网的机器上点仓库的 **Download ZIP**（或自己把项目目录打成 zip / tar），拷贝到目标机器：
+
+```bash
+INSTALL_MODE=offline OFFLINE_PACKAGE=./LocalNavigationPage-main.zip bash install.sh
+# 当前目录只有一个压缩包时，直接 bash install.sh 也可以
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Mode offline -OfflinePackage .\LocalNavigationPage-main.zip
+```
+
+重复安装会保留 `HTML/data` 下的数据。端口被占用时什么都不会注册，正在运行的服务也不会被动——换个端口重新执行即可。
 
 ### 服务生命周期管理
 
 ```bash
-node scripts/manage.mjs install     # 安装为系统服务
-node scripts/manage.mjs status      # 查看运行状态
+node scripts/manage.mjs install     # 注册并启动（systemd 用户服务 / launchd / 登录自启脚本）
+node scripts/manage.mjs status      # 运行状态、端口、PID、日志
 node scripts/manage.mjs start      # 启动
 node scripts/manage.mjs stop       # 停止
 node scripts/manage.mjs restart    # 重启
-node scripts/manage.mjs update     # 更新 + 重启
+node scripts/manage.mjs update     # git pull --ff-only，服务在运行则重启
 node scripts/manage.mjs logs       # 查看日志
-node scripts/manage.mjs uninstall  # 卸载（保留数据）
+node scripts/manage.mjs uninstall  # 卸载（保留项目文件和数据）
 ```
+
+安装时指定的端口会被记住（`logs/service.json`），之后的命令不必再带 `--port`。没有 systemd 的 Linux（WSL、容器）退化为后台进程，不会自启。
 
 ### Docker
 
@@ -175,7 +198,8 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 - 日/夜模式,8 组预设主题色,自定义 CSS & JS
 - 6 种时钟布局、6 种搜索框布局 + 5 种外观(玻璃/纯色/描边/下划线/方角)、3 档密度
-- 天气动画(雨/雪/云,强度与实际天气匹配)
+- 快捷方式面板:卡片网格 / 紧凑列表 / 图标磁贴,可搭配玻璃 / 纯色 / 无框三种材质
+- 天气动画(雨/雪/云,强度与实际天气匹配);昼夜感知——晴朗夜晚自动换成月亮与星空
 - PWA 可安装,完全离线(字体与图标全本地化)
 - 空白区域手势:默认单击展开/收起快捷方式,单击与双击动作均可配置
 
@@ -207,7 +231,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 ## 开发
 
 ```bash
-npm test               # 172 项单元测试
+npm test               # 230 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描(含 AI/MCP 发现)

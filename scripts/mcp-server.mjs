@@ -20,8 +20,9 @@
 //   import_links  — 批量导入（只增不删，自动去重）
 //   get_stats     — 分组统计
 
-import { readConfigFile, writeConfigFile } from './config-store.mjs';
+import { readConfigFile, readJsonFile, writeConfigFile } from './config-store.mjs';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
@@ -32,7 +33,7 @@ const linksJsonPath = join(process.env.LNP_DATA_DIR || join(root, 'HTML', 'data'
 // ================= 数据操作 =================
 async function loadLinks() {
   try {
-    const data = JSON.parse(await readFile(linksJsonPath, 'utf8'));
+    const data = await readJsonFile(linksJsonPath);
     return Array.isArray(data.links) ? data.links : [];
   } catch { return []; }
 }
@@ -43,6 +44,9 @@ async function saveLinks(links) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   await writeConfigFile(linksJsonPath, { ...doc, links });
 }
+
+// 一条链接的全部地址：单 url 字段 + urls 数组（多线路）
+const linkAddresses = link => [link?.url, ...(link?.urls || []).map(item => item?.address)].filter(Boolean);
 
 function isValidUrl(u) {
   try {
@@ -198,7 +202,8 @@ async function executeTool(name, args) {
     case 'import_links': {
       if (!Array.isArray(args.links)) throw new Error('links 需为数组');
       const links = await loadLinks();
-      const existingUrls = new Set(links.map(l => l.url));
+      // 任意一个地址已存在就算重复：已有的多线路链接只比对单 url 会被再导入一遍
+      const existingUrls = new Set(links.flatMap(linkAddresses));
       let nextId = links.length > 0 ? Math.max(...links.map(l => l.ID || 0)) + 1 : 1;
       let added = 0;
       const invalid = [];
@@ -227,19 +232,48 @@ async function executeTool(name, args) {
 }
 
 // ================= MCP 协议(stdio JSON-RPC) =================
+// 版本号跟随 package.json；只拷了 scripts 目录而读不到时退回 unknown
+function readVersion() {
+  try { return JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version; }
+  catch { return 'unknown'; }
+}
+
 const serverInfo = {
   protocolVersion: '2024-11-05',
   capabilities: { tools: {} },
-  serverInfo: { name: 'local-navigation-page', version: '1.27.0' }
+  serverInfo: { name: 'local-navigation-page', version: readVersion() }
 };
 
 const rl = createInterface({ input: process.stdin });
+
+// 跟踪进行中的请求;stdin 关闭后等全部完成再退出
+let pending = 0;
+// 工具调用串行执行。两个 add_link 同时到达时如果不排队，会各自读到同一份旧数据、
+// 算出同一个新 ID，后写的把先写的盖掉——调用方拿到两个 success，数据里却只多了一条。
+let toolQueue = Promise.resolve();
+function enqueue(task) {
+  const operation = toolQueue.then(task);
+  toolQueue = operation.catch(() => {});
+  return operation;
+}
+
+function reply(id, error, result) {
+  // 没带 id 的是通知，按 JSON-RPC 不能回复
+  if (id === undefined) return;
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...(error ? { error } : { result }) }) + '\n');
+}
 
 rl.on('line', async (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
   let msg;
-  try { msg = JSON.parse(trimmed); } catch { return; }
+  try { msg = JSON.parse(trimmed); }
+  catch { reply(null, { code: -32700, message: 'Parse error' }); return; }
+  // 合法的请求必须是对象。"null"、数字、数组都要按无效请求应答，不能让解构把进程带崩
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+    reply(null, { code: -32600, message: 'Invalid Request' });
+    return;
+  }
 
   const { id, method, params } = msg;
   if (method === 'notifications/initialized') return;
@@ -256,7 +290,7 @@ rl.on('line', async (line) => {
         break;
       case 'tools/call': {
         const { name, arguments: args } = params || {};
-        const toolResult = await executeTool(name, args || {});
+        const toolResult = await enqueue(() => executeTool(name, args || {}));
         result = {
           content: [{ type: 'text', text: JSON.stringify(toolResult, null, 2) }]
         };
@@ -266,32 +300,17 @@ rl.on('line', async (line) => {
         result = {};
         break;
       default:
-        if (id !== undefined) {
-          process.stdout.write(JSON.stringify({
-            jsonrpc: '2.0', id,
-            error: { code: -32601, message: `Method not found: ${method}` }
-          }) + '\n');
-          return;
-        }
+        reply(id, { code: -32601, message: `Method not found: ${method}` });
         return;
     }
-    if (id !== undefined) {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
-    }
+    reply(id, undefined, result);
   } catch (err) {
-    if (id !== undefined) {
-      process.stdout.write(JSON.stringify({
-        jsonrpc: '2.0', id,
-        error: { code: -32000, message: err.message }
-      }) + '\n');
-    }
+    reply(id, { code: -32000, message: err.message });
   } finally {
     pending--;
   }
 });
 
-// 跟踪进行中的请求;stdin 关闭后等全部完成再退出
-let pending = 0;
 rl.on('close', () => {
   const check = () => (pending === 0 ? process.exit(0) : setTimeout(check, 10));
   check();

@@ -1,9 +1,13 @@
 FROM node:22-alpine
 LABEL maintainer="LceAn <lcean@users.noreply.github.com>"
-LABEL version="1.47.0"
+LABEL version="1.50.0"
 WORKDIR /app
 COPY HTML/ ./HTML/
-COPY scripts/serve.mjs scripts/config-store.mjs scripts/catalog-service.mjs scripts/mcp-client.mjs scripts/scan-catalog.mjs ./scripts/
+# serve.mjs 在启动时 import 下面这些模块，少拷任何一个容器都起不来；
+# scripts/validate.mjs 会核对这份清单与各模块的本地 import 是否一致
+COPY scripts/serve.mjs scripts/config-store.mjs scripts/catalog-service.mjs scripts/mcp-client.mjs scripts/scan-catalog.mjs scripts/scan-local.mjs ./scripts/
+# /api/server/status 从上级目录读版本号；镜像里没有这个文件时接口只能返回 unknown
+COPY package.json ./package.json
 ENV SERVE_HOST=0.0.0.0 LNP_DATA_DIR=/data
 RUN mkdir -p /data && chown node:node /data
 USER node

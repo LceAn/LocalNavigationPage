@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.46.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.50.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-172-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-230-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 
@@ -53,31 +53,54 @@ npm run scan -- --merge       # merge results into your links
 curl -fsSL https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.sh | bash
 ```
 
-**Windows (PowerShell):**
+**Windows (PowerShell 5.1+):**
 ```powershell
-irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1 | iex
+# install.ps1 is saved as UTF-8 with BOM (Windows PowerShell 5.1 needs it); irm keeps that mark, so trim it
+iex ((irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1).TrimStart([char]0xFEFF))
 ```
 
-Auto-detects OS, checks Node.js, installs as a system service (systemd / launchd / startup item), configures auto-start. Supports `--port` and offline mode.
+Detects the OS, checks Node.js 18+, registers a background service (systemd user service / launchd agent / Windows logon script) and starts it. Every start, stop and install reports success only after the port actually answers.
 
-**Offline install** (air-gapped environments):
+Options are environment variables on all platforms — `INSTALL_PORT`, `INSTALL_DIR`, `INSTALL_MODE=offline`, `OFFLINE_PACKAGE`, `LNP_REPO_URL` (mirror). On Windows the same names are also accepted as parameters (`-Port`, `-InstallDir`, …).
+
 ```bash
-# Download on a connected machine, then:
-bash install.sh   # auto-detects lnp.tar.gz in current directory
+# Linux / macOS: custom port and directory
+curl -fsSL https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.sh | INSTALL_PORT=9000 INSTALL_DIR=/opt/lnp bash
 ```
+
+```powershell
+# Windows: custom port and directory
+$env:INSTALL_PORT = 9000; $env:INSTALL_DIR = 'D:\lnp'
+iex ((irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1).TrimStart([char]0xFEFF))
+```
+
+**Offline install** (air-gapped networks) — use the repository's **Download ZIP** on a connected machine (or zip / tar the project folder), copy it over:
+
+```bash
+INSTALL_MODE=offline OFFLINE_PACKAGE=./LocalNavigationPage-main.zip bash install.sh
+# or just `bash install.sh` when it is the only archive in the current directory
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Mode offline -OfflinePackage .\LocalNavigationPage-main.zip
+```
+
+Re-installing keeps the data under `HTML/data`. If the port is already taken, nothing is registered and a running service is left alone — fix the port and run the installer again.
 
 ### Service Lifecycle Management
 
 ```bash
-node scripts/manage.mjs install     # Install as system service
-node scripts/manage.mjs status      # Show running state, port, PID
+node scripts/manage.mjs install     # Register and start (systemd user service / launchd / logon script)
+node scripts/manage.mjs status      # Running state, port, PID, log
 node scripts/manage.mjs start      # Start
 node scripts/manage.mjs stop       # Stop
 node scripts/manage.mjs restart    # Restart
-node scripts/manage.mjs update     # git pull + restart
+node scripts/manage.mjs update     # git pull --ff-only, then restart if it was running
 node scripts/manage.mjs logs       # View recent logs
-node scripts/manage.mjs uninstall  # Remove service (keeps data)
+node scripts/manage.mjs uninstall  # Remove service (keeps project files and data)
 ```
+
+The port given at install time is remembered (`logs/service.json`), so later commands don't need `--port`. On Linux without systemd (WSL, containers) the service runs as a background process without auto-start.
 
 ### Docker
 
@@ -176,7 +199,8 @@ See [docs/API.md](docs/API.md) for the full reference.
 
 - Day/night, 8 theme colors, custom CSS & JS injection
 - 6 clock layouts, 6 search box layouts + 5 visual styles (glass / solid / outline / underline / square), 3 density levels
-- Animated weather (rain/snow/clouds, intensity-matched)
+- Shortcut panel: card grid / compact list / icon tiles, with glass / solid / borderless surfaces
+- Animated weather (rain/snow/clouds, intensity-matched); day/night aware — clear nights show a moon and stars instead of the sun
 - PWA installable, fully offline (self-hosted fonts & icons)
 - Blank-area gestures: single click toggles the shortcut drawer by default; single/double click actions are configurable
 
@@ -217,7 +241,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 172 unit tests
+npm test               # 230 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

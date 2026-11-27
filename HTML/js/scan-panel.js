@@ -118,7 +118,11 @@
         if (!checked.length) return;
         const links = checked.map(index => {
             const service = lastServices[index];
-            return { name: service.name, kind: 'site', urls: service.urls, category: service.category, tag: service.tag, thumbnail: '' };
+            // 扫描器为多端口服务生成的备注（协议端口 / AI 模型清单 / MCP 路径）要一起带进去
+            return {
+                name: service.name, kind: 'site', urls: service.urls, category: service.category, tag: service.tag, thumbnail: '',
+                ...(service.remarks ? { remarks: service.remarks } : {})
+            };
         });
         try {
             const response = await fetch('api/links/import', {

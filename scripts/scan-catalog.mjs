@@ -14,25 +14,37 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseJsonText } from './config-store.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const home = homedir();
 
 const SENSITIVE_FLAG = /(token|secret|password|passwd|api[-_]?key|auth|credential)/i;
 const TOKEN_PREFIX = /^(gh[pousr]_|sk-|xox[baprs]-|glpat-)/i;
+// 夹在文本中间的已知令牌；前面的 \b 避免误伤 task-xxx、risk-free 这类普通单词
+const EMBEDDED_TOKEN = /\b(?:gh[pousr]_|sk-|xox[baprs]-|glpat-)[A-Za-z0-9_-]{8,}/gi;
 
 export function maskArg(value) {
     const arg = String(value ?? '');
     // --token=xxx / --api-key xxx 这类参数
     const flagValue = arg.match(/^(--?[^=]+)=(.+)$/);
     if (flagValue && SENSITIVE_FLAG.test(flagValue[1])) return `${flagValue[1]}=***`;
-    // URL 里的 user:pass@
-    const masked = arg.replace(/^([a-z]+:\/\/)[^/@]+@/i, '$1***@')
-        .replace(/([?&])([^=&#]+)=([^&#]*)/g, (match, separator, key) => {
+
+    const masked = arg
+        // URL 里的 user:pass@，以及查询串、fragment 里的敏感参数（#access_token=… 是 OAuth 回调的常见写法）
+        .replace(/^([a-z]+:\/\/)[^/@]+@/i, '$1***@')
+        .replace(/([?&#])([^=&#]+)=([^&#]*)/g, (match, separator, key) => {
             let decoded = key;
             try { decoded = decodeURIComponent(key); } catch { /* 保留原键名 */ }
             return SENSITIVE_FLAG.test(decoded) ? `${separator}${key}=***` : match;
-        });
+        })
+        // 键值对形式的凭据，不以 - 开头也算：API_KEY=…、GITHUB_TOKEN=…、Authorization: Bearer …
+        .replace(/\b([A-Za-z_][\w.-]*)\s*(=|:\s*)((?:bearer|basic|token)\s+)?\S+/gi, (match, key, separator) => {
+            if (!SENSITIVE_FLAG.test(key)) return match;
+            return key + (separator.trimStart().startsWith(':') ? ': ' : '=') + '***';
+        })
+        // 文本里夹着的已知令牌：--header "Authorization: Bearer ghp_…" 之类
+        .replace(EMBEDDED_TOKEN, '***');
     if (masked !== arg) return masked;
     // 独立的长 token（不含路径分隔符，避免误伤文件路径）
     if (!/[\\/]/.test(arg) && (TOKEN_PREFIX.test(arg) || /^[A-Za-z0-9_-]{32,}$/.test(arg))) {
@@ -133,7 +145,7 @@ function shorten(filePath) {
 function readMcpConfig(filePath) {
     if (!existsSync(filePath)) return [];
     try {
-        return parseMcpConfig(JSON.parse(readFileSync(filePath, 'utf8')));
+        return parseMcpConfig(parseJsonText(readFileSync(filePath, 'utf8')));
     } catch (error) {
         console.warn(`[catalog] MCP 配置解析失败：${filePath} (${error.message})`);
         return [];

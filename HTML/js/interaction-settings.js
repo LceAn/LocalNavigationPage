@@ -392,11 +392,6 @@
     // ================================
     // 关于页入口 + 速查面板数据
     // ================================
-    document.getElementById('about-open-shortcuts')?.addEventListener('click', () => {
-        window.openSettingsPanel?.();
-        window.activateSettingsTab?.('shortcuts');
-    });
-
     window.getShortcutCheatRows = () => {
         const map = getShortcutMap();
         return ACTION_DEFS

@@ -2419,46 +2419,6 @@ body.dark-mode #link-modal .url-item {
     color: var(--text-tertiary);
 }
 
-.shortcut-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 22px;
-}
-.shortcut-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 12.5px;
-    padding: 7px 0;
-    border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
-}
-.shortcut-list li:nth-last-child(-n+1),
-.shortcut-list li:last-child {
-    border-bottom: 0;
-}
-
-.about-shortcut-hint {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin: 12px 0 0;
-    font-size: 11.5px;
-    color: var(--text-tertiary);
-}
-
-.about-shortcut-hint i { flex: none; color: var(--primary-color); }
-.about-shortcut-hint code {
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--bg-tertiary);
-    font-family: var(--font-mono);
-    font-size: 11px;
-}
-
 /* 工程与隐私徽章 */
 .about-badges {
     display: flex;
@@ -2482,27 +2442,6 @@ body.dark-mode #link-modal .url-item {
     font-size: 13px;
     color: var(--primary-color);
 }
-.shortcut-desc { color: var(--text-secondary); }
-.shortcut-keys {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--text-tertiary);
-}
-.shortcut-keys kbd {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 1;
-    padding: 4px 7px;
-    min-width: 22px;
-    text-align: center;
-    background: var(--bg-tertiary);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    border-bottom-width: 2px;
-    border-radius: 6px;
-    color: var(--text-secondary);
-}
-
 .about-links {
     display: flex;
     justify-content: center;
@@ -2551,11 +2490,9 @@ body.dark-mode #link-modal .url-item {
     font-size: 12px;
 }
 
-/* 关于页移动端：亮点与快捷键回落单列 */
+/* 关于页移动端：亮点回落单列 */
 @media (max-width: 640px) {
     .about-features { grid-template-columns: 1fr; }
-    .shortcut-list { grid-template-columns: 1fr; }
-    .shortcut-list li { border-bottom: 1px dashed rgba(148, 163, 184, 0.16); }
     .about-links { flex-direction: column; align-items: stretch; }
 }
 
@@ -4908,18 +4845,148 @@ body.dark-mode .particle-swatch--none { background: repeating-linear-gradient(45
     color: #fff;
 }
 
-/* 关于页入口按钮：.btn-secondary 默认 flex:1，别被拉成整行 */
-#about-open-shortcuts {
-    flex: 0 0 auto;
-    align-self: flex-start;
-    margin-top: 10px;
-    padding: 8px 14px;
-    font-size: 12px;
-    border-radius: 9px;
-}
-
 @media (max-width: 719px) {
     .shortcut-row { flex-wrap: wrap; row-gap: 8px; }
     .shortcut-kbd { order: 3; margin-left: 0; }
     .shortcut-row-buttons { margin-left: auto; }
+}
+
+/* ================================================================
+   16. 数据 → 本机服务收集：脚本扫描 / AI 收集 双通道
+   ================================================================ */
+
+.scan-mode-switch { margin-bottom: 2px; }
+.scan-mode-panel[hidden] { display: none; }
+.scan-mode-panel > .form-hint:first-child { margin-top: 10px; }
+
+#settings-box .scan-mode-switch button {
+    min-width: 74px;
+    padding: 6px 13px;
+}
+
+/* ---- 提示词卡片：头部操作 + 等宽正文 + 注入信息 ---- */
+.ai-prompt-card {
+    margin-top: 12px;
+    border: 1px solid var(--bg-tertiary);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-tertiary) 34%, var(--bg-secondary));
+    overflow: hidden;
+}
+.ai-prompt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--bg-tertiary);
+}
+.ai-prompt-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+.ai-prompt-title i { color: var(--primary-color); font-size: 14px; }
+.ai-prompt-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+#settings-box .ai-prompt-actions .btn-primary,
+#settings-box .ai-prompt-actions .btn-secondary {
+    width: auto;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    line-height: 1.3;
+}
+#settings-box .ai-prompt-actions .btn-primary i,
+#settings-box .ai-prompt-actions .btn-secondary i { font-size: 13px; }
+#settings-box .ai-prompt-actions .btn-secondary.is-done,
+#settings-box .ai-prompt-actions .btn-primary.is-done {
+    background: rgb(var(--primary-rgb) / .14);
+    border-color: color-mix(in srgb, var(--primary-color) 42%, transparent);
+    color: var(--primary-color);
+}
+
+.ai-prompt-body {
+    margin: 0;
+    padding: 12px 14px;
+    max-height: 268px;
+    overflow: auto;
+    background: color-mix(in srgb, var(--bg-primary) 62%, transparent);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.68;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 4;
+}
+.ai-prompt-body:focus-visible {
+    outline: 2px solid rgb(var(--primary-rgb) / .38);
+    outline-offset: -2px;
+}
+.ai-prompt-meta {
+    padding: 7px 12px;
+    border-top: 1px solid var(--bg-tertiary);
+    color: var(--text-tertiary);
+    font-size: 10.5px;
+    letter-spacing: .01em;
+}
+
+/* ---- 三步说明 ---- */
+.ai-collect-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ai-step;
+}
+.ai-collect-steps li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 11px 9px 32px;
+    border: 1px solid var(--bg-tertiary);
+    border-radius: 10px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    line-height: 1.45;
+}
+.ai-collect-steps li::before {
+    counter-increment: ai-step;
+    content: counter(ai-step);
+    position: absolute;
+    left: 10px;
+    top: 11px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: rgb(var(--primary-rgb) / .12);
+    color: var(--primary-color);
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 15px;
+    text-align: center;
+}
+.ai-collect-steps b { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+
+body.dark-mode .ai-prompt-card { background: rgb(148 163 184 / .06); }
+body.dark-mode .ai-prompt-body { background: rgb(2 6 23 / .42); }
+body.dark-mode .ai-collect-steps li::before { background: rgb(var(--primary-rgb) / .2); }
+
+@media (max-width: 719px) {
+    .ai-prompt-head { flex-wrap: wrap; }
+    .ai-prompt-actions { width: 100%; }
+    #settings-box .ai-prompt-actions .btn-primary,
+    #settings-box .ai-prompt-actions .btn-secondary { flex: 1 1 0; justify-content: center; }
+    .ai-collect-steps { grid-template-columns: 1fr; }
+    .ai-prompt-body { max-height: 220px; font-size: 10.5px; }
 }

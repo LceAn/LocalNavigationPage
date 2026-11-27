@@ -1576,3 +1576,158 @@ body.search-layout-right-rail .search-button-single { justify-content: center; m
     .search-button-single { max-width: 160px; padding: 7px 9px; font-size: 12px; }
     .search-engine-menu { right: 0; min-width: 180px; }
 }
+
+/* ================================================================
+   快捷方式面板：布局（卡片 / 列表 / 磁贴）与材质（玻璃 / 纯色 / 无框）
+   设置 → 界面 → 页面布局 → 快捷方式面板
+   ================================================================ */
+
+/* ---- 紧凑列表 ---- */
+body.panel-layout-list #navigation-view .navigation-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+body.panel-layout-list #navigation-view .shortcut-card {
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+    padding: 3px 6px 3px 3px;
+    border-radius: 13px;
+}
+body.panel-layout-list #navigation-view .shortcut-card > .link-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 9px 10px;
+    gap: 11px;
+    border-radius: 10px;
+}
+body.panel-layout-list #navigation-view .shortcut-card.has-route-options .link-card-content { padding-right: 0; }
+body.panel-layout-list #navigation-view .link-card-thumbnail {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    border-radius: 9px;
+    font-size: 15px;
+}
+body.panel-layout-list #navigation-view .link-card-title { font-size: 12.5px; line-height: 1.3; }
+body.panel-layout-list #navigation-view .link-card-subtitle { font-size: 9.5px; margin-top: 2px; }
+body.panel-layout-list #navigation-view .route-chips {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    max-width: 42%;
+    margin-left: auto;
+    padding: 0 2px;
+}
+/* 列表里只留默认线路，其余地址收进 ⋯ 菜单，避免一行塞三四个徽章被截断 */
+body.panel-layout-list #navigation-view .route-chips .route-chip:not(.is-default) { display: none; }
+body.panel-layout-list #navigation-view .route-chip { padding: 4px 7px; font-size: 9.5px; }
+body.panel-layout-list #navigation-view .route-settings-button {
+    position: static;
+    flex: 0 0 auto;
+    margin-left: 2px;
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+}
+body.panel-layout-list #navigation-view .navigation-grid > li > .link-card {
+    min-height: 50px;
+    padding: 9px 12px;
+    border-radius: 12px;
+}
+
+/* ---- 图标磁贴 ---- */
+body.panel-layout-tiles #navigation-view .navigation-grid {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 10px;
+}
+body.panel-layout-tiles #navigation-view .shortcut-card {
+    min-height: 0;
+    border-radius: 16px;
+}
+body.panel-layout-tiles #navigation-view .shortcut-card > .link-card {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    min-height: 108px;
+    padding: 16px 8px 13px;
+}
+body.panel-layout-tiles #navigation-view .link-card-thumbnail {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+    border-radius: 13px;
+    font-size: 20px;
+}
+body.panel-layout-tiles #navigation-view .link-card-content { flex: 0 1 auto; width: 100%; }
+body.panel-layout-tiles #navigation-view .link-card-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow: hidden;
+    font-size: 11.5px;
+    line-height: 1.35;
+    text-align: center;
+}
+body.panel-layout-tiles #navigation-view .link-card-subtitle {
+    font-size: 9px;
+    margin-top: 3px;
+    text-align: center;
+}
+body.panel-layout-tiles #navigation-view .route-chips { display: none; }
+body.panel-layout-tiles #navigation-view .route-settings-button {
+    top: 4px;
+    right: 4px;
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+    opacity: .55;
+}
+body.panel-layout-tiles #navigation-view .shortcut-card:hover .route-settings-button { opacity: 1; }
+body.panel-layout-tiles #navigation-view .navigation-grid > li > .link-card {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    min-height: 108px;
+    padding: 16px 8px;
+}
+
+/* ---- 材质：纯色 ---- */
+body.panel-surface-solid .navigation-shell,
+body.liquid-home.panel-surface-solid .navigation-shell {
+    background: var(--bg-secondary);
+    border-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    box-shadow: 0 24px 60px -32px rgb(15 23 42 / .38);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+body.dark-mode.panel-surface-solid .navigation-shell {
+    border-color: rgb(148 163 184 / .2);
+    box-shadow: 0 26px 64px -30px rgb(0 0 0 / .6);
+}
+
+/* ---- 材质：无框 ---- */
+body.panel-surface-plain .navigation-shell,
+body.liquid-home.panel-surface-plain .navigation-shell {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 480px) {
+    body.panel-layout-tiles #navigation-view .navigation-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    body.panel-layout-tiles #navigation-view .shortcut-card > .link-card,
+    body.panel-layout-tiles #navigation-view .navigation-grid > li > .link-card {
+        min-height: 96px;
+        padding: 12px 6px 10px;
+    }
+}

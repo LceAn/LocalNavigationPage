@@ -14,17 +14,17 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.47.0">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.47.0">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.47.0">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.47.0">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.50.0">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.50.0">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.50.0">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.47.0">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.47.0">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.47.0">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.47.0">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.47.0">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.47.0">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.50.0">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.50.0">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
@@ -32,7 +32,7 @@
     <link rel="dns-prefetch" href="https://www.google.com">
     <meta name="theme-color" content="#5D5FEF">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F172A">
-    <link rel="manifest" href="manifest.webmanifest?v=1.47.0">
+    <link rel="manifest" href="manifest.webmanifest?v=1.50.0">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
 </head>
@@ -891,6 +891,44 @@
                                     </label>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- 快捷方式面板 -->
+                    <div class="settings-section" data-section-id="layout.panel">
+                        <div class="section-title">
+                            <div class="section-title-left">
+                                <i class="ri-layout-masonry-line"></i>
+                                <span>快捷方式面板</span>
+                            </div>
+                            <i class="ri-arrow-down-s-line section-collapse-icon"></i>
+                        </div>
+                        <div class="section-content">
+                            <div class="layout-options">
+                                <div class="option-item">
+                                    <div class="option-header">
+                                        <i class="ri-layout-grid-line"></i>
+                                        <span>面板布局</span>
+                                    </div>
+                                    <select id="shortcut-panel-layout" class="format-select">
+                                        <option value="cards">卡片网格</option>
+                                        <option value="list">紧凑列表</option>
+                                        <option value="tiles">图标磁贴</option>
+                                    </select>
+                                </div>
+                                <div class="option-item">
+                                    <div class="option-header">
+                                        <i class="ri-blur-off-line"></i>
+                                        <span>面板材质</span>
+                                    </div>
+                                    <select id="shortcut-panel-surface" class="format-select">
+                                        <option value="glass">玻璃</option>
+                                        <option value="solid">纯色</option>
+                                        <option value="plain">无框</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p class="form-hint">紧凑列表适合入口较多时快速扫读；图标磁贴更接近手机桌面；无框材质会去掉面板底色与描边，只保留卡片本身。</p>
                         </div>
                     </div>
 
@@ -1864,7 +1902,7 @@
                         <i class="ri-database-2-line"></i>
                         <div>
                             <h3>数据</h3>
-                            <p>访问统计、导入导出、书签转换与本机服务扫描</p>
+                            <p>访问统计、导入导出、书签转换与本机服务收集</p>
                         </div>
                     </div>
                     <div class="settings-section" data-section-id="data.stats">
@@ -1933,28 +1971,61 @@
                             </div>
                         </div>
                     </div>
-                    <!-- 本机服务扫描：npm run scan 的设置面板入口，服务器执行扫描、勾选导入 -->
+                    <!-- 本机服务收集：脚本扫描（/api/scan）与 AI 收集（复制提示词交给外部 AI）两条通道 -->
                     <div class="settings-section" data-section-id="data.scan">
                         <div class="section-title section-title-static">
                             <div class="section-title-left">
                                 <i class="ri-radar-line"></i>
-                                <span>本机服务扫描</span>
+                                <span>本机服务收集</span>
                             </div>
                         </div>
                         <div class="section-content">
-                            <p class="form-hint">在导航服务器上自动发现监听端口（netstat / Docker / 进程名三层识别），按「本地 / 局域网 / Tailscale」生成多地址入口，勾选后导入。需要在运行服务的设备上执行。</p>
-                            <div class="scan-panel-actions">
-                                <button class="btn-primary" id="scan-local-btn" type="button">
-                                    <i class="ri-radar-line" aria-hidden="true"></i>
-                                    <span>扫描本机服务</span>
-                                </button>
-                                <label class="toggle-switch scan-probe-toggle" title="HTTP 探测页面标题，服务名更准确，耗时约半分钟">
-                                    <input type="checkbox" id="scan-probe-toggle">
-                                    <span class="toggle-slider"></span>
-                                    <span class="scan-probe-label">探测服务名（稍慢）</span>
-                                </label>
+                            <div class="segmented scan-mode-switch" id="scan-mode" role="tablist" aria-label="服务收集方式">
+                                <button type="button" role="tab" id="scan-mode-script" data-mode="script" aria-selected="true" aria-controls="scan-panel-script">脚本扫描</button>
+                                <button type="button" role="tab" id="scan-mode-ai" data-mode="ai" aria-selected="false" aria-controls="scan-panel-ai" tabindex="-1">AI 收集</button>
                             </div>
-                            <div id="scan-results" class="scan-results" aria-live="polite"></div>
+
+                            <div class="scan-mode-panel" id="scan-panel-script" data-scan-panel="script" role="tabpanel" aria-labelledby="scan-mode-script">
+                                <p class="form-hint">在导航服务器上自动发现监听端口（netstat / Docker / 进程名三层识别），按「本地 / 局域网 / Tailscale」生成多地址入口，勾选后导入。需要在运行服务的设备上执行。</p>
+                                <div class="scan-panel-actions">
+                                    <button class="btn-primary" id="scan-local-btn" type="button">
+                                        <i class="ri-radar-line" aria-hidden="true"></i>
+                                        <span>扫描本机服务</span>
+                                    </button>
+                                    <label class="toggle-switch scan-probe-toggle" title="HTTP 探测页面标题，服务名更准确，耗时约半分钟">
+                                        <input type="checkbox" id="scan-probe-toggle">
+                                        <span class="toggle-slider"></span>
+                                        <span class="scan-probe-label">探测服务名（稍慢）</span>
+                                    </label>
+                                </div>
+                                <div id="scan-results" class="scan-results" aria-live="polite"></div>
+                            </div>
+
+                            <div class="scan-mode-panel" id="scan-panel-ai" data-scan-panel="ai" role="tabpanel" aria-labelledby="scan-mode-ai" hidden>
+                                <p class="form-hint">把下面这段提示词整段复制，丢给 Claude Code、Codex、Cursor 等<b>能执行命令、能写本地文件</b>的 AI。它会自己盘点端口、识别服务，直接合并进 <code>HTML/data/links.json</code>，完成后刷新页面即可。纯聊天窗口无法完成。</p>
+                                <div class="ai-prompt-card">
+                                    <div class="ai-prompt-head">
+                                        <span class="ai-prompt-title"><i class="ri-sparkling-2-line" aria-hidden="true"></i>收集提示词</span>
+                                        <div class="ai-prompt-actions">
+                                            <button class="btn-secondary" id="ai-prompt-download" type="button">
+                                                <i class="ri-download-2-line" aria-hidden="true"></i>
+                                                <span>存为 .md</span>
+                                            </button>
+                                            <button class="btn-primary" id="ai-prompt-copy" type="button">
+                                                <i class="ri-file-copy-line" aria-hidden="true"></i>
+                                                <span>复制提示词</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <pre class="ai-prompt-body" id="ai-prompt-body" tabindex="0" aria-label="AI 收集提示词全文"></pre>
+                                    <div class="ai-prompt-meta" id="ai-prompt-meta"></div>
+                                </div>
+                                <ol class="ai-collect-steps">
+                                    <li><b>复制</b><span>整段带走，不用改路径</span></li>
+                                    <li><b>交给 AI</b><span>粘贴进能读写本机文件的对话框</span></li>
+                                    <li><b>刷新页面</b><span>写回 links.json 后立即生效</span></li>
+                                </ol>
+                            </div>
                         </div>
                     </div>
 
@@ -2183,7 +2254,7 @@
                         <i class="ri-information-line"></i>
                         <div>
                             <h3>关于</h3>
-                            <p>版本、功能亮点、快捷键与工程信息</p>
+                            <p>版本、功能亮点与工程信息</p>
                         </div>
                     </div>
                     <div class="about-content">
@@ -2193,7 +2264,7 @@
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.46.0</span></span>
+                                <span class="about-version">v<span id="current-version">1.50.0</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
@@ -2235,8 +2306,8 @@
                                 <div class="feature-item">
                                     <i class="ri-radar-line" aria-hidden="true"></i>
                                     <div class="feature-item-text">
-                                        <span>一键扫描本机服务</span>
-                                        <small>端口识别 + 多地址导入</small>
+                                        <span>本机服务收集</span>
+                                        <small>端口扫描 + AI 提示词双通道</small>
                                     </div>
                                 </div>
                                 <div class="feature-item">
@@ -2263,22 +2334,12 @@
                             </div>
                         </div>
 
-                        <!-- 键盘与交互（入口） -->
-                        <div class="about-section">
-                            <h4 class="about-section-title"><i class="ri-keyboard-line" aria-hidden="true"></i>键盘与交互</h4>
-                            <p class="about-shortcut-hint">快捷键、空白点击与单击 / 双击手势都支持自定义；完整的键位表已从「关于」移到独立设置页。</p>
-                            <button type="button" class="btn-secondary about-shortcut-link" id="about-open-shortcuts">
-                                <i class="ri-cursor-line" aria-hidden="true"></i>
-                                <span>打开交互与快捷键</span>
-                            </button>
-                        </div>
-
                         <!-- 工程与隐私 -->
                         <div class="about-section">
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>172 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>230 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2332,27 +2393,29 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.47.0" defer></script>
-<script src="js/links-data.js?v=1.47.0" defer></script>
-<script src="js/ai-models.js?v=1.47.0" defer></script>
-<script src="js/scan-panel.js?v=1.47.0" defer></script>
-<script src="js/server-panel.js?v=1.47.0" defer></script>
-<script src="js/network-environments.js?v=1.47.0" defer></script>
-<script src="js/navigation.js?v=1.47.0" defer></script>
-<script src="js/server-sync.js?v=1.47.0" defer></script>
-<script src="js/catalog.js?v=1.47.0" defer></script>
-<script src="js/resource-details.js?v=1.47.0" defer></script>
-<script src="js/home-render.js?v=1.47.0" defer></script>
-<script src="js/settings-links.js?v=1.47.0" defer></script>
-<script src="js/weather-effects.js?v=1.47.0" defer></script>
-<script src="js/display.js?v=1.47.0" defer></script>
-<script src="js/search-engines.js?v=1.47.0" defer></script>
-<script src="js/launcher.js?v=1.47.0" defer></script>
-<script src="js/main.js?v=1.47.0" defer></script>
-<script src="js/interaction-settings.js?v=1.47.0" defer></script>
-<script src="js/ambient-particles.js?v=1.47.0" defer></script>
-<script src="js/atmosphere-settings.js?v=1.47.0" defer></script>
-<script src="js/toolbar.js?v=1.47.0" defer></script>
-<script src="js/darkMode.js?v=1.47.0" defer></script>
+<script src="js/storage.js?v=1.50.0" defer></script>
+<script src="js/links-data.js?v=1.50.0" defer></script>
+<script src="js/ai-models.js?v=1.50.0" defer></script>
+<script src="js/scan-panel.js?v=1.50.0" defer></script>
+<script src="js/server-panel.js?v=1.50.0" defer></script>
+<script src="js/network-environments.js?v=1.50.0" defer></script>
+<script src="js/navigation.js?v=1.50.0" defer></script>
+<script src="js/server-sync.js?v=1.50.0" defer></script>
+<script src="js/catalog.js?v=1.50.0" defer></script>
+<script src="js/resource-details.js?v=1.50.0" defer></script>
+<script src="js/home-render.js?v=1.50.0" defer></script>
+<script src="js/settings-links.js?v=1.50.0" defer></script>
+<script src="js/weather-effects.js?v=1.50.0" defer></script>
+<script src="js/display.js?v=1.50.0" defer></script>
+<script src="js/search-engines.js?v=1.50.0" defer></script>
+<script src="js/launcher.js?v=1.50.0" defer></script>
+<script src="js/main.js?v=1.50.0" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.50.0" defer></script>
+<script src="js/ai-collect.js?v=1.50.0" defer></script>
+<script src="js/interaction-settings.js?v=1.50.0" defer></script>
+<script src="js/ambient-particles.js?v=1.50.0" defer></script>
+<script src="js/atmosphere-settings.js?v=1.50.0" defer></script>
+<script src="js/toolbar.js?v=1.50.0" defer></script>
+<script src="js/darkMode.js?v=1.50.0" defer></script>
 </body>
 </html>

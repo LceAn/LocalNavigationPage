@@ -559,7 +559,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const modalTitle = document.getElementById('modal-title');
     const modalCloseBtn = document.getElementById('modal-close-btn');
     const addLinkToolbarBtn = document.getElementById('add-link-toolbar-btn');
-    const editForm = document.getElementById('edit-form');
     const urlsList = document.getElementById('urls-list');
     const addUrlBtn = document.getElementById('add-url-btn');
     
@@ -1552,7 +1551,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.47.0';
+    const currentVersion = '1.50.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -2033,6 +2032,44 @@ document.addEventListener("DOMContentLoaded", function () {
             setSetting('searchBoxStyle', style);
             const labels = { glass: '玻璃胶囊', solid: '纯色卡片', outline: '描边轻量', minimal: '下划线极简', square: '方角紧凑' };
             showMessage('搜索框样式：' + (labels[style] || ''));
+        });
+    }
+
+    // 快捷方式面板：布局 + 材质
+    const SHORTCUT_PANEL_LAYOUTS = ['cards', 'list', 'tiles'];
+    const SHORTCUT_PANEL_SURFACES = ['glass', 'solid', 'plain'];
+    function applyShortcutPanelLayout(value = 'cards') {
+        const selected = SHORTCUT_PANEL_LAYOUTS.includes(value) ? value : 'cards';
+        SHORTCUT_PANEL_LAYOUTS.forEach(name => document.body.classList.toggle(`panel-layout-${name}`, name === selected));
+        return selected;
+    }
+    function applyShortcutPanelSurface(value = 'glass') {
+        const selected = SHORTCUT_PANEL_SURFACES.includes(value) ? value : 'glass';
+        SHORTCUT_PANEL_SURFACES.forEach(name => document.body.classList.toggle(`panel-surface-${name}`, name === selected));
+        return selected;
+    }
+    window.applyShortcutPanelLayout = applyShortcutPanelLayout;
+    window.applyShortcutPanelSurface = applyShortcutPanelSurface;
+
+    const panelLayoutSelect = document.getElementById('shortcut-panel-layout');
+    if (panelLayoutSelect) {
+        panelLayoutSelect.value = applyShortcutPanelLayout(getSetting('shortcutPanelLayout', 'cards'));
+        panelLayoutSelect.addEventListener('change', function () {
+            const layout = applyShortcutPanelLayout(this.value);
+            setSetting('shortcutPanelLayout', layout);
+            const labels = { cards: '卡片网格', list: '紧凑列表', tiles: '图标磁贴' };
+            showMessage('快捷方式面板：' + (labels[layout] || ''));
+        });
+    }
+
+    const panelSurfaceSelect = document.getElementById('shortcut-panel-surface');
+    if (panelSurfaceSelect) {
+        panelSurfaceSelect.value = applyShortcutPanelSurface(getSetting('shortcutPanelSurface', 'glass'));
+        panelSurfaceSelect.addEventListener('change', function () {
+            const surface = applyShortcutPanelSurface(this.value);
+            setSetting('shortcutPanelSurface', surface);
+            const labels = { glass: '玻璃', solid: '纯色', plain: '无框' };
+            showMessage('面板材质：' + (labels[surface] || ''));
         });
     }
 

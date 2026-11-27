@@ -113,9 +113,11 @@ node scripts/mcp-server.mjs
 
 ### 与 REST API 的关系
 
-两者操作同一份数据文件（`HTML/data/links.json`），互不冲突：
+两者操作同一份数据文件（`HTML/data/links.json`，或 `LNP_DATA_DIR` 指定目录下的同名文件）：
 - REST API：适合脚本、CI/CD 管道、curl 调试
 - MCP：适合 AI 助手自然语言操作、交互式对话
+
+各自内部的写操作是串行的（同时到达的两个 `add_link` 不会互相覆盖）；但两者是不同的进程，之间没有文件锁，请避免在两端同一时刻修改数据。
 
 ---
 

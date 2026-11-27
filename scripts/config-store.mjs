@@ -6,8 +6,18 @@ export function configRevision(doc) {
   return createHash('sha256').update(JSON.stringify(doc)).digest('hex');
 }
 
+// Windows 上很多工具保存的 UTF-8 带 BOM（PowerShell 5.1 的 Out-File、旧版记事本等），
+// 而 JSON.parse 遇到开头的 U+FEFF 会直接报错。所有读取本项目 JSON 文件的地方都经过这里。
+export function parseJsonText(text) {
+  return JSON.parse(String(text).replace(/^\uFEFF/, ''));
+}
+
+export async function readJsonFile(path) {
+  return parseJsonText(await readFile(path, 'utf8'));
+}
+
 export async function readConfigFile(path) {
-  const doc = JSON.parse(await readFile(path, 'utf8'));
+  const doc = await readJsonFile(path);
   if (!Array.isArray(doc.links)) throw new Error('links 必须是数组');
   return doc;
 }

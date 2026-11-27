@@ -10,28 +10,63 @@
 //
 // 安全：API 默认绑定 SERVE_HOST（默认 :: 双栈）；部署到公网时建议
 // 前置代理限制 /api/ 路径，或设 SERVE_HOST=127.0.0.1。
-import { configRevision, readConfigFile, writeConfigFile, validateSharedConfig } from './config-store.mjs';
+import { configRevision, readConfigFile, readJsonFile, writeConfigFile, validateSharedConfig } from './config-store.mjs';
 import { createCatalogService } from './catalog-service.mjs';
 import { scanLocalServices } from './scan-local.mjs';
 import { networkInterfaces } from 'node:os';
-import { writeFile } from 'node:fs/promises';
-import { mkdir, copyFile } from 'node:fs/promises';
+import { writeFile, mkdir, copyFile, constants } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { stat, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, normalize, resolve, relative, isAbsolute, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createWriteStream } from 'node:fs';
+import { format } from 'node:util';
+
+// 设置了 LNP_LOG_FILE 时（scripts/manage.mjs 和登录自启脚本都以隐藏窗口启动本服务），没有控制台可写：
+// 日志和崩溃信息写进文件，`manage logs` 与启动失败时的提示读的都是它
+let flushThenExit = code => process.exit(code);
+function attachFileLog(file) {
+  const stream = createWriteStream(file, { flags: 'a' });
+  const write = level => (...parts) => { stream.write(`[${new Date().toISOString()}] ${level} ${format(...parts)}\n`); };
+  console.log = write('INFO');
+  console.warn = write('WARN');
+  console.error = write('ERROR');
+  // 写完再退出，否则进程一退，缓冲里的崩溃信息就丢了
+  flushThenExit = code => stream.end(() => process.exit(code));
+  const bail = label => error => {
+    console.error(label, error?.stack || error);
+    flushThenExit(1);
+  };
+  process.on('uncaughtException', bail('未捕获的异常'));
+  process.on('unhandledRejection', bail('未处理的 Promise 拒绝'));
+}
+if (process.env.LNP_LOG_FILE) attachFileLog(process.env.LNP_LOG_FILE);
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)), 'HTML');
 const dataRoot = resolve(process.env.LNP_DATA_DIR || join(root, 'data'));
 const linksJsonPath = join(dataRoot, 'links.json');
 const blockedIpsPath = join(dataRoot, 'blocked-ips.json');
 const catalogService = createCatalogService({ dataRoot, defaultCatalogPath: join(root, 'data/catalog.json.default') });
-await mkdir(dataRoot, { recursive: true });
-try { await copyFile(join(root, 'data', 'links.json.default'), linksJsonPath, 1); }
-catch (error) { if (error.code !== 'EEXIST') throw error; }
-const port = Number.parseInt(process.argv[2], 10) || 8080;
+
+const portArgument = process.argv[2];
+const port = portArgument === undefined ? 8080 : Number(portArgument);
+// 端口参数写错时直接报错退出，而不是悄悄退回 8080（可能正好撞上别的服务）
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error(`端口无效：${portArgument}（用法：node scripts/serve.mjs [端口，1-65535]）`);
+  flushThenExit(2);
+}
 const bindHost = process.env.SERVE_HOST || '::';
+
+// Docker 镜像只带运行必需的文件，可能没有 package.json；读不到时报告 unknown，不让接口 500
+async function packageVersion() {
+  try { return (await readJsonFile(join(root, '..', 'package.json'))).version; }
+  catch { return 'unknown'; }
+}
+
+await mkdir(dataRoot, { recursive: true });
+try { await copyFile(join(root, 'data', 'links.json.default'), linksJsonPath, constants.COPYFILE_EXCL); }
+catch (error) { if (error.code !== 'EEXIST') throw error; }
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -54,7 +89,7 @@ const MIME = {
 // ================= 链接数据操作 =================
 async function loadLinks() {
   try {
-    const data = JSON.parse(await readFile(linksJsonPath, 'utf8'));
+    const data = await readJsonFile(linksJsonPath);
     return Array.isArray(data.links) ? data.links : [];
   } catch (error) { throw new Error('读取链接配置失败: ' + error.message); }
 }
@@ -98,17 +133,30 @@ function json(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req) {
+const MAX_BODY_BYTES = 1024 * 1024;
+
+// 空请求体解析为 undefined；超限后继续把请求读完但不保存，保证客户端能收到 413 而不是连接被重置
+function readBody(req) {
   return new Promise((resolvePromise, reject) => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 1024 * 1024) { req.destroy(); reject(new Error('body too large')); } });
-    req.on('end', () => { try { resolvePromise(JSON.parse(data)); } catch { reject(new Error('invalid JSON')); } });
+    let overflow = false;
+    req.on('data', chunk => {
+      if (overflow) return;
+      data += chunk;
+      if (data.length > MAX_BODY_BYTES) { data = ''; overflow = true; }
+    });
+    req.on('end', () => {
+      if (overflow) { reject(new Error('body too large')); return; }
+      if (data === '') { resolvePromise(undefined); return; }
+      try { resolvePromise(JSON.parse(data)); } catch { reject(new Error('invalid JSON')); }
+    });
     req.on('error', reject);
   });
 }
 
 // ================= API 路由 =================
-async function handleApi(req, res, pathname) {
+// body 由入口统一读完传入（见下方「请求体在入队之前读完」）
+async function handleApi(req, res, pathname, body) {
   if (pathname === '/api/config') {
     const doc = await readConfigFile(linksJsonPath);
     const revision = configRevision(doc);
@@ -122,7 +170,7 @@ async function handleApi(req, res, pathname) {
         return true;
       }
       let config;
-      try { config = validateSharedConfig(await readBody(req)); }
+      try { config = validateSharedConfig(body); }
       catch (error) { json(res, 400, { error: error.message }); return true; }
       const next = { ...doc, ...config };
       await writeConfigFile(linksJsonPath, next);
@@ -140,20 +188,25 @@ async function handleApi(req, res, pathname) {
     return true;
   }
   if (req.method === 'POST' && pathname === '/api/catalog/inspect') {
-    const query = await readBody(req);
-    try { json(res, 200, await catalogService.inspect(query)); }
+    try { json(res, 200, await catalogService.inspect(body)); }
     catch (error) { json(res, error.code === 'not_found' ? 404 : 400, { error: error.message, code: error.code || 'inspection' }); }
     return true;
   }
   // POST /api/scan —— 设置面板「本机服务扫描」按钮的服务端执行入口。
   // 只读扫描（netstat/tasklist/docker），返回服务清单并标注哪些地址已存在；入库走 /api/links/import。
+  // 扫描要跑好几秒，且不写任何文件，所以不进写队列，免得拖住期间的保存操作。
   if (req.method === 'POST' && pathname === '/api/scan') {
-    const body = await readBody(req).catch(() => ({}));
+    const query = body || {};
+    // limit 缺省、为空或非法时表示不限制：不能让 null 经 Number() 变成 0 而把结果清空
+    const requestedLimit = Number(query.limit);
     try {
       const { lanAddresses, services } = await scanLocalServices({
-        probe: body?.probe === true,
-        exclude: Array.isArray(body?.exclude) ? body.exclude.map(Number) : [],
-        limit: Number.isFinite(Number(body?.limit)) ? Number(body.limit) : undefined
+        probe: query.probe === true,
+        deep: query.deep === true,
+        exclude: Array.isArray(query.exclude) ? query.exclude.map(Number) : [],
+        limit: query.limit != null && query.limit !== '' && Number.isInteger(requestedLimit) && requestedLimit > 0
+          ? requestedLimit
+          : undefined
       });
       const links = await loadLinks();
       const addressesOf = link => (link.urls || [{ address: link.url }]).map(item => item.address).filter(Boolean);
@@ -168,7 +221,9 @@ async function handleApi(req, res, pathname) {
   // ---- 服务管理（设置 → 服务）：监听地址 / 在线会话 / IP 黑名单 ----
   if (req.method === 'GET' && pathname === '/api/server/status') {
     json(res, 200, {
-      version: (JSON.parse(await readFile(join(root, '..', 'package.json'), 'utf8'))).version,
+      version: await packageVersion(),
+      // 供 scripts/manage.mjs 核对「这个端口上是不是我启动的那个进程」
+      pid: process.pid,
       startedAt: new Date(startedAt).toISOString(),
       uptimeMs: Date.now() - startedAt,
       bindHost,
@@ -181,7 +236,6 @@ async function handleApi(req, res, pathname) {
     return true;
   }
   if (req.method === 'POST' && pathname === '/api/server/sessions/kick') {
-    const body = await readBody(req);
     const ip = normalizeIp(body?.ip);
     if (!ip) { json(res, 400, { error: '需要 ip' }); return true; }
     const targets = [...(openSockets.get(ip) || [])].filter(socket => socket !== req.socket && !socket.destroyed);
@@ -190,7 +244,6 @@ async function handleApi(req, res, pathname) {
     return true;
   }
   if (req.method === 'POST' && pathname === '/api/server/blacklist') {
-    const body = await readBody(req);
     const ip = normalizeIp(body?.ip);
     if (!ip || !/^[0-9a-f.:]+$/i.test(ip)) { json(res, 400, { error: 'IP 格式无效' }); return true; }
     if (isLoopbackIp(ip)) { json(res, 400, { error: '不能屏蔽本机回环地址，否则会把管理入口锁死' }); return true; }
@@ -224,7 +277,6 @@ async function handleApi(req, res, pathname) {
 
   // POST /api/links
   if (req.method === 'POST' && pathname === '/api/links') {
-    const body = await readBody(req);
     const link = normalizeLink(body);
     if (!link) { json(res, 400, { error: '需要 name 和合法的 http/https url' }); return true; }
     const links = await loadLinks();
@@ -238,8 +290,7 @@ async function handleApi(req, res, pathname) {
 
   // POST /api/links/import (批量)
   if (req.method === 'POST' && pathname === '/api/links/import') {
-    const body = await readBody(req);
-    if (!Array.isArray(body.links)) { json(res, 400, { error: 'body 需 {links: [...]}' }); return true; }
+    if (!Array.isArray(body?.links)) { json(res, 400, { error: 'body 需 {links: [...]}' }); return true; }
     const links = await loadLinks();
     const addresses = link => (link.urls || [{ address: link.url }]).map(item => item.address).filter(Boolean);
     const existingUrls = new Set(links.flatMap(addresses));
@@ -268,7 +319,6 @@ async function handleApi(req, res, pathname) {
     if (idx === -1) { json(res, 404, { error: `链接 ID=${id} 不存在` }); return true; }
 
     if (req.method === 'PUT') {
-      const body = await readBody(req);
       const input = { ...links[idx], ...body };
       if (body.url && !body.urls) delete input.urls;
       const normalized = normalizeLink(input);
@@ -313,7 +363,7 @@ function isLoopbackIp(ip) {
 }
 
 try {
-  const stored = JSON.parse(await readFile(blockedIpsPath, 'utf8'));
+  const stored = await readJsonFile(blockedIpsPath);
   if (Array.isArray(stored?.ips)) {
     blockedMeta = stored.ips.filter(item => item && typeof item.ip === 'string');
     blockedIps = new Set(blockedMeta.map(item => normalizeIp(item.ip)));
@@ -372,6 +422,10 @@ function sessionListFor(ip) {
 }
 
 // ================= 静态文件服务器 =================
+// 不写文件、但可能很慢的 POST 接口：不进写队列
+const READ_ONLY_API = new Set(['/api/scan', '/api/catalog/inspect']);
+// /data/ 目录允许对外提供的文件（页面只读取这几个）
+const PUBLIC_DATA_FILES = new Set(['links.json', 'catalog.json', 'links.json.default', 'catalog.json.default']);
 let apiWriteQueue = Promise.resolve();
 const server = createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -402,18 +456,32 @@ const server = createServer(async (req, res) => {
           json(res, 403, { error: '需要同源请求' });
           return;
         }
-        let handled;
-        if (mutation && pathname !== '/api/catalog/inspect') {
-          const operation = apiWriteQueue.then(() => handleApi(req, res, pathname));
+        // 请求体在入队之前读完：上传卡住的请求只拖住它自己，不会拖住后面所有写操作
+        let body;
+        if (mutation) {
+          try { body = await readBody(req); }
+          catch (bodyError) {
+            json(res, bodyError.message === 'body too large' ? 413 : 400, { error: bodyError.message });
+            return;
+          }
+        }
+        if (mutation && !READ_ONLY_API.has(pathname)) {
+          const operation = apiWriteQueue.then(() => handleApi(req, res, pathname, body));
           apiWriteQueue = operation.catch(() => {});
-          handled = await operation;
-        } else handled = await handleApi(req, res, pathname);
-        if (handled) return;
+          await operation;
+        } else await handleApi(req, res, pathname, body);
+        return;
       } catch (apiErr) {
-        json(res, apiErr.message === 'invalid JSON' || apiErr.message === 'body too large' ? 400 : 500,
-             { error: apiErr.message });
+        json(res, 500, { error: apiErr.message });
         return;
       }
+    }
+
+    // /data/ 下只有页面真正读取的四个文件可以对外提供；同目录的 IP 黑名单（blocked-ips.json）、
+    // 扫描产物（links-local.json）、备份（links.json.bak）都是本机私有数据
+    if (pathname.startsWith('/data/') && !PUBLIC_DATA_FILES.has(pathname.slice('/data/'.length))) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
+      return;
     }
 
     if (pathname.endsWith('/')) pathname += 'index.html';
@@ -449,7 +517,9 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: etag });
     res.end(data);
   } catch (error) {
-    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }).end('500 Internal Server Error');
+    // 应答可能已经发出过一部分：此时再 writeHead 会抛错，把一次请求失败变成整个进程崩溃
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('500 Internal Server Error');
   }
 });
 
@@ -463,6 +533,15 @@ server.on('connection', socket => {
     set.delete(socket);
     if (!set.size) openSockets.delete(ip);
   });
+});
+
+server.on('error', error => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`端口 ${port} 已被占用。换一个端口：node scripts/serve.mjs <端口>`);
+  } else if (error.code === 'EADDRNOTAVAIL' || error.code === 'EINVAL') {
+    console.error(`无法绑定 ${bindHost}：本机没有这个地址。可用 SERVE_HOST=0.0.0.0 指定绑定地址`);
+  } else console.error('服务器错误：' + error.message);
+  flushThenExit(1);
 });
 
 server.listen(port, bindHost, () => {

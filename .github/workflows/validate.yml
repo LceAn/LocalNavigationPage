@@ -18,3 +18,40 @@ jobs:
       - run: npm test
       - run: npm run validate
       - run: docker build --tag local-navigation-page:test .
+      # 只构建不运行发现不了「镜像里缺模块」：1.33–1.49 的镜像都能构建成功，容器一启动就崩。
+      # 这里把容器真正跑起来，逐个请求页面、脚本和接口。
+      - name: Container smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name lnp-smoke -p 127.0.0.1:8080:8080 local-navigation-page:test
+          trap 'docker logs lnp-smoke; docker rm -f lnp-smoke' EXIT
+          status=""
+          for attempt in $(seq 1 30); do
+            if status="$(curl -fsS -m 3 http://127.0.0.1:8080/api/server/status 2>/dev/null)"; then break; fi
+            sleep 1
+          done
+          test -n "$status" || { echo "容器没有在 30 秒内启动"; exit 1; }
+          echo "$status" | grep -q '"pid"'
+          echo "$status" | grep -Eq '"version": ?"[0-9]+\.[0-9]+\.[0-9]+"'   # 镜像里必须带 package.json
+          curl -fsS -m 5 http://127.0.0.1:8080/ | grep -q 'id="current-version"'
+          curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/js/main.js
+          curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/js/storage.js
+          curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/api/links
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/data/links.json)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/data/blocked-ips.json)" = 404
+          echo "容器冒烟测试通过"
+
+  # Windows 专有的代码路径（后台服务启动、登录自启脚本、install.ps1 的编码）只有在 Windows 上才跑得到
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm test
+        shell: bash
+      - run: npm run validate
+        shell: bash

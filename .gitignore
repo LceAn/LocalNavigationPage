@@ -14,6 +14,12 @@ output/playwright/
 
 # 运行时 IP 黑名单（私有数据）
 HTML/data/blocked-ips.json
+# 数据文件的备份与写入过程中的临时文件（--merge / AI 收集 / 原子写入都会产生，内容是本机数据）
+HTML/data/*.bak
+HTML/data/*.tmp
+
+# scripts/manage.mjs 的运行期文件（日志 / PID / 安装时保存的端口）
+logs/
 
 # ZCode 本地会话目录
 .zcode/
