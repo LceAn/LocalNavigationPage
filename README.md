@@ -6,7 +6,7 @@
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 
-**Your AI-powered home base for the local network.** Zero dependencies, zero build steps. Websites, AI models, MCP servers, and Skills — all in one navigation page.
+**Your AI-powered home base for the local network.** Zero dependencies, zero build steps. Websites, AI models, MCP servers, Skills, and raw port services — all in one navigation page, with dashboards you can embed inline.
 
 [中文文档](README_CN.md) | [Documentation](docs/) | [API & MCP](docs/API.md)
 
@@ -14,7 +14,7 @@
 
 ## Why This Exists
 
-The AI era changed what a homepage needs to be. You don't just have websites anymore — you have Ollama models running locally, MCP servers for your AI assistants, Skills directories, and a dozen web services on your LAN. This page puts them all in one place, with intelligence built in.
+The AI era changed what a homepage needs to be. You don't just have websites anymore — you have Ollama models running locally, MCP servers for your AI assistants, Skills directories, a dozen web services on your LAN, and a pile of raw ports (databases, SSH, queues) that never had a web UI. This page puts them all in one place, with intelligence built in.
 
 ### What Makes It Different
 
@@ -24,6 +24,9 @@ The AI era changed what a homepage needs to be. You don't just have websites any
 | **MCP & Skills Catalog** — browse MCP servers and Skills as tiles, click to view details | – | ✅ |
 | **Smart Multi-Route** — LAN / WAN / tunnel addresses per link, auto-failover when primary is down | – | ✅ automatic |
 | **Local Service Scanner** — `npm run scan` discovers everything on the machine | – | ✅ with Docker integration |
+| **Port Service Inventory** — MySQL / SSH / Redis and friends, live TCP status, credential references (no passwords stored) | – | ✅ |
+| **Custom View Tabs** — hide, reorder, or embed a dashboard (Uptime Kuma…) inline | – | ✅ |
+| **Open Mode** — every link opens in a new tab or the current one, your call | – | ✅ |
 | **REST API + MCP Server** — manage links programmatically or via AI assistant | – | ✅ |
 | **Multi-Device Sync** — server-based config sharing across browsers | – | ✅ |
 | **Zero Dependencies** — no npm install, no build step, single Node process | – | ✅ |
@@ -42,7 +45,7 @@ Open `http://127.0.0.1:8080`. Done.
 **First time?** Scan your entire machine in one command:
 
 ```bash
-npm run scan -- --deep        # discovers services + AI models + MCP endpoints
+npm run scan -- --deep        # discovers web + port services, AI models, MCP endpoints
 npm run scan -- --merge       # merge results into your links
 ```
 
@@ -156,7 +159,7 @@ Point it at your local AI services and it automatically discovers what's running
 MCP servers and Skills aren't bookmarks — they're catalog entries with structure:
 
 - **Unified tiles** — MCP servers, Skills, and websites appear side by side in the navigation drawer
-- **Type filtering** — filter by Websites / AI / MCP / Skills with one tap
+- **Type filtering** — filter by Websites / Port services / AI / MCP / Skills with one tap (tabs are configurable)
 - **Detail view** — click any MCP server to see its tools, connection info, and configuration
 - **Auto-discovery** — `npm run catalog` scans MCP configs and Skills directories; `POST /api/catalog/scan` does the same from the web UI
 - **Searchable** — the launcher (`Ctrl+K`) searches across all types simultaneously
@@ -204,14 +207,56 @@ Then just ask: *"Add a link to Kibana on port 5601, category Monitoring"* — an
 
 See [docs/API.md](docs/API.md) for the full reference.
 
+## Homelab, Not Just Bookmarks
+
+### Port Service Inventory
+
+Not every service has a web UI. MySQL, SSH, Redis, PostgreSQL and friends are first-class entries too:
+
+- The scanner recognizes well-known non-HTTP ports and records protocol, port, bind address and a process hint
+- Click a service tile for a detail view: live TCP handshake status (connect only, no banner grab), a connection command template with `<user>` placeholders, and a link to your password manager
+- **Passwords are never stored** — only a credential reference (`onepassword://…`, `bitwarden://…`) plus a hint; the API strips `password` / `token` / `secret` / `apiKey` and similar fields from every entry type, not just services
+- The server-side probe only targets already-registered entries; host and port from the request body are ignored
+
+### Hosts Registry
+
+Every link can belong to a host (`hostId`). Rename a machine once and all of its services follow — no broken associations. Settings → Navigation → Hosts shows which services run where, with clickable service chips per host.
+
+### View Tabs You Control
+
+The tabs above the shortcut panel (All / Websites / Ports / AI / MCP / Skills) are configurable in Settings → Page Layout → View Tabs:
+
+- Hide any built-in tab or move it up/down; **All** stays fixed so you can always get back
+- Add an embedded page (name + http/https URL, up to 8): it becomes a tab and renders **inside the panel** via iframe — no jump, no extra window. Switching away destroys the iframe, so nothing keeps loading in the background
+- Sites that send `X-Frame-Options` or CSP `frame-ancestors` will show a refusal page. Uptime Kuma needs `UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN=1` and a restart; the in-app hint says so
+
+### Open Mode
+
+Settings → Page Layout → Shortcut Panel → Open mode: **new tab** (default) or **current page**. It applies to cards, route chips, recent items, host service chips and detail links, and takes effect immediately without a reload.
+
 ## Core Features
+
+### Settings at a Glance
+
+Settings are grouped into five areas so a growing feature set stays navigable:
+
+- **Navigation** — links, groups, hosts, search engines
+- **Interface** — theme & texture, page layout (including the shortcut panel, view tabs and open mode), home components, general preferences & custom CSS/JS, interactions & shortcuts
+- **Home** — clock & date, weather and site title
+- **Atmosphere** — animated weather effects, floating particles
+- **System** — data (stats, import/export, bookmarks, service scan), cleanup & storage, network routing, server sessions, HTTP API, about
+
+A search box inside Settings searches every tab at once, auto-switches to the first matching tab, and shows an empty state when nothing matches.
 
 <details>
 <summary><b>Navigation & Links</b></summary>
 
 - Compact grid tiles with icons, names, and tags
-- Drag-to-reorder; groups sort by name / count / manual order
-- Right-click context menu (copy address, popup window, per-route jump)
+- Fixed-height cards: descriptions scroll on hover instead of changing card size; the right-hand route rail shows up to three addresses, sorted by measured latency
+- Service logos fetched through a same-origin proxy with an allow-list (no arbitrary URL fetching), with letter fallback when a site has no icon
+- Host badge on each card (which machine the service runs on), plus a host view in settings
+- Drag-to-reorder; groups sort by name / count / manual order, collapsible with remembered state
+- Recent items, visit counts, right-click menu (copy address, popup window, per-route jump, edit)
 - Keyboard: `Ctrl+K` launcher, `/` focus search, arrows between tiles — every binding is customizable (record, clear, reset)
 - LAN / WAN visual distinction (color-coded ring + badge)
 - Online status probing with configurable interval and latency
@@ -232,7 +277,8 @@ See [docs/API.md](docs/API.md) for the full reference.
 
 - Day/night, 8 theme colors, custom CSS & JS injection
 - 6 clock layouts, 6 search box layouts + 5 visual styles (glass / solid / outline / underline / square), 3 density levels
-- Shortcut panel: card grid / compact list / icon tiles, with glass / solid / borderless surfaces
+- Shortcut panel: pick card grid / compact list / icon tiles from a thumbnail picker, with glass / solid / borderless surfaces
+- Configurable view tabs (hide, reorder, embed pages) and per-link open mode — see [Homelab, Not Just Bookmarks](#homelab-not-just-bookmarks)
 - Animated weather (rain/snow/clouds, intensity-matched); day/night aware — clear nights show a moon and stars instead of the sun
 - PWA installable, fully offline (self-hosted fonts & icons)
 - Blank-area gestures: single click toggles the shortcut drawer by default; single/double click actions are configurable
@@ -243,29 +289,31 @@ See [docs/API.md](docs/API.md) for the full reference.
 <summary><b>Data & Sync</b></summary>
 
 - Browser-local storage (no server required)
-- Optional multi-device sync via `npm run serve`
-- Import/export backups; automatic pre-import backup download
+- Optional multi-device sync via `npm run serve` — links, hosts registry and shared settings with revision-based conflict checks
+- Full backup export / import, with an automatic pre-import download
 - Bookmark HTML import/export (Chrome/Firefox/Edge)
-- 9 one-click data management actions
+- Category-level clearing (links / groups / search engines / custom buttons) plus storage usage view
 
 </details>
 
 <details>
 <summary><b>Service Scanner</b></summary>
 
-- `npm run scan` discovers all listening ports
+- `npm run scan` discovers all listening ports — HTTP services and non-HTTP ones (MySQL / SSH / Redis…) alike
+- Four collection types: web services, port services, AI endpoints, MCP + Skills
 - Docker integration (real service names from container names)
 - Multi-port deduplication (one entry per service, not per port)
 - AI model discovery (`--deep`) via Ollama & OpenAI endpoints
 - MCP endpoint detection (`/mcp`, `/sse`, `/api/mcp`)
-- System service filtering; `--merge`, `--json`, `--host` flags
+- System service filtering; `--merge` (writes into the configured data dir, Docker included), `--json`, `--host` flags
+- "AI collect" in settings generates a machine-specific prompt: run it on any machine, the agent scans and posts results back through the HTTP API
 
 </details>
 
 ## Project Structure
 
 ```
-HTML/js/                    # 15 frontend modules (zero dependencies)
+HTML/js/                    # 31 frontend modules (zero dependencies)
 scripts/                    # Server, scanner, MCP server, tests, validation
 docker/                     # Nginx config & data initialization
 docs/                       # API, schema, deploy, changelog, polish log
