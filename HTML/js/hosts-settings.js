@@ -57,8 +57,8 @@
         chip.title = [link.name, link.description, address].filter(Boolean).join('\n');
         if (address) {
             chip.href = address;
-            chip.target = '_blank';
-            chip.rel = 'noopener noreferrer';
+            chip.target = linkTargetAttr();
+            if (chip.target === '_blank') chip.rel = 'noopener noreferrer';
         }
         if (link.enabled === false) chip.classList.add('is-disabled');
         return chip;

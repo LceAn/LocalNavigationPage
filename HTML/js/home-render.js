@@ -71,7 +71,9 @@ function renderRecentLinks(allLinks) {
         const icon = iconUrl
             ? `<img class="recent-link-icon" src="${iconUrl}" alt="" loading="lazy" onerror="this.remove()">`
             : '';
-        return `<a class="recent-link" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" title="${name}" data-link-id="${link.ID}">${icon}<span>${name}</span></a>`;
+        const openTarget = linkTargetAttr();
+        const openRel = linkRelAttr();
+        return `<a class="recent-link" href="${escapeHTML(safeUrl)}" target="${openTarget}"${openRel ? ` rel="${openRel}"` : ''} title="${name}" data-link-id="${link.ID}">${icon}<span>${name}</span></a>`;
     }).join('');
 
     // 拦截点击：记录最近使用并复用统一的打开逻辑
@@ -87,16 +89,34 @@ function renderRecentLinks(allLinks) {
     });
 }
 
-// 统一入口类型筛选，分组在设置中管理。
+// 标签可能来自用户自定义名称：渲染前必须转义；测试夹具未加载数据层时用本地兜底
+function escapeViewTabLabel(value) {
+    if (typeof escapeHTML === 'function') return escapeHTML(value);
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+// 统一入口类型筛选，分组在设置中管理；标签本身也支持显隐/排序/自定义嵌入视图。
 function renderViewTabs() {
     const tabs = document.getElementById('view-tabs');
-    const kinds = [['', '全部'], ['site', '网站与服务'], ['service', '端口服务'], ['ai', 'AI'], ['mcp', 'MCP'], ['skill', 'Skills']];
+    if (!tabs) return;
+    const fallback = [['', '全部'], ['site', '网站与服务'], ['service', '端口服务'], ['ai', 'AI'], ['mcp', 'MCP'], ['skill', 'Skills']]
+        .map(([kind, label]) => ({ id: kind || 'all', kind, label, visible: true }));
+    const items = typeof window.getVisibleViewTabItems === 'function'
+        ? window.getVisibleViewTabItems()
+        : fallback;
     tabs.hidden = false;
     // 标签重绘时保留「默认线路」下拉（unified-search 把它移到了这一行右端）
     const modeSelect = typeof tabs.querySelector === 'function' ? tabs.querySelector('.navigation-select') : null;
-    tabs.innerHTML = kinds.map(([kind, label]) => `<button type="button" class="view-tab ${navigationKind === kind ? 'active' : ''}" data-kind="${kind}" aria-pressed="${navigationKind === kind}">${label}</button>`).join('');
+    const activeId = typeof window.getActiveViewTabId === 'function' ? window.getActiveViewTabId() : (navigationKind || 'all');
+    tabs.innerHTML = items.map(item => `<button type="button" class="view-tab ${item.id === activeId ? 'active' : ''}" data-view-id="${item.id}" data-kind="${item.kind}" aria-pressed="${item.id === activeId}">${escapeViewTabLabel(item.label)}</button>`).join('');
     if (modeSelect) tabs.appendChild(modeSelect);
     tabs.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
+        if (typeof window.activateViewTab === 'function') {
+            window.activateViewTab(button.dataset.viewId);
+            return;
+        }
         navigationKind = button.dataset.kind;
         renderLinksByCategory(links);
     }));
@@ -559,8 +579,8 @@ function createHomeLinkElement(link, preferredType = '') {
         const chip = document.createElement('a');
         chip.className = 'route-chip route-' + getUrlChoiceMeta(url).type;
         chip.href = url.address;
-        chip.target = '_blank';
-        chip.rel = 'noopener noreferrer';
+        chip.target = linkTargetAttr();
+        if (chip.target === '_blank') chip.rel = 'noopener noreferrer';
         chip.dataset.routeLabel = getRouteChipLabel(url, safeUrls);
         // 标签固定单行（放不下省略号），完整含义放进 title 悬停可看
         chip.title = chip.dataset.routeLabel;

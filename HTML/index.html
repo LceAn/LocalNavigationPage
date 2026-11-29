@@ -14,17 +14,17 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.64.0">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.64.0">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.64.0">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.64.0">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.69.0">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.69.0">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.69.0">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.69.0">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.64.0">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.64.0">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.64.0">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.64.0">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.64.0">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.64.0">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.69.0">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.69.0">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.69.0">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.69.0">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.69.0">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.69.0">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
@@ -32,7 +32,7 @@
     <link rel="dns-prefetch" href="https://www.google.com">
     <meta name="theme-color" content="#5D5FEF">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F172A">
-    <link rel="manifest" href="manifest.webmanifest?v=1.64.0">
+    <link rel="manifest" href="manifest.webmanifest?v=1.69.0">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
 </head>
@@ -922,7 +922,7 @@
                         </div>
                         <div class="section-content">
                             <div class="layout-options">
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-layout-top-2-line"></i>
                                         <span>页面内容位置</span>
@@ -933,7 +933,7 @@
                                         <option value="bottom">靠下</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-search-line"></i>
                                         <span>搜索框布局</span>
@@ -947,7 +947,7 @@
                                         <option value="hero">全屏大搜索</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-paint-brush-line"></i>
                                         <span>搜索框样式</span>
@@ -960,7 +960,7 @@
                                         <option value="square">方角紧凑</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-dashboard-line"></i>
                                         <span>首页显示密度</span>
@@ -997,18 +997,42 @@
                         </div>
                         <div class="section-content">
                             <div class="layout-options">
-                                <div class="option-item">
+                                <div class="option-item option-item-span layout-choice-item">
                                     <div class="option-header">
                                         <i class="ri-layout-grid-line"></i>
                                         <span>面板布局</span>
                                     </div>
-                                    <select id="shortcut-panel-layout" class="format-select">
-                                        <option value="cards">卡片网格</option>
-                                        <option value="list">紧凑列表</option>
-                                        <option value="tiles">图标磁贴</option>
+                                    <div class="layout-choice-group" role="radiogroup" aria-label="快捷方式面板布局">
+                                        <button type="button" class="layout-choice" data-panel-layout="cards" role="radio" aria-checked="false">
+                                            <span class="layout-choice-preview preview-cards" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                                            <span class="layout-choice-name">卡片网格</span>
+                                        </button>
+                                        <button type="button" class="layout-choice" data-panel-layout="list" role="radio" aria-checked="false">
+                                            <span class="layout-choice-preview preview-list" aria-hidden="true"><i></i><i></i><i></i></span>
+                                            <span class="layout-choice-name">紧凑列表</span>
+                                        </button>
+                                        <button type="button" class="layout-choice" data-panel-layout="tiles" role="radio" aria-checked="false">
+                                            <span class="layout-choice-preview preview-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                                            <span class="layout-choice-name">图标磁贴</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <select id="shortcut-panel-layout" class="format-select" hidden aria-hidden="true" tabindex="-1">
+                                    <option value="cards">卡片网格</option>
+                                    <option value="list">紧凑列表</option>
+                                    <option value="tiles">图标磁贴</option>
+                                </select>
+                                <div class="option-item option-item-compact">
+                                    <div class="option-header">
+                                        <i class="ri-window-line"></i>
+                                        <span>打开方式</span>
+                                    </div>
+                                    <select id="link-open-mode" class="format-select">
+                                        <option value="new-tab">新标签页</option>
+                                        <option value="current">当前页面</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-blur-off-line"></i>
                                         <span>面板材质</span>
@@ -1019,7 +1043,7 @@
                                         <option value="plain">无框</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-folder-2-line"></i>
                                         <span>分组显示</span>
@@ -1029,7 +1053,7 @@
                                         <option value="flat">平铺（不分组）</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-search-line"></i>
                                         <span>快捷方式搜索框</span>
@@ -1039,7 +1063,7 @@
                                         <option value="separate">面板内独立搜索框</option>
                                     </select>
                                 </div>
-                                <div class="option-item">
+                                <div class="option-item option-item-compact">
                                     <div class="option-header">
                                         <i class="ri-corner-down-left-line"></i>
                                         <span>合并模式下按回车</span>
@@ -1050,7 +1074,27 @@
                                     </select>
                                 </div>
                             </div>
-                            <p class="form-hint">紧凑列表适合入口较多时快速扫读；图标磁贴更接近手机桌面；无框材质会去掉面板底色与描边，只保留卡片本身。搜索框并入主搜索框后，面板打开时直接在顶部输入即可筛选，不再出现第二个搜索框；Shift + 回车或点击引擎按钮仍可网页搜索。</p>
+                            <p class="form-hint">紧凑列表适合入口多时快速扫读，图标磁贴接近手机桌面；无框材质只保留卡片本身。合并搜索时面板打开即可在顶部筛选，Shift + 回车或点击引擎按钮仍走网页搜索。</p>
+                        </div>
+                    </div>
+
+                    <!-- 视图标签：显隐 / 排序 / 自定义嵌入页面 -->
+                    <div class="settings-section" data-section-id="layout.viewtabs">
+                        <div class="section-title">
+                            <div class="section-title-left">
+                                <i class="ri-list-settings-line"></i>
+                                <span>视图标签</span>
+                            </div>
+                            <i class="ri-arrow-down-s-line section-collapse-icon"></i>
+                        </div>
+                        <div class="section-content">
+                            <p class="form-hint">面板顶部的筛选标签可以隐藏、上下排序；也可以添加一个嵌入页面，直接在本面板里查看内容而不跳转（例如 Uptime Kuma 监控页，需给它设置 UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN=1）。「全部」固定显示。</p>
+                            <div id="view-tabs-settings" class="view-tabs-settings"></div>
+                            <div class="view-tab-embed-add">
+                                <input type="text" id="view-tab-embed-name" class="view-tab-embed-input" maxlength="20" placeholder="名称，如 监控" aria-label="嵌入页面名称">
+                                <input type="url" id="view-tab-embed-url" class="view-tab-embed-input" placeholder="http://10.0.0.142:3001" aria-label="嵌入页面地址">
+                                <button type="button" class="btn-secondary" id="view-tab-embed-add-btn"><i class="ri-add-line" aria-hidden="true"></i><span>添加嵌入页面</span></button>
+                            </div>
                         </div>
                     </div>
 
@@ -2498,7 +2542,7 @@
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.64.0</span></span>
+                                <span class="about-version">v<span id="current-version">1.69.0</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
@@ -2573,7 +2617,7 @@
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>326 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>339 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2627,35 +2671,36 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.64.0" defer></script>
-<script src="js/hosts.js?v=1.64.0" defer></script>
-<script src="js/service-meta.js?v=1.64.0" defer></script>
-<script src="js/links-data.js?v=1.64.0" defer></script>
-<script src="js/link-icons.js?v=1.64.0" defer></script>
-<script src="js/ai-models.js?v=1.64.0" defer></script>
-<script src="js/scan-panel.js?v=1.64.0" defer></script>
-<script src="js/server-panel.js?v=1.64.0" defer></script>
-<script src="js/api-panel.js?v=1.64.0" defer></script>
-<script src="js/network-environments.js?v=1.64.0" defer></script>
-<script src="js/navigation.js?v=1.64.0" defer></script>
-<script src="js/unified-search.js?v=1.64.0" defer></script>
-<script src="js/server-sync.js?v=1.64.0" defer></script>
-<script src="js/catalog.js?v=1.64.0" defer></script>
-<script src="js/resource-details.js?v=1.64.0" defer></script>
-<script src="js/home-render.js?v=1.64.0" defer></script>
-<script src="js/settings-links.js?v=1.64.0" defer></script>
-<script src="js/hosts-settings.js?v=1.64.0" defer></script>
-<script src="js/weather-effects.js?v=1.64.0" defer></script>
-<script src="js/display.js?v=1.64.0" defer></script>
-<script src="js/search-engines.js?v=1.64.0" defer></script>
-<script src="js/launcher.js?v=1.64.0" defer></script>
-<script src="js/main.js?v=1.64.0" defer></script>
-<script src="js/ai-collect-prompt.js?v=1.64.0" defer></script>
-<script src="js/ai-collect.js?v=1.64.0" defer></script>
-<script src="js/interaction-settings.js?v=1.64.0" defer></script>
-<script src="js/ambient-particles.js?v=1.64.0" defer></script>
-<script src="js/atmosphere-settings.js?v=1.64.0" defer></script>
-<script src="js/toolbar.js?v=1.64.0" defer></script>
-<script src="js/darkMode.js?v=1.64.0" defer></script>
+<script src="js/storage.js?v=1.69.0" defer></script>
+<script src="js/hosts.js?v=1.69.0" defer></script>
+<script src="js/service-meta.js?v=1.69.0" defer></script>
+<script src="js/links-data.js?v=1.69.0" defer></script>
+<script src="js/view-tabs.js?v=1.69.0" defer></script>
+<script src="js/link-icons.js?v=1.69.0" defer></script>
+<script src="js/ai-models.js?v=1.69.0" defer></script>
+<script src="js/scan-panel.js?v=1.69.0" defer></script>
+<script src="js/server-panel.js?v=1.69.0" defer></script>
+<script src="js/api-panel.js?v=1.69.0" defer></script>
+<script src="js/network-environments.js?v=1.69.0" defer></script>
+<script src="js/navigation.js?v=1.69.0" defer></script>
+<script src="js/unified-search.js?v=1.69.0" defer></script>
+<script src="js/server-sync.js?v=1.69.0" defer></script>
+<script src="js/catalog.js?v=1.69.0" defer></script>
+<script src="js/resource-details.js?v=1.69.0" defer></script>
+<script src="js/home-render.js?v=1.69.0" defer></script>
+<script src="js/settings-links.js?v=1.69.0" defer></script>
+<script src="js/hosts-settings.js?v=1.69.0" defer></script>
+<script src="js/weather-effects.js?v=1.69.0" defer></script>
+<script src="js/display.js?v=1.69.0" defer></script>
+<script src="js/search-engines.js?v=1.69.0" defer></script>
+<script src="js/launcher.js?v=1.69.0" defer></script>
+<script src="js/main.js?v=1.69.0" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.69.0" defer></script>
+<script src="js/ai-collect.js?v=1.69.0" defer></script>
+<script src="js/interaction-settings.js?v=1.69.0" defer></script>
+<script src="js/ambient-particles.js?v=1.69.0" defer></script>
+<script src="js/atmosphere-settings.js?v=1.69.0" defer></script>
+<script src="js/toolbar.js?v=1.69.0" defer></script>
+<script src="js/darkMode.js?v=1.69.0" defer></script>
 </body>
 </html>

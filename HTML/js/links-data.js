@@ -62,10 +62,42 @@ function sanitizeUrl(value, fallback = '#', allowedProtocols) {
     return isSafeUrl(url, allowedProtocols) ? url : fallback;
 }
 
+/* 链接打开方式：new-tab（默认，新标签页）/ current（当前页面）。
+   导航卡片、线路按钮、最近使用、主机页服务都跟随这个设置。 */
+function getLinkOpenMode() {
+    return getSetting('linkOpenMode', 'new-tab') === 'current' ? 'current' : 'new-tab';
+}
+
+function linkTargetAttr() {
+    return getLinkOpenMode() === 'current' ? '_self' : '_blank';
+}
+
+function linkRelAttr() {
+    return linkTargetAttr() === '_blank' ? 'noopener noreferrer' : '';
+}
+
+/* 设置切换后，把已经渲染出来的导航链接同步到新 target；
+   尚未渲染的卡片在下次渲染时会自动读取设置。 */
+function refreshLinkOpenTargets() {
+    const target = linkTargetAttr();
+    const rel = linkRelAttr();
+    document.querySelectorAll('.recent-link, #link-container .route-chip, .host-service-chip[href]').forEach(node => {
+        if (node.tagName !== 'A') return;
+        node.target = target;
+        if (rel) node.setAttribute('rel', rel);
+        else node.removeAttribute('rel');
+    });
+}
+
 function openSafeUrl(url) {
     const safeUrl = sanitizeUrl(url);
     if (safeUrl === '#') {
         window.showMessage?.('链接地址无效');
+        return;
+    }
+    // 「当前页面」直接在同一个标签页导航；默认仍开新标签页
+    if (getLinkOpenMode() === 'current') {
+        window.location.assign(safeUrl);
         return;
     }
     window.open(safeUrl, '_blank', 'noopener');

@@ -67,6 +67,7 @@ export function loadDataLayer({ storage } = {}) {
   };
   runScript(ctx.sandbox, 'HTML/js/links-data.js', [
     'escapeHTML', 'isSafeUrl', 'sanitizeUrl', 'openSafeUrl', 'getLinkUrls',
+    'getLinkOpenMode', 'linkTargetAttr', 'linkRelAttr', 'refreshLinkOpenTargets',
     'normalizeLinks', 'loadStoredLinks', 'persistLinks',
     'getSafeLinkUrls', 'getPreferredUrlInfo', 'getUrlChoiceMeta',
     'isPrivateHost', 'isTunnelHost', 'defaultThumbnailFor', 'getAllCategoryNames',

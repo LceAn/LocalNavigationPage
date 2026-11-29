@@ -1938,3 +1938,38 @@ body.navigation-open.unified-search .search-container {
 /* 端口服务卡片：没有网页地址，用服务类型图标代替首字母 */
 #navigation-view .service-resource .link-card-thumbnail.service-icon { display: grid; place-items: center; background: rgb(var(--primary-rgb) / .1); color: var(--primary-color); }
 #navigation-view .service-resource .link-card-thumbnail.service-icon > i { font-size: 20px; }
+
+/* ============================================================
+   嵌入视图（v1.69）：自定义标签直接在本面板显示外部页面，不跳转
+   ============================================================ */
+#navigation-view .embed-view { display: flex; flex-direction: column; gap: 10px; }
+#navigation-view .embed-toolbar { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+#navigation-view .embed-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+#navigation-view .embed-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+#navigation-view .embed-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border: 1px solid var(--glass-line);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 11.5px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+#navigation-view .embed-action:hover { background: var(--glass-surface); border-color: var(--glass-edge); }
+#navigation-view .embed-frame {
+    width: 100%;
+    height: clamp(420px, 62vh, 860px);
+    border: 1px solid var(--glass-line);
+    border-radius: 14px;
+    background: #fff;
+}
+#navigation-view .embed-hint { margin: 0; font-size: 11px; color: var(--text-tertiary); }
+@media (max-width: 768px) {
+    #navigation-view .embed-frame { height: 58vh; border-radius: 10px; }
+}

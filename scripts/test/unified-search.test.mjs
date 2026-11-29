@@ -75,6 +75,49 @@ test('applyUnifiedSearchMode：合并模式打开面板时隐藏独立搜索框�
     assert.ok(input.placeholder.includes('筛选快捷方式'));
 });
 
+test('applyUnifiedSearchPlaceholder：面板关闭时不回调 updateSearchPlaceholder（防无限递归）', () => {
+    const input = { placeholder: '基础文案', dataset: {} };
+    const calls = [];
+    const api = searchFixture(
+        { shortcutSearchMode: 'merged' },
+        {
+            getElementById(id) {
+                if (id === 'navigation-view') return { hidden: true };
+                if (id === 'search-input') return input;
+                return null;
+            },
+            querySelector: () => null,
+            body: { classList: { contains: () => false, toggle() {} } }
+        }
+    );
+    // search-engines.js 的 updateSearchPlaceholder 末尾会调到这里；
+    // 若再回调 updateSearchPlaceholder 就会栈溢出，导致按钮重绘被中断。
+    api.updateSearchPlaceholder = () => calls.push(1);
+    api.applyUnifiedSearchPlaceholder(input);
+    assert.equal(calls.length, 0);
+    assert.equal(input.placeholder, '基础文案');
+});
+
+test('applyUnifiedSearchMode：关闭面板时允许回退重算基础文案', () => {
+    const input = { placeholder: '筛选快捷方式', dataset: {} };
+    const calls = [];
+    const api = searchFixture(
+        { shortcutSearchMode: 'merged' },
+        {
+            getElementById(id) {
+                if (id === 'navigation-view') return { hidden: true };
+                if (id === 'search-input') return input;
+                return null;
+            },
+            querySelector: () => null,
+            body: { classList: { contains: () => false, toggle() {} } }
+        }
+    );
+    api.updateSearchPlaceholder = () => calls.push(1);
+    api.applyUnifiedSearchMode();
+    assert.equal(calls.length, 1);
+});
+
 test('applyMainSearchValue：主框输入同步到旧输入框与筛选状态', () => {
     const legacy = { value: '' };
     const calls = [];

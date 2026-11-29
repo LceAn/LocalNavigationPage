@@ -257,8 +257,8 @@
                 const link = text.match(/^\[([^\]]+)\]\((.+)\)$/);
                 const anchor = element('a', '', link[1]);
                 anchor.href = link[2];
-                anchor.target = '_blank';
-                anchor.rel = 'noopener noreferrer';
+                anchor.target = linkTargetAttr();
+                if (anchor.target === '_blank') anchor.rel = 'noopener noreferrer';
                 parent.append(anchor);
             }
             previous = match.index + text.length;

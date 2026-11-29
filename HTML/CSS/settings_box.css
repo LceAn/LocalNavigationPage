@@ -5332,3 +5332,136 @@ body.dark-mode .host-service-chip { background: rgb(148 163 184 / .12); }
 .host-service-chip.is-service { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font: inherit; border-color: rgb(var(--primary-rgb) / .22); color: var(--primary-color); }
 .host-service-chip.is-service > i { font-size: 12px; }
 .host-service-chip.is-service:hover { background: rgb(var(--primary-rgb) / .1); text-decoration: none; }
+
+/* ---- 快捷方式面板布局：可视化选择（v1.65） ----
+   布局是视觉性选择，下拉框要展开才知道有哪些；改成三张带缩略示意图的选项卡，
+   点击即切换，当前项主色描边高亮。原 select 保留为数据源（hidden）。 */
+.layout-choice-item { flex-direction: column; align-items: stretch; gap: 10px; }
+.layout-choice-group { display: flex; gap: 8px; width: 100%; }
+.layout-choice {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 8px 8px;
+    border: 1px solid color-mix(in srgb, var(--text-tertiary) 24%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-primary) 82%, var(--bg-secondary));
+    font: inherit;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.layout-choice:hover { border-color: color-mix(in srgb, var(--primary-color) 45%, transparent); }
+.layout-choice:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary-color) 45%, transparent); outline-offset: 2px; }
+.layout-choice.active {
+    border-color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 8%, var(--bg-primary));
+    box-shadow: inset 0 0 0 1px var(--primary-color);
+}
+.layout-choice-preview {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 5px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--text-tertiary) 12%, transparent);
+}
+.layout-choice-preview i { display: block; border-radius: 3px; background: color-mix(in srgb, var(--text-tertiary) 48%, transparent); }
+.preview-cards { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+.preview-list { grid-template-rows: repeat(3, 1fr); }
+.preview-tiles { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); }
+.layout-choice.active .layout-choice-preview i { background: color-mix(in srgb, var(--primary-color) 65%, transparent); }
+.layout-choice-name { font-size: 11.5px; line-height: 1.2; color: var(--text-secondary); white-space: nowrap; }
+.layout-choice.active .layout-choice-name { color: var(--primary-color); font-weight: 600; }
+/* 数据源 select 隐藏（.format-select 未设 display，这里再兜一层） */
+.layout-choice-item .format-select[hidden] { display: none !important; }
+/* 兜底：即使 select 仍在行内（:has 会强制两列 grid），布局选项卡也要竖向铺满整行 */
+@media (min-width: 769px) {
+    .layout-options .option-item.layout-choice-item:has(> .format-select) {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+}
+@media (max-width: 560px) {
+    .layout-choice-group { flex-wrap: wrap; }
+    .layout-choice { flex: 1 1 calc(50% - 4px); }
+}
+
+/* ---- 视图标签设置（v1.69）：显隐 + 排序 + 自定义嵌入页面 ---- */
+.view-tabs-settings { display: flex; flex-direction: column; gap: 6px; }
+.view-tab-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border: 1px solid color-mix(in srgb, var(--text-tertiary) 18%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg-primary) 80%, var(--bg-secondary));
+}
+.view-tab-row-name { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-primary); }
+.view-tab-row-name em {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--primary-color);
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(var(--primary-rgb) / .1);
+}
+.view-tab-row-actions { display: flex; align-items: center; gap: 4px; }
+.view-tab-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    cursor: pointer;
+}
+.view-tab-move:hover:not(:disabled) { background: rgb(var(--primary-rgb) / .08); border-color: color-mix(in srgb, var(--primary-color) 25%, transparent); color: var(--primary-color); }
+.view-tab-move:disabled { opacity: .3; cursor: default; }
+.view-tab-delete:hover:not(:disabled) { color: #d9534f; background: rgb(217 83 79 / .1); border-color: rgb(217 83 79 / .3); }
+.view-tab-embed-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.view-tab-embed-input {
+    flex: 1 1 160px;
+    min-width: 120px;
+    padding: 8px 11px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--text-tertiary) 24%, transparent);
+    border-radius: 9px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 12.5px;
+}
+.view-tab-embed-input:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px var(--primary-light); }
+.view-tab-embed-add .btn-secondary { flex: 0 0 auto; }
+
+/* ============================================================
+   设置页密度整理（v1.66）
+   功能变多后单个选项独占一行的成本太高：行高 54→48、间距收紧，
+   短选项（option-item-compact）在宽屏回到两列，长页面少滚一屏。
+   ============================================================ */
+.settings-section { margin-bottom: 12px; }
+.section-content { padding: 14px 16px 16px; }
+.option-item { min-height: 48px; padding: 9px 12px; }
+.layout-options { gap: 8px; }
+/* 半宽时标签列最小 148px 太占地方，压缩到 104px，给下拉留出完整文字空间 */
+@media (min-width: 900px) {
+    .layout-options > .option-item.option-item-compact:has(> .format-select) {
+        flex-basis: calc(50% - 4px);
+        grid-template-columns: minmax(104px, max-content) minmax(0, 1fr);
+        gap: 10px;
+    }
+}

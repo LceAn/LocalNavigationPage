@@ -65,14 +65,17 @@
             global.document.body.classList.contains('navigation-open'));
     }
 
-    function lnpApplyPlaceholder(input, mode, open) {
+    /* allowFallback：只有「主动应用模式」时才允许回调 updateSearchPlaceholder 重算基础文案；
+       而 updateSearchPlaceholder 末尾调进来的场景（applyUnifiedSearchPlaceholder）
+       必须禁止回退，否则 updateSearchPlaceholder → apply → updateSearchPlaceholder 无限递归。 */
+    function lnpApplyPlaceholder(input, mode, open, allowFallback) {
         if (!input) return;
         var text = lnpUnifiedSearchPlaceholder({
             open: open, mode: mode, enterAction: lnpShortcutEnterAction(), isZh: lnpIsZh()
         });
         if (text) {
             input.placeholder = text;
-        } else if (typeof global.updateSearchPlaceholder === 'function') {
+        } else if (allowFallback && typeof global.updateSearchPlaceholder === 'function') {
             global.updateSearchPlaceholder();
         } else if (input.dataset && input.dataset.lnpBasePlaceholder) {
             input.placeholder = input.dataset.lnpBasePlaceholder;
@@ -94,12 +97,14 @@
         // 这样切换到「独立搜索框」模式时不用额外刷新。
         var find = doc.querySelector('.navigation-find');
         if (find) find.hidden = mode === 'merged' && open;
-        lnpApplyPlaceholder(doc.getElementById('search-input'), mode, open);
+        // 主动应用模式：允许回退到 updateSearchPlaceholder 重算基础文案（关闭面板时恢复）
+        lnpApplyPlaceholder(doc.getElementById('search-input'), mode, open, true);
     }
 
     // 供 search-engines.js 的 updateSearchPlaceholder() 末尾调用，避免引擎切换时把提示覆盖掉。
+    // 这里禁止回退：基础文案已由调用方写好，回调回去会导致无限递归。
     function lnpApplyUnifiedSearchPlaceholder(input) {
-        lnpApplyPlaceholder(input, lnpShortcutSearchMode(), lnpIsNavigationOpen());
+        lnpApplyPlaceholder(input, lnpShortcutSearchMode(), lnpIsNavigationOpen(), false);
     }
 
     function lnpOpenFirstMatch() {

@@ -121,6 +121,8 @@
     flex-shrink: 0;
     position: relative;
 }
+/* 「引擎按钮显示：隐藏」由 JS 设 hidden，display:flex 会盖掉 UA 的 [hidden] */
+.search-buttons[hidden] { display: none !important; }
 
 /* 输入框与引擎按钮之间的视觉分隔（柔和竖线，不抢眼） */
 .search-buttons::before {

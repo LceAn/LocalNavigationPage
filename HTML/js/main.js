@@ -1584,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.64.0';
+    const currentVersion = '1.69.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -2085,18 +2085,47 @@ document.addEventListener("DOMContentLoaded", function () {
     window.applyShortcutPanelSurface = applyShortcutPanelSurface;
 
     const panelLayoutSelect = document.getElementById('shortcut-panel-layout');
+    const panelLayoutChoices = Array.from(document.querySelectorAll('[data-panel-layout]'));
+    function syncPanelLayoutChoices(value) {
+        panelLayoutChoices.forEach(button => {
+            const active = button.dataset.panelLayout === value;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+    }
     if (panelLayoutSelect) {
-        panelLayoutSelect.value = applyShortcutPanelLayout(getSetting('shortcutPanelLayout', 'cards'));
+        const initialLayout = applyShortcutPanelLayout(getSetting('shortcutPanelLayout', 'cards'));
+        panelLayoutSelect.value = initialLayout;
+        syncPanelLayoutChoices(initialLayout);
         panelLayoutSelect.addEventListener('change', function () {
             const layout = applyShortcutPanelLayout(this.value);
             setSetting('shortcutPanelLayout', layout);
+            syncPanelLayoutChoices(layout);
             const labels = { cards: '卡片网格', list: '紧凑列表', tiles: '图标磁贴' };
             showMessage('快捷方式面板：' + (labels[layout] || ''));
         });
+        // 可视化选项卡：点击即走同一条 change 链路，active 态由 sync 统一维护
+        panelLayoutChoices.forEach(button => {
+            button.addEventListener('click', () => {
+                if (panelLayoutSelect.value === button.dataset.panelLayout) return;
+                panelLayoutSelect.value = button.dataset.panelLayout;
+                panelLayoutSelect.dispatchEvent(new Event('change'));
+            });
+        });
     }
 
-    const panelSurfaceSelect = document.getElementById('shortcut-panel-surface');
-    if (panelSurfaceSelect) {
+    // 链接打开方式：新标签页 / 当前页面（卡片、线路按钮、最近使用、主机页统一跟随）
+    const linkOpenModeSelect = document.getElementById('link-open-mode');
+    if (linkOpenModeSelect) {
+        linkOpenModeSelect.value = getLinkOpenMode();
+        linkOpenModeSelect.addEventListener('change', function () {
+            setSetting('linkOpenMode', this.value === 'current' ? 'current' : 'new-tab');
+            refreshLinkOpenTargets();
+            showMessage('链接打开方式：' + (this.value === 'current' ? '当前页面' : '新标签页'));
+        });
+    }
+
+    const panelSurfaceSelect = document.getElementById('shortcut-panel-surface');    if (panelSurfaceSelect) {
         panelSurfaceSelect.value = applyShortcutPanelSurface(getSetting('shortcutPanelSurface', 'glass'));
         panelSurfaceSelect.addEventListener('change', function () {
             const surface = applyShortcutPanelSurface(this.value);
