@@ -49,9 +49,9 @@ test('Skills / MCP 配置发现命令按平台裁剪', () => {
   assert.ok(!linux.includes('%USERPROFILE%'));
 });
 
-test('仍是九个章节，环境信息按变量注入', () => {
+test('仍是十个章节，环境信息按变量注入', () => {
   const text = buildAiCollectPrompt(dockerEnv);
-  assert.equal((text.match(/^## /gm) || []).length, 9);
+  assert.equal((text.match(/^## /gm) || []).length, 10);
   assert.ok(text.includes('http://10.0.0.5:8080'), 'API 模式注入目标导航页地址');
   assert.ok(text.includes('DESKTOP-01'));
   assert.ok(text.includes('test-token'));

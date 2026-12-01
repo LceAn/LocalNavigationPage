@@ -144,16 +144,18 @@
             ? '参考分类（现有分类都不合适时才用）：' + extraCategories.join('、')
             : '参考分类：沿用上面已有的分类即可。';
 
-        // 环境块：能确定的全部写死，AI 不用再问、不用再找
-        const environmentLines = ['## 一、本次环境', ''];
+        // 环境块：能确定的全部写死，AI 不用再问、不用再找。
+        // 措辞刻意区分「导航页所在机器」与「你运行命令的机器」——前者只用于写入和判断是否同一台，
+        // 绝不能写成「宿主机」，否则 AI 会去连接导航服务器扫描。
+        const environmentLines = ['## 一、导航页给的信息（用于判断，不是扫描目标）', ''];
         environmentLines.push(platformName
-            ? '- 宿主机：' + platformName + (hostname ? '（' + hostname + '）' : '')
-            : '- 宿主机：未探测到平台，按第二节的命令自行确认一次，不要反复试。');
-        if (projectPath) environmentLines.push('- 项目目录：' + projectPath);
+            ? '- 导航页所在机器：' + platformName + (hostname ? '（' + hostname + '）' : '') + '。这只是告诉你导航页跑在哪，不是让你连过去。'
+            : '- 导航页所在机器：平台未探测到。按你本机的实际平台执行命令，不要猜。');
+        if (projectPath && !useApi) environmentLines.push('- 导航页项目目录（只有你确认与导航页是同一台机器时才参考）：' + projectPath);
         if (useApi) {
-            environmentLines.push('- 目标导航页（任选一个能访问的地址，优先第一个）' + (deployment === 'docker'
-                ? '：Docker 实例，服务和数据都在服务器上'
-                : '：源码实例'));
+            environmentLines.push('- 结果写入地址（**只用于最后一步 POST**，不要用它扫描、探测或登录）' + (deployment === 'docker'
+                ? '；部署方式：Docker 实例'
+                : '；部署方式：源码实例'));
             apiBaseInput.forEach((url, index) => environmentLines.push('  ' + (index + 1) + '. ' + url));
             environmentLines.push('- 写入方式：HTTP API 远端写入，不需要访问服务器上的任何文件');
             environmentLines.push('- 鉴权令牌：' + apiToken);
@@ -175,17 +177,17 @@
             environmentLines.push('- 目标文件：按下面的优先级自行确定一次，确认后不要再找。');
         }
         if (addresses.length) {
-            environmentLines.push('- 宿主机对外地址（直接使用，不要再运行 ipconfig / ifconfig）：' +
+            environmentLines.push('- 导航页所在机器的对外地址（只有你与它同一台时才直接用；否则用你本机查到的地址）：' +
                 addresses.map(item => item.label + ' ' + item.address).join('、'));
         }
-        if (hostname) {
-            environmentLines.push('- 新增条目的 device 统一填「' + hostname + '」：服务运行在这台机器上。系统会按这个主机名自动登记主机，不需要先查主机 ID。');
-        }
-        if (selfPort) environmentLines.push('- 导航页自身端口：' + selfPort + '，跳过它，不要把导航页收进列表。');
+        environmentLines.push('- device 字段填**你运行命令的这台机器**的主机名（执行 hostname 获取）。只有确认与导航页是同一台时，才用上面的「' + (hostname || '导航页主机名') + '」。');
+        if (selfPort) environmentLines.push('- 导航页自身端口：' + selfPort + '，如果你就在这台机器上，跳过它，不要把导航页收进列表。');
         environmentLines.push('');
 
         const apiWriteSection = [
             '## 六、通过 API 写入（不要碰任何本地文件）',
+            '',
+            '只调用下面这一个端点写入；不要用它做端口扫描，也不要 GET 其它接口来「确认服务」。',
             '',
             '端点：POST ' + apiBase + '/api/links/import',
             '鉴权：Authorization: Bearer ' + apiToken,
@@ -275,7 +277,7 @@
                 '## 五、生成地址（网页 / AI / MCP 类，每条最多 3 个）',
                 '',
                 '- 第一项恒为 http://127.0.0.1:<端口>，label 为「本地」，priority 为 1。',
-                '- 再按下面顺序追加宿主机地址，不要再运行 ipconfig / ifconfig 查询：',
+                '- 再按下面顺序追加导航页所在机器的地址（**仅当你与它同一台时**；如果你在另一台机器，改用你本机 ipconfig / ifconfig 查到的局域网地址，不要照抄）：',
                 ...addresses.map((item, index) => '  ' + (index + 2) + '. ' + item.label + '：http://' + item.address + ':<端口>，label「' + item.label + '」，priority ' + (index + 2)),
                 '- 仅回环绑定的服务只保留本地地址，不要编造局域网地址。',
                 '- HTTPS 端口用 https://；同一服务多端口只收主端口一条。',
@@ -313,19 +315,23 @@
             ];
 
         return [
-            '# 任务：收集本机正在运行的服务，合并进 LocalNavigationPage',
+            '# 任务：盘点「你当前运行所在的这台电脑」上的服务，写入 LocalNavigationPage',
             '',
-            '你是本机上的工程助手。请盘点这台电脑上的服务，按下面四类**追加**到导航页：网页服务、端口服务、AI 服务、MCP 与 Skills。',
-            '整个过程是只读盘点：不要启动、停止或重启任何服务，也不要读取任何密码文件的内容。',
+            '## 零、先读：边界（读错这一段会做错整件事）',
+            '',
+            '1. **盘点对象是你执行命令的这台机器**（下称「本机」），不是导航页服务器，也不是任何远程主机。',
+            '2. 文中的导航页地址**只用于最后一步 POST 写入结果**：不要对它做端口扫描、curl 探测、登录、目录枚举；不要 SSH / RDP / WinRM 过去；不要读写那台机器上的文件——除非你就运行在它上面。',
+            '3. 动手前先执行一次 hostname，对比环境块里的导航页主机名：相同 → 你就是那台机器，环境块里的路径可直接参考；不同 → 环境块的平台 / 路径 / 主机名都不适用于你，按本机实际情况来，device 填本机主机名。',
+            '4. 全程只读：不要启动、停止、重启任何服务，也不要读取任何密码文件的内容。',
             '',
             ...environmentLines,
-            '## 二、盘点监听端口与本地配置（只读）',
+            '## 二、盘点本机监听端口与本地配置（只读）',
             '',
-            '只执行当前平台的命令：',
+            '先确认本机平台，只执行对应平台的命令（环境块给的平台若与本机不符，以本机为准；Linux 用 ss，macOS 用 lsof）：',
             '',
             buildPortCommands(platform),
             '',
-            '另外找一下本机 Skills 与 MCP 配置（只读文件路径，不要打印文件内容）：',
+            '另外找一下本机 Skills 与 MCP 配置（只读文件路径，不要打印文件内容；路径不存在就跳过，不要全盘搜索）：',
             '',
             buildSkillCommands(platform),
             '',
@@ -360,7 +366,7 @@
             '- 端口服务优先用「数据库 / 消息队列 / 远程访问 / 文件共享」等分类；实在无法归类才用「其他服务」。',
             '- tag：Docker 容器写 Docker；否则写进程名（去掉 .exe，最多 14 个字符）；都没有就留空字符串。',
             '- description：一句话说明用途（40 字以内）；不确定就按服务名写通用描述，不要编造功能。',
-            '- device：统一填环境块给出的主机名，不要留空，也不要用容器名。服务端会按它登记主机。',
+            '- device：填**本机** hostname 的输出，不要留空，也不要用容器名。服务端会按它登记主机；只有确认与导航页是同一台时才用环境块里的主机名。',
             '- thumbnail 固定为空字符串 ""。',
             '',
             addressSection,
@@ -385,6 +391,7 @@
             '- 不要编造没有探测到的服务或地址；不确定就用「服务 :端口」+「其他服务」。',
             '- 不要输出大段原始 netstat / tasklist 结果，只给结论。',
             '- 不要执行 git 提交，不要动 HTML/data/links.json.default。',
+            '- **不要连接导航服务器做扫描、登录或远程操作**：盘点只在你运行命令的这台机器上进行；导航页地址只用于写入结果。',
             '- 目标文件无法写入时，停下来向用户申请该路径的写权限，不要改写到别的位置。',
             '',
             '—— 提示词结束（由 LocalNavigationPage' + (version ? ' v' + version : '') + ' 设置面板生成）'

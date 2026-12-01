@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.69.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.72.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-339-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-341-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 
 **AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills、以及对外的端口服务，全部收进一个导航页；监控面板还能直接嵌在页面里。
@@ -321,7 +321,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 339 项单元测试
+npm test               # 341 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描(含 AI/MCP 发现)

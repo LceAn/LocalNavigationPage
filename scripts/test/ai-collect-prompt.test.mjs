@@ -23,9 +23,9 @@ const dockerEnv = {
 test('Docker 环境：目标文件、平台、地址、端口全部写死，不让 AI 再判断', () => {
     const text = buildAiCollectPrompt(dockerEnv);
     assert.match(text, /C:\/Users\/dell\/LocalNavigationPage-data\/links\.json/);
-    assert.match(text, /项目目录：C:\/Users\/dell\/Documents\/GitHub\/LocalNavigationPage/);
+    assert.match(text, /导航页项目目录（只有你确认与导航页是同一台机器时才参考）：C:\/Users\/dell\/Documents\/GitHub\/LocalNavigationPage/);
     assert.match(text, /Docker 容器/);
-    assert.match(text, /宿主机：Windows（DESKTOP-70HO5SO）/);
+    assert.match(text, /导航页所在机器：Windows（DESKTOP-70HO5SO）/);
     assert.match(text, /局域网 10\.0\.0\.142、Tailscale 100\.119\.168\.108/);
     assert.match(text, /导航页自身端口：8080/);
     assert.match(text, /当前 3 条链接/);
@@ -34,7 +34,7 @@ test('Docker 环境：目标文件、平台、地址、端口全部写死，不�
     assert.doesNotMatch(text, /LNP_DATA_DIR/);
 });
 
-test('平台命令按宿主机裁剪：Windows 不出现 ss / lsof', () => {
+test('平台命令按导航页平台给出：Windows 不出现 ss / lsof', () => {
     const win = buildAiCollectPrompt({ ...dockerEnv, platform: 'win32' });
     assert.match(win, /netstat -ano/);
     assert.doesNotMatch(win, /ss -tlnp/);
@@ -52,7 +52,7 @@ test('平台命令按宿主机裁剪：Windows 不出现 ss / lsof', () => {
 
 test('有地址时不再要求 AI 查 ipconfig，直接按顺序生成', () => {
     const text = buildAiCollectPrompt(dockerEnv);
-    assert.match(text, /再按下面顺序追加宿主机地址/);
+    assert.match(text, /再按下面顺序追加导航页所在机器的地址/);
     assert.match(text, /2\. 局域网：http:\/\/10\.0\.0\.142/);
     assert.match(text, /3\. Tailscale：http:\/\/100\.119\.168\.108/);
     assert.doesNotMatch(text, /用 ipconfig \/ ifconfig \/ ip addr 查局域网地址/);
@@ -71,7 +71,7 @@ test('源码环境：目标文件仍是 HTML/data/links.json，并说明不要�
 
 test('完全没有环境信息时，退回三平台命令与数据目录优先级', () => {
     const text = buildAiCollectPrompt();
-    assert.match(text, /宿主机：未探测到平台/);
+    assert.match(text, /导航页所在机器：平台未探测到/);
     assert.match(text, /LNP_DATA_PATH/);
     assert.match(text, /LNP_DATA_DIR/);
     assert.match(text, /HTML\/data\/links\.json/);
@@ -106,15 +106,16 @@ test('写入规则齐全：只追加、ID 递增、地址去重、url/urls 二�
     }
 });
 
-test('九个章节齐全，命令保留 \\t / \\n 转义', () => {
+test('十个章节齐全，命令保留 \\t / \\n 转义', () => {
     const text = buildAiCollectPrompt(dockerEnv);
     const headings = text.split('\n').filter(line => line.startsWith('## '));
-    assert.equal(headings.length, 9);
-    assert.ok(headings[0].includes('本次环境'));
-    assert.ok(headings[3].includes('命名与分类'));
-    assert.ok(headings[5].includes('写入目标文件'));
-    assert.ok(headings[7].includes('回报格式'));
-    assert.ok(headings[8].includes('硬性约束'));
+    assert.equal(headings.length, 10);
+    assert.ok(headings[0].includes('先读：边界'));
+    assert.ok(headings[1].includes('导航页给的信息'));
+    assert.ok(headings[4].includes('命名与分类'));
+    assert.ok(headings[6].includes('写入目标文件'));
+    assert.ok(headings[8].includes('回报格式'));
+    assert.ok(headings[9].includes('硬性约束'));
     assert.ok(text.includes('{{.Names}}\\t{{.Ports}}'));
     assert.ok(text.includes('%{http_code} %{content_type}\\n'));
 });
@@ -137,7 +138,7 @@ test('API 模式：目标导航页与令牌写死，不再要求文件路径与�
         apiBase: 'http://100.119.168.108:8080',
         apiToken: 'tok_test_123'
     });
-    assert.match(text, /目标导航页（任选一个能访问的地址，优先第一个）/);
+    assert.match(text, /结果写入地址（\*\*只用于最后一步 POST\*\*，不要用它扫描、探测或登录）/);
     assert.ok(text.includes('1. http://100.119.168.108:8080'));
     assert.match(text, /鉴权令牌：tok_test_123/);
     assert.match(text, /## 六、通过 API 写入/);
@@ -172,4 +173,32 @@ test('API 模式：多个地址按顺序列出，curl 使用第一个', () => {
     assert.ok(text.includes('3. http://desktop.tail.ts.net:8080'));
     assert.ok(text.includes('POST "http://10.0.0.142:8080/api/links/import"'));
     assert.ok(text.includes('换环境块里列出的其他地址'));
+});
+
+test('边界声明在最前：盘点对象是本机，导航页地址只用于写入，禁止连接服务器扫描', () => {
+    const text = buildAiCollectPrompt({
+        ...dockerEnv,
+        mode: 'api',
+        apiBase: 'http://10.0.0.142:8080',
+        apiToken: 'tok_test'
+    });
+    // 关键措辞必须存在且出现在环境信息之前——AI 往往只读前几段
+    assert.ok(text.includes('## 零、先读：边界'));
+    assert.ok(text.indexOf('## 零、先读：边界') < text.indexOf('## 一、导航页给的信息'));
+    assert.ok(text.indexOf('盘点对象是你执行命令的这台机器') < text.indexOf('结果写入地址'));
+    assert.ok(text.includes('不是导航页服务器'));
+    assert.ok(text.includes('只用于最后一步 POST 写入结果'));
+    assert.ok(text.includes('不要连接导航服务器做扫描、登录或远程操作'));
+    assert.ok(text.includes('device 字段填**你运行命令的这台机器**的主机名'));
+    // 旧措辞会诱导 AI 把导航服务器当扫描目标，不能再出现
+    assert.ok(!text.includes('宿主机：'));
+    assert.ok(!text.includes('device 统一填'));
+    assert.ok(!text.includes('目标导航页（任选一个能访问的地址'));
+});
+
+test('文件模式同样按本机主机名填 device，不要求连接导航页主机', () => {
+    const text = buildAiCollectPrompt({ ...dockerEnv, mode: 'file' });
+    assert.ok(text.includes('device 字段填**你运行命令的这台机器**的主机名'));
+    assert.ok(text.includes('只有你确认与导航页是同一台机器时才参考'));
+    assert.ok(!text.includes('device 统一填'));
 });

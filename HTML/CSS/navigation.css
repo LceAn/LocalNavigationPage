@@ -1973,3 +1973,54 @@ body.navigation-open.unified-search .search-container {
 @media (max-width: 768px) {
     #navigation-view .embed-frame { height: 58vh; border-radius: 10px; }
 }
+
+/* ============================================================
+   极简模式背景样式（v1.70）
+   设置 → 页面布局 → 极简模式 → 背景样式：默认 / 纯色 / 细网格 / 纸感 / 极光。
+   直接覆盖 body 背景（比伪元素可靠：body::before 被 liquid-home 的斜向高光占用，
+   且层级与天气/粒子层纠缠）；同时移除液态高光伪元素，避免叠加。
+   default 不参与，保持原有主题背景与天气特效。
+   ============================================================ */
+body.minimal-mode[data-min-bg="plain"],
+body.minimal-mode[data-min-bg="grid"],
+body.minimal-mode[data-min-bg="paper"],
+body.minimal-mode[data-min-bg="aurora"] {
+    background-attachment: fixed;
+}
+body.minimal-mode[data-min-bg="plain"] {
+    background: var(--bg-primary);
+}
+body.minimal-mode[data-min-bg="grid"] {
+    background-color: var(--bg-primary);
+    background-image:
+        linear-gradient(to right, rgb(var(--primary-rgb) / .16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgb(var(--primary-rgb) / .16) 1px, transparent 1px);
+    background-size: 42px 42px;
+}
+body.minimal-mode[data-min-bg="paper"] {
+    background-color: color-mix(in srgb, var(--bg-primary) 88%, #f3e7d3);
+    background-image:
+        repeating-linear-gradient(135deg, rgb(120 100 70 / .09) 0 1px, transparent 1px 6px),
+        radial-gradient(circle at 18% 6%, rgb(255 246 228 / .85), transparent 62%),
+        radial-gradient(circle at 88% 92%, rgb(255 236 210 / .55), transparent 58%);
+}
+body.dark-mode.minimal-mode[data-min-bg="paper"] {
+    background-color: color-mix(in srgb, var(--bg-primary) 92%, #2a2620);
+    background-image:
+        repeating-linear-gradient(135deg, rgb(255 255 255 / .05) 0 1px, transparent 1px 6px),
+        radial-gradient(circle at 18% 6%, rgb(255 244 220 / .08), transparent 62%);
+}
+body.minimal-mode[data-min-bg="aurora"] {
+    background-color: var(--bg-primary);
+    background-image:
+        radial-gradient(58% 46% at 16% 20%, rgb(var(--primary-rgb) / .4), transparent 70%),
+        radial-gradient(52% 42% at 84% 74%, rgb(var(--primary-rgb) / .22), transparent 72%),
+        radial-gradient(46% 38% at 62% 8%, rgb(var(--primary-rgb) / .12), transparent 70%);
+}
+/* 非默认背景时移除液态高光伪元素，避免叠在自选背景上 */
+body.minimal-mode[data-min-bg="plain"]::before,
+body.minimal-mode[data-min-bg="grid"]::before,
+body.minimal-mode[data-min-bg="paper"]::before,
+body.minimal-mode[data-min-bg="aurora"]::before {
+    content: none;
+}

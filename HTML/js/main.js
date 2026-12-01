@@ -1584,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.69.0';
+    const currentVersion = '1.72.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -2390,8 +2390,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const minimalSearchEl = document.getElementById('minimal-search');
     const minimalClockBg = document.getElementById('minimal-clock-bg');
     const minimalWave = document.getElementById('minimal-wave');
+    const minimalBackgroundSel = document.getElementById('minimal-background');
     const minimalClockOrientSel = document.getElementById('minimal-clock-orient');
     const minimalClockPosSel = document.getElementById('minimal-clock-position');
+
+    // 极简模式背景样式：default 跟随主题，其余为纯 CSS 预设（不加载外部资源）
+    const MINIMAL_BACKGROUNDS = ['default', 'plain', 'grid', 'paper', 'aurora'];
+    function normalizeMinimalBackground(value) {
+        return MINIMAL_BACKGROUNDS.includes(value) ? value : 'default';
+    }
+    function applyMinimalBackground() {
+        document.body.dataset.minBg = normalizeMinimalBackground(getSetting('minimalBackground', 'default'));
+    }
 
     // 把两位数字拆成单字符 span（逐字竖排时每字符独占一行）
     function glyphSpans(str) {
@@ -2412,6 +2422,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // 重建极简时钟 DOM 结构以匹配方向：竖排两行 / 逐字竖排 / 横排
     let minimalClockTimer = null;
+    // 当前结构对应的方向：只有方向变化才重建 DOM，每秒只更新文字（避免整块重绘导致秒数抖动）
+    let minimalClockStructure = '';
     function renderMinimalClock() {
         if (!minimalClockBg) return;
         const orient = getSetting('minimalClockOrient', 'vertical-two');
@@ -2419,44 +2431,79 @@ document.addEventListener("DOMContentLoaded", function () {
         const h = String(now.getHours()).padStart(2, '0');
         const m = String(now.getMinutes()).padStart(2, '0');
         const s = String(now.getSeconds()).padStart(2, '0');
-        minimalClockBg.innerHTML = '';
 
-        if (orient === 'horizontal') {
-            // 横排：单行，数字等宽不跳动，冒号着色弱化
-            const line = document.createElement('div');
-            line.className = 'minimal-clock-line';
-            line.innerHTML =
-                `<span class="minimal-clock-seg">${h}</span>` +
-                `<span class="minimal-clock-colon">:</span>` +
-                `<span class="minimal-clock-seg">${m}</span>` +
-                `<span class="minimal-clock-colon minimal-clock-colon--sec">:</span>` +
-                `<span class="minimal-clock-seg minimal-clock-seg--sec">${s}</span>`;
-            minimalClockBg.appendChild(line);
-        } else if (orient === 'vertical-glyph') {
-            // 逐字竖排：每位数字独占一行，时/分之间用小圆点分隔
-            const wrap = document.createElement('div');
-            wrap.className = 'minimal-clock-glyphs';
-            glyphSpans(h).forEach(sp => wrap.appendChild(sp));
-            wrap.appendChild(dotDivider());
-            glyphSpans(m).forEach(sp => wrap.appendChild(sp));
-            minimalClockBg.appendChild(wrap);
-            const sec = document.createElement('div');
-            sec.className = 'minimal-clock-seconds';
-            sec.textContent = s;
-            minimalClockBg.appendChild(sec);
-        } else {
-            // 竖排两行（默认）：HH 叠·点·MM 叠，秒数小号附在底部
-            const wrap = document.createElement('div');
-            wrap.className = 'minimal-clock-glyphs';
-            glyphSpans(h).forEach(sp => wrap.appendChild(sp));
-            wrap.appendChild(dotDivider());
-            glyphSpans(m).forEach(sp => wrap.appendChild(sp));
-            minimalClockBg.appendChild(wrap);
-            const sec = document.createElement('div');
-            sec.className = 'minimal-clock-seconds';
-            sec.textContent = s;
-            minimalClockBg.appendChild(sec);
+        if (minimalClockStructure !== orient) {
+            minimalClockBg.innerHTML = '';
+            minimalClockStructure = orient;
+
+            if (orient === 'horizontal') {
+                // 横排：单行，数字等宽不跳动，冒号着色弱化
+                const line = document.createElement('div');
+                line.className = 'minimal-clock-line';
+                line.innerHTML =
+                    '<span class="minimal-clock-seg" data-clock-part="h"></span>' +
+                    '<span class="minimal-clock-colon">:</span>' +
+                    '<span class="minimal-clock-seg" data-clock-part="m"></span>' +
+                    '<span class="minimal-clock-colon minimal-clock-colon--sec">:</span>' +
+                    '<span class="minimal-clock-seg minimal-clock-seg--sec" data-clock-part="s"></span>';
+                minimalClockBg.appendChild(line);
+            } else if (orient === 'vertical-glyph') {
+                // 逐字竖排：每位数字独占一行，时/分之间用小圆点分隔
+                const wrap = document.createElement('div');
+                wrap.className = 'minimal-clock-glyphs';
+                ['h0', 'h1'].forEach(part => {
+                    const sp = document.createElement('span');
+                    sp.className = 'minimal-clock-glyph';
+                    sp.dataset.clockPart = part;
+                    wrap.appendChild(sp);
+                });
+                wrap.appendChild(dotDivider());
+                ['m0', 'm1'].forEach(part => {
+                    const sp = document.createElement('span');
+                    sp.className = 'minimal-clock-glyph';
+                    sp.dataset.clockPart = part;
+                    wrap.appendChild(sp);
+                });
+                minimalClockBg.appendChild(wrap);
+                const sec = document.createElement('div');
+                sec.className = 'minimal-clock-seconds';
+                sec.dataset.clockPart = 's';
+                minimalClockBg.appendChild(sec);
+            } else {
+                // 竖排两行（默认）：小时一行、分钟一行，整体大字号，中间用小圆点分隔。
+                // 注意：不要拆成单字——那是「逐字竖排」的效果，两行模式会读成 2/3/5/2 四行乱码。
+                const wrap = document.createElement('div');
+                wrap.className = 'minimal-clock-glyphs';
+                const hours = document.createElement('span');
+                hours.className = 'minimal-clock-glyph';
+                hours.dataset.clockPart = 'h';
+                const minutes = document.createElement('span');
+                minutes.className = 'minimal-clock-glyph';
+                minutes.dataset.clockPart = 'm';
+                wrap.append(hours, dotDivider(), minutes);
+                minimalClockBg.appendChild(wrap);
+                const sec = document.createElement('div');
+                sec.className = 'minimal-clock-seconds';
+                sec.dataset.clockPart = 's';
+                minimalClockBg.appendChild(sec);
+            }
         }
+
+        const setPart = (part, value) => {
+            minimalClockBg.querySelectorAll('[data-clock-part="' + part + '"]').forEach(el => {
+                el.textContent = value;
+            });
+        };
+        if (orient === 'vertical-glyph') {
+            setPart('h0', h[0]);
+            setPart('h1', h[1]);
+            setPart('m0', m[0]);
+            setPart('m1', m[1]);
+        } else {
+            setPart('h', h);
+            setPart('m', m);
+        }
+        setPart('s', s);
     }
     function updateMinimalClock() {
         // 仅在可见时刷新，方向切换时由 renderMinimalClock 重建 DOM
@@ -2473,6 +2520,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function applyMinimalMode(enabled) {
         if (enabled && document.body.classList.contains('navigation-open')) closeNavigation();
         document.body.classList.toggle('minimal-mode', enabled);
+        applyMinimalBackground();
         if (minimalSearchEl) minimalSearchEl.hidden = !enabled;
         if (minimalClockBg) minimalClockBg.hidden = !enabled;
         if (minimalWave) minimalWave.hidden = !enabled;
@@ -2510,6 +2558,16 @@ document.addEventListener("DOMContentLoaded", function () {
             setSetting('minimalClockOrient', this.value);
             applyMinimalClockStyle();
             renderMinimalClock();
+        });
+    }
+    if (minimalBackgroundSel) {
+        minimalBackgroundSel.value = normalizeMinimalBackground(getSetting('minimalBackground', 'default'));
+        minimalBackgroundSel.addEventListener('change', function() {
+            const background = normalizeMinimalBackground(this.value);
+            setSetting('minimalBackground', background);
+            applyMinimalBackground();
+            const labels = { default: '跟随主题', plain: '纯色', grid: '细网格', paper: '纸感', aurora: '极光' };
+            showMessage('极简背景：' + (labels[background] || ''));
         });
     }
     if (minimalClockPosSel) {

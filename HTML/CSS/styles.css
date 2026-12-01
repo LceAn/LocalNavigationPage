@@ -1730,6 +1730,9 @@ body.minimal-mode .container {
   display: none !important;
 }
 
+/* 极简模式：右上角只保留设置与昼夜切换，隐藏网络环境/线路选择 */
+body.minimal-mode .network-indicator { display: none !important; }
+
 /* ================================
    极简模式背景：可配置时钟 + 底部波浪遮盖
    方向由 body[data-min-clock-orient] 控制（vertical-two / vertical-glyph / horizontal）
@@ -1806,14 +1809,14 @@ body.minimal-mode .container {
   color: var(--clock-color);
   letter-spacing: -0.02em;
 }
-/* 竖排分隔符：小圆点（替代孤立的冒号），淡而精致 */
+/* 竖排分隔符：小圆点（替代孤立的冒号），提高对比，避免在两行大字间「消失」 */
 .minimal-clock-dot {
-  width: 0.12em;
-  height: 0.12em;
+  width: 0.16em;
+  height: 0.16em;
   border-radius: 50%;
   background: var(--clock-color);
-  opacity: 0.7;
-  margin: 0.18em 0;
+  opacity: 0.9;
+  margin: 0.22em 0;
 }
 .minimal-clock-seconds {
   font-family: var(--font-mono);
@@ -1823,23 +1826,33 @@ body.minimal-mode .container {
   color: var(--clock-color-dim);
   letter-spacing: -0.02em;
   white-space: nowrap;
+  opacity: 0.85;
 }
 
 /* —— 方向：字号 —— */
-/* 竖排两行（默认）& 逐字竖排：单字符大号，秒数小号附在底部 */
+/* 竖排容器承载大字号：圆点 / 间距的 em 都以它为基准，否则 0.16em 只有 2.5px 看不见 */
+body[data-min-clock-orient="vertical-two"] .minimal-clock-glyphs,
+body[data-min-clock-orient="vertical-glyph"] .minimal-clock-glyphs {
+  font-size: clamp(56px, 9vw, 132px);
+}
+/* 竖排两行（默认）& 逐字竖排：单字符大号（继承容器字号），秒数小号附在底部 */
 body[data-min-clock-orient="vertical-two"] .minimal-clock-glyph,
 body[data-min-clock-orient="vertical-glyph"] .minimal-clock-glyph {
-  font-size: clamp(56px, 9vw, 132px);
+  font-size: inherit;
 }
 body[data-min-clock-orient="vertical-two"] .minimal-clock-seconds,
 body[data-min-clock-orient="vertical-glyph"] .minimal-clock-seconds {
-  font-size: clamp(32px, 5vw, 72px);
-  margin-top: 0.35em;
+  /* 秒数明显退后：更小、更淡、与主时间拉开距离，避免读成「时分」的一部分 */
+  font-size: clamp(22px, 3.2vw, 46px);
+  margin-top: 0.55em;
 }
 /* 横排：一行，稍小以保持单行不溢出 */
 body[data-min-clock-orient="horizontal"] .minimal-clock-line {
   font-size: clamp(48px, 11vw, 160px);
 }
+/* 横排秒数与冒号：与分钟基线对齐，间距收紧一点，读起来是完整的一个时间 */
+.minimal-clock-seg--sec { align-self: baseline; }
+.minimal-clock-colon--sec { margin-left: 0.08em; }
 
 /* —— 位置：九宫格。align-items 控水平，justify-content 控垂直 —— */
 body[data-min-clock-pos$="-top"]    .minimal-clock-bg { justify-content: flex-start; }
