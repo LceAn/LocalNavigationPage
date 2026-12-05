@@ -69,8 +69,8 @@ body.liquid-home .launcher-panel {
     background: var(--glass-surface);
     border: 1px solid var(--glass-edge);
     box-shadow: var(--glass-shadow);
-    backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%);
     -webkit-backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%);
+    backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%);
 }
 body.liquid-home .search-container { border-radius: 20px; }
 body.liquid-home .search-container:focus-within { border-color: rgb(255 255 255 / .98); box-shadow: var(--glass-shadow), 0 0 0 3px rgb(var(--primary-rgb) / .07); }
@@ -332,8 +332,8 @@ body.liquid-home.dark-mode.home-glass-enabled .datetime-display > .datetime-chip
     background-color: transparent;
     border-color: transparent;
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 /* 天气胶囊仍要保留「可悬停看详情」的定位上下文 */
 body.liquid-home .datetime-display > .datetime-chip.has-detail { position: relative; }
@@ -521,6 +521,7 @@ body.liquid-home .tab-header {
     padding: 0 0 12px;
     border-bottom: 1px solid var(--glass-line);
     background: transparent;
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
     text-align: left;
 }
@@ -989,6 +990,7 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
    探测延迟最低的线路自动排到最上面。 */
 #navigation-view .route-chips { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 118px; min-width: 0; box-sizing: border-box; padding: 8px 8px 8px 9px; border-left: 1px solid var(--glass-line); }
 #navigation-view .route-chips:not(:has(.route-chip)) { display: none; }
+#navigation-view .route-chips.is-empty { display: none; }
 #navigation-view .route-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 #navigation-view .route-scroll::-webkit-scrollbar { width: 4px; }
 #navigation-view .route-scroll:hover, #navigation-view .route-scroll:focus-within { scrollbar-width: thin; scrollbar-color: var(--text-tertiary) transparent; }
@@ -996,7 +998,7 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
 /* 竖栏按钮：可見的三个均分整栏高度铺满（不足三个由 flex-grow 拉伸补齐，超出则滚动）；
    文字一律单行，放不下省略号（悬停看 chip.title 全称），不再换行把卡片撑乱。
    26px = 卡片上下边框 2 + 竖栏上下内边距 16 + 三个按钮间行距 8 */
-#navigation-view .route-chip { position: relative; flex: 1 0 auto; min-height: calc((var(--shortcut-height, 112px) - 26px) / 3); display: flex; align-items: center; gap: 3px; max-width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--glass-line); border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 9.5px; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
+#navigation-view .route-chip { position: relative; flex: 0 0 auto; min-height: calc((var(--shortcut-height, 112px) - 26px) / 3); display: flex; align-items: center; gap: 3px; max-width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--glass-line); border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 9.5px; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
 #navigation-view .route-chip:hover { background: var(--glass-surface); border-color: var(--glass-edge); }
 #navigation-view .route-chip.is-default { padding-right: 13px; border-color: rgb(var(--primary-rgb) / .22); background: rgb(var(--primary-rgb) / .06); }
 .route-chip-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1490,8 +1492,8 @@ body.search-layout-bottom-bar.clock-layout-corner .datetime-display { bottom: 17
    ================================================================ */
 body.fx-previewing #settings-container {
     background: transparent;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     cursor: pointer;
 }
 body.fx-previewing #settings-box {
@@ -1501,8 +1503,8 @@ body.fx-previewing #settings-box {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 body.fx-previewing #weather-atmosphere { opacity: 1 !important; }
 body.fx-previewing #ambient-particles { opacity: .9; }
@@ -1519,8 +1521,8 @@ body:not(.navigation-open).search-style-solid .search-container {
     background: var(--bg-secondary);
     border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
     box-shadow: 0 14px 34px -22px rgb(15 23 42 / .42);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     border-radius: 18px;
 }
 body.dark-mode:not(.navigation-open).search-style-solid .search-container {
@@ -1534,8 +1536,8 @@ body:not(.navigation-open).search-style-outline .search-container {
     background: transparent;
     border: 1.5px solid color-mix(in srgb, var(--text-primary) 22%, transparent);
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     border-radius: 18px;
 }
 body:not(.navigation-open).search-style-outline .search-container:focus-within {
@@ -1561,8 +1563,8 @@ body:not(.navigation-open).search-style-minimal .search-container {
     border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
     border-radius: 0;
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     padding: 2px 2px 6px;
 }
 body:not(.navigation-open).search-style-minimal .search-container:focus-within {
@@ -1577,8 +1579,8 @@ body:not(.navigation-open).search-style-square .search-container {
     background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
     border-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
     box-shadow: 0 10px 26px -20px rgb(15 23 42 / .45);
-    backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
 }
 body.dark-mode:not(.navigation-open).search-style-square .search-container {
     background: color-mix(in srgb, #1e293b 94%, transparent);
@@ -1650,8 +1652,8 @@ body.search-layout-right-rail .search-button-single { justify-content: center; m
     border-radius: 14px;
     background: color-mix(in srgb, var(--bg-secondary) 97%, transparent);
     box-shadow: var(--glass-shadow);
-    backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
     transform-origin: top right;
     animation: searchEngineMenuIn .14s ease-out;
     text-align: left;
@@ -1864,8 +1866,8 @@ body.liquid-home.panel-surface-solid .navigation-shell {
     background: var(--bg-secondary);
     border-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
     box-shadow: 0 24px 60px -32px rgb(15 23 42 / .38);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 body.dark-mode.panel-surface-solid .navigation-shell {
     border-color: rgb(148 163 184 / .2);
@@ -1878,8 +1880,8 @@ body.liquid-home.panel-surface-plain .navigation-shell {
     background: transparent;
     border: 0;
     box-shadow: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 
 @media (max-width: 480px) {
@@ -2035,4 +2037,30 @@ body.minimal-mode[data-min-bg="aurora"]::before {
 @media (pointer: coarse) {
     #navigation-view .ai-board-button { width: 34px; height: 34px; font-size: 19px; }
     #navigation-view .route-settings-button { min-width: 30px; height: 30px; font-size: 18px; }
+}
+
+/* 视图标签上的数量：不单独占一行统计条（v1.79） */
+#navigation-view .view-tab-count {
+    margin-left: 5px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: rgb(var(--primary-rgb) / .1);
+    color: var(--text-secondary);
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 14px;
+    font-variant-numeric: tabular-nums;
+}
+#navigation-view .view-tab.active .view-tab-count {
+    background: rgb(var(--primary-rgb) / .2);
+    color: var(--primary-color);
+}
+/* 设备数紧挨「默认线路」 */
+#navigation-view .view-tab-devices {
+    flex: none;
+    margin-left: 2px;
+    padding: 0 6px;
+    color: var(--text-tertiary);
+    font-size: 11px;
+    white-space: nowrap;
 }

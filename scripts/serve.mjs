@@ -301,6 +301,26 @@ function normalizeLink(input) {
   // normalizeServiceLink 只返回允许字段，password / token / secret 之类一律丢弃。
   if (input.kind === 'service') return normalizeServiceLink(input);
   const name = String(input.name || '').trim();
+  // AI 模型条目：地址继承所属服务，本身不需要 url；必须有 model + serviceId
+  if (input.kind === 'ai' && String(input.model || '').trim()) {
+    const model = String(input.model).trim().slice(0, 120);
+    const serviceId = input.serviceId;
+    if (!name || serviceId === undefined || serviceId === null || !String(serviceId).trim()) return null;
+    return {
+      name,
+      kind: 'ai',
+      model,
+      serviceId: typeof serviceId === 'number' ? serviceId : String(serviceId).trim(),
+      ...(input.description !== undefined ? { description: String(input.description).slice(0, 120) } : {}),
+      ...(input.remarks !== undefined ? { remarks: String(input.remarks) } : {}),
+      ...(input.device !== undefined ? { device: String(input.device).slice(0, 80) } : {}),
+      ...(input.hostId !== undefined ? { hostId: String(input.hostId).slice(0, 40) } : {}),
+      kind: 'ai',
+      ...(input.enabled !== undefined ? { enabled: input.enabled !== false } : {}),
+      category: String(input.category || 'AI').trim() || 'AI',
+      tag: String(input.tag || '模型').trim()
+    };
+  }
   const urls = Array.isArray(input.urls) ? input.urls : null;
   if (urls && urls.some(item => !item || !isValidUrl(item.address))) return null;
   const url = normalizeUnroutableHost(String(input.url || input.address || urls?.[0]?.address || '').trim());
@@ -730,6 +750,13 @@ async function handleApi(req, res, pathname, body) {
         links.push({ ID: nextId++, ...norm });
         added++;
         continue;
+      }
+      // AI 模型条目没有地址，按「模型 + 所属服务」判重，避免重复导入
+      if (norm.model && norm.serviceId !== undefined) {
+        const duplicated = links.some(link => link.kind === 'ai' &&
+          String(link.model || '') === String(norm.model) &&
+          String(link.serviceId) === String(norm.serviceId));
+        if (duplicated) continue;
       }
       const addressList = addresses(norm);
       const preKey = deviceKeyOf(norm);

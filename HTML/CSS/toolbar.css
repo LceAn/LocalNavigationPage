@@ -20,8 +20,8 @@ body.liquid-home .toolbar-extras {
     border-radius: 25px;
     background: color-mix(in srgb, var(--bg-secondary) 65%, transparent);
     box-shadow: var(--glass-shadow);
-    backdrop-filter: blur(24px) saturate(150%);
     -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -91,8 +91,8 @@ body.liquid-home.navigation-open .toolbar-extras .function-buttons { max-width: 
     border: 1px solid var(--glass-edge);
     border-radius: 17px;
     background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
-    backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
 }
 #position-dropdown .dropdown-item {
     width: 100%;

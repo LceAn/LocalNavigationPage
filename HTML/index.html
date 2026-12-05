@@ -14,17 +14,17 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.77.0">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.77.0">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.77.0">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.77.0">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.81.0">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.81.0">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.81.0">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.81.0">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.77.0">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.77.0">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.77.0">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.77.0">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.77.0">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.77.0">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.81.0">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.81.0">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.81.0">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.81.0">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.81.0">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.81.0">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
@@ -32,7 +32,7 @@
     <link rel="dns-prefetch" href="https://www.google.com">
     <meta name="theme-color" content="#5D5FEF">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F172A">
-    <link rel="manifest" href="manifest.webmanifest?v=1.77.0">
+    <link rel="manifest" href="manifest.webmanifest?v=1.81.0">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
 </head>
@@ -2234,52 +2234,51 @@
                     </div>
 
 
-                </div>
-
-                <!-- Skills 仓库：GitHub → 导航服务器托管，其他设备用 /skills/ 地址访问 -->
-                <div class="settings-section" data-section-id="data.skills-repo">
-                    <div class="section-title section-title-static">
-                        <div class="section-title-left">
-                            <i class="ri-git-repository-line"></i>
-                            <span>Skills 仓库</span>
+                    <!-- Skills 仓库：GitHub → 导航服务器托管，其他设备用 /skills/ 地址访问 -->
+                    <div class="settings-section" data-section-id="data.skills-repo">
+                        <div class="section-title section-title-static">
+                            <div class="section-title-left">
+                                <i class="ri-git-repository-line"></i>
+                                <span>Skills 仓库</span>
+                            </div>
                         </div>
-                    </div>
-                    <div class="section-content">
-                        <p class="form-hint">把一个 GitHub 仓库同步到导航服务器：仓库里每个 <code>SKILL.md</code> 都会生成一张技能卡，地址指向本机托管的 <code>/skills/…</code>。其他设备直接浏览、下载或安装，不再依赖某台电脑上的本地路径。</p>
-                        <div class="skills-repo-form">
-                            <label class="skills-repo-field">
-                                <span>仓库</span>
-                                <input type="text" id="skills-repo-input" placeholder="owner/repo 或 https://github.com/owner/repo" autocomplete="off" spellcheck="false">
-                            </label>
-                            <label class="skills-repo-field">
-                                <span>分支</span>
-                                <input type="text" id="skills-repo-branch" placeholder="main" autocomplete="off" spellcheck="false">
-                            </label>
-                            <label class="skills-repo-field">
-                                <span>Token（私有仓库可选）</span>
-                                <input type="password" id="skills-repo-token" placeholder="留空表示不修改" autocomplete="off">
-                            </label>
-                            <label class="skills-repo-field">
-                                <span>同步后</span>
-                                <select id="skills-repo-auto-import">
-                                    <option value="on">自动生成技能卡</option>
-                                    <option value="off">只同步文件，不改链接</option>
-                                </select>
-                            </label>
+                        <div class="section-content">
+                            <p class="form-hint">把一个 GitHub 仓库同步到导航服务器：仓库里每个 <code>SKILL.md</code> 都会生成一张技能卡，地址指向本机托管的 <code>/skills/…</code>。其他设备直接浏览、下载或安装，不再依赖某台电脑上的本地路径。</p>
+                            <div class="skills-repo-form">
+                                <label class="skills-repo-field">
+                                    <span>仓库</span>
+                                    <input type="text" id="skills-repo-input" placeholder="owner/repo 或 https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+                                </label>
+                                <label class="skills-repo-field">
+                                    <span>分支</span>
+                                    <input type="text" id="skills-repo-branch" placeholder="main" autocomplete="off" spellcheck="false">
+                                </label>
+                                <label class="skills-repo-field">
+                                    <span>Token（私有仓库可选）</span>
+                                    <input type="password" id="skills-repo-token" placeholder="留空表示不修改" autocomplete="off">
+                                </label>
+                                <label class="skills-repo-field">
+                                    <span>同步后</span>
+                                    <select id="skills-repo-auto-import">
+                                        <option value="on">自动生成技能卡</option>
+                                        <option value="off">只同步文件，不改链接</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div class="scan-panel-actions">
+                                <button class="btn-primary" id="skills-repo-sync" type="button">
+                                    <i class="ri-refresh-line" aria-hidden="true"></i>
+                                    <span>保存并同步</span>
+                                </button>
+                                <button class="btn-secondary" id="skills-repo-save" type="button">只保存设置</button>
+                                <button class="btn-secondary" id="skills-repo-open" type="button">
+                                    <i class="ri-folder-open-line" aria-hidden="true"></i>
+                                    <span>浏览托管目录</span>
+                                </button>
+                            </div>
+                            <div id="skills-repo-status" class="skills-repo-status" aria-live="polite"></div>
+                            <div id="skills-repo-list" class="skills-repo-list"></div>
                         </div>
-                        <div class="scan-panel-actions">
-                            <button class="btn-primary" id="skills-repo-sync" type="button">
-                                <i class="ri-refresh-line" aria-hidden="true"></i>
-                                <span>保存并同步</span>
-                            </button>
-                            <button class="btn-secondary" id="skills-repo-save" type="button">只保存设置</button>
-                            <button class="btn-secondary" id="skills-repo-open" type="button">
-                                <i class="ri-folder-open-line" aria-hidden="true"></i>
-                                <span>浏览托管目录</span>
-                            </button>
-                        </div>
-                        <div id="skills-repo-status" class="skills-repo-status" aria-live="polite"></div>
-                        <div id="skills-repo-list" class="skills-repo-list"></div>
                     </div>
                 </div>
 
@@ -2612,11 +2611,17 @@
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.77.0</span></span>
+                                <span class="about-version">v<span id="current-version">1.81.0</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
                             </div>
+                        </div>
+
+                        <!-- 更新记录（由 about-changelog.js 渲染，随每次发版更新） -->
+                        <div class="about-section">
+                            <h4 class="about-section-title"><i class="ri-history-line" aria-hidden="true"></i>更新记录</h4>
+                            <div id="about-changelog" class="about-changelog" aria-live="polite"></div>
                         </div>
 
                         <!-- 功能亮点 -->
@@ -2687,7 +2692,7 @@
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>370 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>374 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2728,6 +2733,7 @@
             <div id="resource-devices" class="resource-devices" hidden></div>
         </div>
         <div class="resource-actions">
+            <button type="button" id="resource-open" class="resource-icon-button" aria-label="打开服务地址" title="打开服务地址" hidden><i class="ri-external-link-line" aria-hidden="true"></i></button>
             <button type="button" id="resource-refresh" class="resource-icon-button" aria-label="重新检测" title="重新检测"><i class="ri-refresh-line" aria-hidden="true"></i></button>
             <button type="button" id="resource-close" class="resource-icon-button" aria-label="关闭详情" title="关闭详情" autofocus><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
@@ -2742,39 +2748,41 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.77.0" defer></script>
-<script src="js/hosts.js?v=1.77.0" defer></script>
-<script src="js/service-meta.js?v=1.77.0" defer></script>
-<script src="js/links-data.js?v=1.77.0" defer></script>
-<script src="js/device-merge.js?v=1.77.0" defer></script>
-<script src="js/view-tabs.js?v=1.77.0" defer></script>
-<script src="js/link-icons.js?v=1.77.0" defer></script>
-<script src="js/ai-models.js?v=1.77.0" defer></script>
-<script src="js/scan-panel.js?v=1.77.0" defer></script>
-<script src="js/server-panel.js?v=1.77.0" defer></script>
-<script src="js/api-panel.js?v=1.77.0" defer></script>
-<script src="js/network-environments.js?v=1.77.0" defer></script>
-<script src="js/navigation.js?v=1.77.0" defer></script>
-<script src="js/unified-search.js?v=1.77.0" defer></script>
-<script src="js/server-sync.js?v=1.77.0" defer></script>
-<script src="js/catalog.js?v=1.77.0" defer></script>
-<script src="js/resource-details.js?v=1.77.0" defer></script>
-<script src="js/home-render.js?v=1.77.0" defer></script>
-<script src="js/settings-links.js?v=1.77.0" defer></script>
-<script src="js/hosts-settings.js?v=1.77.0" defer></script>
-<script src="js/weather-effects.js?v=1.77.0" defer></script>
-<script src="js/display.js?v=1.77.0" defer></script>
-<script src="js/search-engines.js?v=1.77.0" defer></script>
-<script src="js/launcher.js?v=1.77.0" defer></script>
-<script src="js/skills-repo.js?v=1.77.0" defer></script>
-<script src="js/main.js?v=1.77.0" defer></script>
-<script src="js/address-pick.js?v=1.77.0" defer></script>
-<script src="js/ai-collect-prompt.js?v=1.77.0" defer></script>
-<script src="js/ai-collect.js?v=1.77.0" defer></script>
-<script src="js/interaction-settings.js?v=1.77.0" defer></script>
-<script src="js/ambient-particles.js?v=1.77.0" defer></script>
-<script src="js/atmosphere-settings.js?v=1.77.0" defer></script>
-<script src="js/toolbar.js?v=1.77.0" defer></script>
-<script src="js/darkMode.js?v=1.77.0" defer></script>
+<script src="js/storage.js?v=1.81.0" defer></script>
+<script src="js/hosts.js?v=1.81.0" defer></script>
+<script src="js/service-meta.js?v=1.81.0" defer></script>
+<script src="js/links-data.js?v=1.81.0" defer></script>
+<script src="js/device-merge.js?v=1.81.0" defer></script>
+<script src="js/view-tabs.js?v=1.81.0" defer></script>
+<script src="js/link-icons.js?v=1.81.0" defer></script>
+<script src="js/ai-models.js?v=1.81.0" defer></script>
+<script src="js/scan-panel.js?v=1.81.0" defer></script>
+<script src="js/server-panel.js?v=1.81.0" defer></script>
+<script src="js/api-panel.js?v=1.81.0" defer></script>
+<script src="js/network-environments.js?v=1.81.0" defer></script>
+<script src="js/navigation.js?v=1.81.0" defer></script>
+<script src="js/nav-overview.js?v=1.81.0" defer></script>
+<script src="js/about-changelog.js?v=1.81.0" defer></script>
+<script src="js/unified-search.js?v=1.81.0" defer></script>
+<script src="js/server-sync.js?v=1.81.0" defer></script>
+<script src="js/catalog.js?v=1.81.0" defer></script>
+<script src="js/resource-details.js?v=1.81.0" defer></script>
+<script src="js/home-render.js?v=1.81.0" defer></script>
+<script src="js/settings-links.js?v=1.81.0" defer></script>
+<script src="js/hosts-settings.js?v=1.81.0" defer></script>
+<script src="js/weather-effects.js?v=1.81.0" defer></script>
+<script src="js/display.js?v=1.81.0" defer></script>
+<script src="js/search-engines.js?v=1.81.0" defer></script>
+<script src="js/launcher.js?v=1.81.0" defer></script>
+<script src="js/skills-repo.js?v=1.81.0" defer></script>
+<script src="js/main.js?v=1.81.0" defer></script>
+<script src="js/address-pick.js?v=1.81.0" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.81.0" defer></script>
+<script src="js/ai-collect.js?v=1.81.0" defer></script>
+<script src="js/interaction-settings.js?v=1.81.0" defer></script>
+<script src="js/ambient-particles.js?v=1.81.0" defer></script>
+<script src="js/atmosphere-settings.js?v=1.81.0" defer></script>
+<script src="js/toolbar.js?v=1.81.0" defer></script>
+<script src="js/darkMode.js?v=1.81.0" defer></script>
 </body>
 </html>

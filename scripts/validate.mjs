@@ -122,6 +122,12 @@ if (!/^\d+\.\d+\.\d+$/.test(version || '')) {
       if (match[1] !== version) errors.push(`${file}: 版本徽章 Version-${match[1]} 未同步到 ${version}`);
     }
   }
+  // 关于页的更新记录必须包含当前版本（发版时跑 scripts/build-about-changelog.mjs）
+  const aboutChangelog = read('HTML/js/about-changelog.js');
+  const latestRelease = aboutChangelog.match(/"version":\s*"([\d.]+)"/);
+  if (!latestRelease || latestRelease[1] !== version) {
+    errors.push(`HTML/js/about-changelog.js: 最新更新记录是 ${latestRelease?.[1] || '空'}，未同步到 ${version}（运行 node scripts/build-about-changelog.mjs）`);
+  }
 }
 
 // ---------- 3. 写死的测试数量 ----------

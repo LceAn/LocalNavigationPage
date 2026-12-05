@@ -131,6 +131,28 @@ function createCatalogTile(item) {
         chip.append(chipIcon, chipText);
         content.append(chip);
         button.title = `${item.name}${deviceCountLabel}`;
+    } else {
+        // 单设备也要标出「服务在哪台机器上」：此前只有多设备合并才有徽章，
+        // 端口服务/技能卡看起来像没有归属的孤立条目。
+        const host = typeof getLinkHost === 'function' ? getLinkHost(item) : null;
+        const hostName = (host && host.name) || item.device || '';
+        if (hostName) {
+            const chip = document.createElement('span');
+            chip.className = 'device-chip';
+            chip.dataset.device = hostName;
+            if (host) chip.dataset.hostId = host.id;
+            chip.title = host?.hostname && host.hostname !== hostName
+                ? `${hostName}（主机名 ${host.hostname}）`
+                : '服务运行在 ' + hostName;
+            const chipIcon = document.createElement('i');
+            chipIcon.className = 'ri-computer-line';
+            chipIcon.setAttribute('aria-hidden', 'true');
+            const chipText = document.createElement('span');
+            chipText.className = 'device-chip-name';
+            chipText.textContent = hostName;
+            chip.append(chipIcon, chipText);
+            content.append(chip);
+        }
     }
     button.append(icon, content);
     if (kind === 'service') {

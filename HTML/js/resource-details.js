@@ -5,6 +5,7 @@
     const content = document.getElementById('resource-content');
     const tabs = document.getElementById('resource-tabs');
     const refresh = document.getElementById('resource-refresh');
+    const openButton = document.getElementById('resource-open');
     let item;
     let detail;
     let trigger;
@@ -84,6 +85,18 @@
     // ---------- 多设备切换（合并卡片的成员） ----------
     // 同一服务装在两台电脑上时列表里只出一张卡；详情里必须能直接换设备，
     // 否则只能退回快捷方式页面右键，太绕。
+    // 详情头部的「打开服务地址」：卡片本体现在打开详情，打开地址集中到这里，
+    // 与右侧线路按钮、右键「打开」形成多个入口，不用再找角落小按钮。
+    function syncOpenButton(isModelEntry) {
+        if (!openButton) return;
+        const urls = getSafeLinkUrls(item);
+        const target = isModelEntry || !urls.length ? '' : getPreferredUrlInfo(item, urls).address;
+        const usable = Boolean(target && target !== '#');
+        openButton.hidden = !usable;
+        openButton.onclick = usable ? () => openLinkUrl(item, target) : null;
+        openButton.title = usable ? '打开服务地址：' + target : '没有可打开的地址';
+    }
+
     function deviceLabelOf(entry) {
         const host = typeof getLinkHost === 'function' ? getLinkHost(entry) : null;
         return String((host && host.name) || entry.device || entry.hostId || '设备 ' + entry.ID);
@@ -132,6 +145,7 @@
         document.getElementById('resource-description').textContent = member.remarks || member.description || '';
         document.getElementById('resource-kind').textContent = isModelEntry ? 'AI MODEL' : kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
         renderDeviceSwitcher();
+        syncOpenButton(isModelEntry);
         if (isModelEntry) render();
         else {
             load();
@@ -812,6 +826,7 @@
         // 合并卡片的成员：详情里直接切换设备
         deviceMembers = Array.isArray(entry.members) && entry.members.length > 1 ? entry.members : null;
         renderDeviceSwitcher();
+        syncOpenButton(isModelEntry);
         const avatar = document.getElementById('resource-avatar');
         avatar.className = 'resource-avatar ' + tileHueClass(entry.name);
         avatar.textContent = String(entry.name || '?').slice(0, 1).toUpperCase();

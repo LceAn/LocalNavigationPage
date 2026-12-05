@@ -98,9 +98,13 @@ function escapeViewTabLabel(value) {
 }
 
 // 统一入口类型筛选，分组在设置中管理；标签本身也支持显隐/排序/自定义嵌入视图。
-function renderViewTabs() {
+// 每个标签带数量；「默认线路」旁显示设备数，不再单独占一整行统计条。
+function renderViewTabs(overview) {
     const tabs = document.getElementById('view-tabs');
     if (!tabs) return;
+    if (overview === undefined && typeof window.countNavigationOverview === 'function' && typeof getNavigationItems === 'function') {
+        overview = window.countNavigationOverview(getNavigationItems(), getNavigationItemKind);
+    }
     const fallback = [['', '全部'], ['site', '网站与服务'], ['service', '端口服务'], ['ai', 'AI'], ['mcp', 'MCP'], ['skill', 'Skills']]
         .map(([kind, label]) => ({ id: kind || 'all', kind, label, visible: true }));
     const items = typeof window.getVisibleViewTabItems === 'function'
@@ -110,8 +114,27 @@ function renderViewTabs() {
     // 标签重绘时保留「默认线路」下拉（unified-search 把它移到了这一行右端）
     const modeSelect = typeof tabs.querySelector === 'function' ? tabs.querySelector('.navigation-select') : null;
     const activeId = typeof window.getActiveViewTabId === 'function' ? window.getActiveViewTabId() : (navigationKind || 'all');
-    tabs.innerHTML = items.map(item => `<button type="button" class="view-tab ${item.id === activeId ? 'active' : ''}" data-view-id="${item.id}" data-kind="${item.kind}" aria-pressed="${item.id === activeId}">${escapeViewTabLabel(item.label)}</button>`).join('');
+    const countFor = item => {
+        if (!overview) return 0;
+        if (item.id === 'all') return overview.total;
+        // AI 标签同时包含服务与模型
+        if (item.kind === 'ai') return (overview.counts.ai || 0) + (overview.counts.model || 0);
+        return overview.counts[item.kind] || 0;
+    };
+    tabs.innerHTML = items.map(item => {
+        const count = countFor(item);
+        const badge = count ? `<span class="view-tab-count">${count}</span>` : '';
+        return `<button type="button" class="view-tab ${item.id === activeId ? 'active' : ''}" data-view-id="${item.id}" data-kind="${item.kind}" aria-pressed="${item.id === activeId}">${escapeViewTabLabel(item.label)}${badge}</button>`;
+    }).join('');
     if (modeSelect) tabs.appendChild(modeSelect);
+    // 设备数紧挨「默认线路」，一行看完家底
+    if (overview) {
+        const devices = document.createElement('span');
+        devices.className = 'view-tab-devices';
+        devices.textContent = overview.hostCount + ' 台设备';
+        devices.title = '已登记的设备数（按主机去重）';
+        tabs.appendChild(devices);
+    }
     tabs.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
         if (typeof window.activateViewTab === 'function') {
             window.activateViewTab(button.dataset.viewId);
@@ -235,6 +258,9 @@ function renderLinksByCategory(allLinks) {
     if (!container) return;
     closeRoutePopover(false);
     const all = getNavigationItems();
+    const overview = typeof window.countNavigationOverview === 'function'
+        ? window.countNavigationOverview(all, getNavigationItemKind)
+        : null;
     const filtered = all.filter(item => {
         if (navigationKind && getNavigationItemKind(item) !== navigationKind) return false;
         const text = [item.name, item.category, item.tag, item.remarks, ...getSafeLinkUrls(item).map(url => url.address)].join(' ').toLowerCase();
@@ -244,7 +270,7 @@ function renderLinksByCategory(allLinks) {
     const merged = typeof window.mergeDeviceItems === 'function'
         ? window.mergeDeviceItems(filtered, getSetting('mergeDeviceItems', true) !== false)
         : filtered;
-    renderViewTabs();
+    renderViewTabs(overview);
 
     // 分组显示（默认）：按分类出标题 + 折叠；关掉后退回单一网格
     const grouped = getSetting('shortcutGrouping', 'grouped') !== 'flat';
@@ -497,8 +523,11 @@ function createHomeLinkElement(link, preferredType = '') {
         // 卡片内的任何控件（按钮、菜单热区）都不应该顺带触发「打开地址」
         if (event.target.closest?.('button, [role="button"], [data-no-open]')) return;
         preferredUrlInfo = safeUrls.find(url => preferredType && getUrlChoiceMeta(url).type === preferredType) || getPreferredUrlInfo(link, safeUrls);
-        // MCP / Skills / AI 模型条目没有自己的网页：点击打开详情，而不是跳到服务地址
-        if (['mcp', 'skill'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
+        // MCP / Skills / AI / 模型条目：点卡片本体直接进详情（右侧线路按钮才是打开地址的入口）。
+        // 之前 AI 服务点卡片是直接跳地址，想看模型看板只能去找角落的小按钮，非常别扭。
+        const entryKind = getNavigationItemKind(link);
+        const isModelEntry = Boolean(String(link.model || '').trim());
+        if (['mcp', 'skill', 'ai'].includes(entryKind) || isModelEntry) {
             event.preventDefault();
             openResourceDetails(link, linkCard);
             return;
@@ -513,9 +542,10 @@ function createHomeLinkElement(link, preferredType = '') {
         openLinkUrl(link, preferredUrlInfo.address);
     }
     linkCard.addEventListener('click', openPreferredUrl);
-    if (['mcp', 'skill'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
+    if (['mcp', 'skill', 'ai'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
+        const entryKind = getNavigationItemKind(link);
         linkCard.setAttribute('aria-haspopup', 'dialog');
-        linkCard.setAttribute('aria-label', `${link.name}，查看${link.model ? '模型调用方式' : getNavigationItemKind(link) === 'mcp' ? '连接与工具' : '使用指南与能力'}`);
+        linkCard.setAttribute('aria-label', `${link.name}，查看${link.model ? '模型调用方式' : entryKind === 'mcp' ? '连接与工具' : entryKind === 'ai' ? '模型与接入配置' : '使用指南与能力'}`);
     }
     linkCard.addEventListener('keydown', event => {
         if (event.key === ' ') openPreferredUrl(event);
@@ -523,7 +553,8 @@ function createHomeLinkElement(link, preferredType = '') {
     shell.append(linkCard);
 
     const routes = document.createElement('div');
-    routes.className = 'route-chips';
+    // 空线路栏用 class 隐藏：:has() 在旧 Safari 里整条规则失效，会留下一条空白竖栏
+    routes.className = 'route-chips' + (safeUrls.length ? '' : ' is-empty');
     const routeScroll = document.createElement('div');
     routeScroll.className = 'route-scroll';
     routeScroll.setAttribute('aria-label', `${link.name} 的访问地址`);

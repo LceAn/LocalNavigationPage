@@ -1584,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.77.0';
+    const currentVersion = '1.81.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -3498,15 +3498,68 @@ function toggleShortcutCheatSheet() {
 
 // Service Worker：离线缓存（仅 http/https 生效；file:// 打开时无此 API）
 if ('serviceWorker' in navigator) {
-    // 新版本 SW 接管后自动刷新一次，避免必须手动加 ?v= 才能看到更新
+    // 之前新 SW 接管后直接 location.reload()：发版期间开着的每个标签都会同时自刷，
+    // 页面上看起来就是「一会显示一会不显示」。改成只提示，由用户自己刷新。
     let hadController = Boolean(navigator.serviceWorker.controller);
+    let updateNoticeShown = false;
+    const showUpdateNotice = () => {
+        if (updateNoticeShown) return;
+        updateNoticeShown = true;
+        showMessage('有新版本已就绪，刷新页面后生效', 'info');
+    };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // 首次安装（原来没有 controller）不算更新，静默接管
         if (!hadController) { hadController = true; return; }
-        window.location.reload();
+        showUpdateNotice();
     });
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(error => {
+        navigator.serviceWorker.register('sw.js').then(registration => {
+            // 已有等待中的新版本（上次打开时下载完但没接管）也提示一下
+            if (registration.waiting) showUpdateNotice();
+        }).catch(error => {
             console.info('[lnp] Service Worker 注册失败，离线缓存不可用', error);
         });
     });
 }
+
+// ================= 关于页：更新记录 =================
+// 数据来自 about-changelog.js（发版时由 scripts/build-about-changelog.mjs 从 CHANGELOG 生成），
+// 每次版本更新都会同步到「设置 → 关于」，不用再翻 GitHub。
+(function () {
+    function renderAboutChangelog() {
+        const box = document.getElementById('about-changelog');
+        const releases = window.ABOUT_CHANGELOG;
+        if (!box || !Array.isArray(releases) || !releases.length) return;
+        box.replaceChildren();
+        releases.forEach(release => {
+            const item = document.createElement('div');
+            item.className = 'about-changelog-item';
+            const head = document.createElement('div');
+            head.className = 'about-changelog-head';
+            const version = document.createElement('strong');
+            version.textContent = 'v' + release.version;
+            const date = document.createElement('span');
+            date.textContent = release.date || '';
+            head.append(version, date);
+            item.append(head);
+            if (release.title) {
+                const title = document.createElement('p');
+                title.className = 'about-changelog-title';
+                title.textContent = release.title;
+                item.append(title);
+            }
+            if (Array.isArray(release.items) && release.items.length) {
+                const list = document.createElement('ul');
+                release.items.forEach(text => {
+                    const li = document.createElement('li');
+                    li.textContent = text;
+                    list.append(li);
+                });
+                item.append(list);
+            }
+            box.append(item);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAboutChangelog);
+    else renderAboutChangelog();
+})();

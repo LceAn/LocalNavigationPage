@@ -12,8 +12,8 @@
     justify-content: center;
     align-items: center;
     z-index: 1000;
-    backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     opacity: 0;
     transition: opacity 0.25s ease;
 }
@@ -1284,8 +1284,8 @@ body.dark-mode #link-modal .url-item {
     justify-content: center;
     align-items: center;
     z-index: 1100;
-    backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     opacity: 0;
     transition: opacity 0.25s ease;
 }
@@ -4070,8 +4070,8 @@ body.dark-mode .search-hint {
         margin: -22px -22px 18px;
         padding: 22px 22px 18px;
         background: color-mix(in srgb, var(--bg-primary) 94%, transparent);
-        backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
     }
 
     #links-tab .links-manager-header {
@@ -5548,3 +5548,23 @@ body.dark-mode .host-service-chip { background: rgb(148 163 184 / .12); }
     word-break: break-all;
 }
 .resource-link:hover { text-decoration: underline; }
+
+/* 关于页的更新记录（v1.81）：每次发版从 CHANGELOG 生成 */
+.about-changelog { display: grid; gap: 10px; }
+.about-changelog-item {
+    padding: 12px 14px;
+    border: 1px solid var(--glass-line);
+    border-radius: 12px;
+    background: var(--glass-surface);
+}
+.about-changelog-head { display: flex; align-items: baseline; gap: 8px; }
+.about-changelog-head strong { font-size: 13px; color: var(--text-primary); }
+.about-changelog-head span { font-size: 11px; color: var(--text-tertiary); }
+.about-changelog-title {
+    margin: 4px 0 6px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--text-secondary);
+}
+.about-changelog ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
+.about-changelog li { font-size: 11.5px; line-height: 1.6; color: var(--text-secondary); }
