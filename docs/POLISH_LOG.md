@@ -476,3 +476,5 @@
 | 302 | 缺 color-mix 时给卡片/抽屉/弹窗/设置面板换不透明底色；空线路栏改用 is-empty 类兜底 :has() | 修复 | @supports not 块 |
 | 303 | 关于页新增「更新记录」：build-about-changelog.mjs 从 CHANGELOG 生成，validate 校验最新版本一致 | 功能 | 8 版本 46 条 |
 | 304 | 版本 1.81.0，374 测试 + validate，重建容器 | 收尾 | healthy |
+| 305 | 关于页拆「概览 / 更新记录」子页；更新记录默认 5 版本×3 条，可展开其余条目与更早版本 | 优化 | 5 卡片 + 更早 3 版 |
+| 306 | 版本 1.83.0，377 测试 + validate，重建容器并推送 | 收尾 | healthy / be69ac8 |
