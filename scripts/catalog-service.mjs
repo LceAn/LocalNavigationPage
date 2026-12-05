@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { inspectMcp, McpConnectionError } from './mcp-client.mjs';
 import { readJsonFile } from './config-store.mjs';
 import { collectCatalog, maskArg, maskArgs, parseSkillMarkdown } from './scan-catalog.mjs';
+import { safeRelativePath } from './skills-repo.mjs';
 
 const SENSITIVE = /token|secret|password|passwd|api[-_]?key|auth|credential/i;
 
@@ -227,10 +228,23 @@ export function createCatalogService({ dataRoot, defaultCatalogPath, mcpConfigPa
   async function inspectSkill(entry) {
     const displayPath = String(entry.copyValue || entry.path || '');
     const normalized = displayPath.replace(/\\/g, '/').replace(/\/SKILL\.md$/i, '');
-    const target = skillsDir ? join(expandPath(skillsDir), basename(normalized) || entry.name) : normalized ? expandPath(normalized) : '';
+    // Skills 仓库同步来的条目：copyValue 是导航页地址（/skills/...），映射回托管目录，
+    // 这样详情里能直接读到 SKILL.md 与配套文件，而不是把它当成本机路径报「找不到」。
+    const managed = /^https?:\/\//i.test(normalized);
+    let target = '';
+    if (managed) {
+      try {
+        const pathname = decodeURIComponent(new URL(normalized).pathname);
+        const rel = pathname.startsWith('/skills') ? safeRelativePath(pathname.replace(/^\/skills\/?/, '')) : '';
+        if (rel) target = join(dataRoot, 'skills-repo', ...rel.split('/'));
+      } catch { target = ''; }
+    } else {
+      target = skillsDir ? join(expandPath(skillsDir), basename(normalized) || entry.name) : normalized ? expandPath(normalized) : '';
+    }
     const result = { kind: 'skill', name: entry.name, description: entry.remarks || entry.description || '', path: displayPath,
-      enabled: entry.enabled !== false, markdown: '', sections: entry.sections || [], allowedTools: entry.allowedTools || [], files: [], checkedAt: new Date().toISOString(), detectionLocation: '导航服务器' };
-    if (!target) return { ...result, status: { state: 'unconfigured', message: '请配置服务器上的技能目录' } };
+      enabled: entry.enabled !== false, markdown: '', sections: entry.sections || [], allowedTools: entry.allowedTools || [], files: [], checkedAt: new Date().toISOString(),
+      detectionLocation: managed ? '导航页托管' : '导航服务器' };
+    if (!target) return { ...result, status: { state: 'unconfigured', message: managed ? '托管目录不可用，请重新同步 Skills 仓库' : '请配置服务器上的技能目录' } };
     const skillFile = join(target, 'SKILL.md');
     try {
       const info = await stat(skillFile);

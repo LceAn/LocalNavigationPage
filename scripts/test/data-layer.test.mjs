@@ -33,6 +33,64 @@ test('sanitizeUrl:非法协议回退 #,可指定协议子集', () => {
   assert.equal(api.sanitizeUrl('ftp://x', '#', ['http:', 'https:']), '#');
 });
 
+// 0.0.0.0 / :: 是「监听所有网卡」的绑定地址，浏览器连不上；读取与导入时统一改写为回环
+test('sanitizeUrl:通配监听地址归一化为 127.0.0.1，端口与路径不变', () => {
+  const api = fresh();
+  assert.equal(api.sanitizeUrl('http://0.0.0.0:8080/'), 'http://127.0.0.1:8080/');
+  assert.equal(api.sanitizeUrl('https://0.0.0.0:8443/dashboard?q=1#x'), 'https://127.0.0.1:8443/dashboard?q=1#x');
+  assert.equal(api.sanitizeUrl('http://[::]:3001/'), 'http://127.0.0.1:3001/');
+  assert.equal(api.sanitizeUrl('http://10.0.0.5:3001/'), 'http://10.0.0.5:3001/', '正常地址不动');
+});
+
+test('getSafeLinkUrls:存量数据里的 0.0.0.0 读取时自动改写', () => {
+  const api = fresh();
+  const urls = api.getSafeLinkUrls({
+    urls: [
+      { address: 'http://0.0.0.0:3001/', label: '本地', priority: 1 },
+      { address: 'http://10.0.0.5:3001/', label: '局域网', priority: 2 }
+    ]
+  });
+  assert.equal(urls[0].address, 'http://127.0.0.1:3001/');
+  assert.equal(urls[1].address, 'http://10.0.0.5:3001/');
+});
+
+// ---------- AI 模型条目 ----------
+test('normalizeLinks: 无地址的 AI 模型条目按 model + serviceId 保留', () => {
+  const api = fresh();
+  const out = api.normalizeLinks([
+    { ID: 1, name: 'qwen2.5:7b', kind: 'ai', model: 'qwen2.5:7b', serviceId: 2, category: 'AI', description: 'Ollama · 7B' },
+    { ID: 2, name: 'Ollama', kind: 'ai', urls: [{ address: 'http://10.0.0.142:11434', label: '局域网', priority: 1 }] },
+    { ID: 3, name: '没有模型的 AI', kind: 'ai' }
+  ]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].model, 'qwen2.5:7b');
+  assert.equal(out[0].serviceId, 2);
+});
+
+test('getLinkUrls: 模型条目继承所属服务地址，父服务缺失时不报错', () => {
+  const api = fresh();
+  api.getNavigationItems = () => [
+    { ID: 2, name: 'Ollama', kind: 'ai', urls: [
+      { address: 'http://10.0.0.142:11434', label: '局域网', priority: 1 },
+      { address: 'http://100.119.168.108:11434', label: 'Tailscale', priority: 2 }
+    ] }
+  ];
+  const urls = api.getLinkUrls({ ID: 1, name: 'qwen2.5:7b', kind: 'ai', model: 'qwen2.5:7b', serviceId: 2 });
+  assert.equal(urls.length, 2);
+  assert.equal(urls[0].address, 'http://10.0.0.142:11434');
+  // 父服务被删除：退化为无地址，不抛错
+  const orphan = api.getLinkUrls({ ID: 9, name: 'orphan', kind: 'ai', model: 'x', serviceId: 999 });
+  assert.equal(orphan.length, 0);
+});
+
+test('getSafeLinkUrls: 模型条目拿到父服务的可用地址', () => {
+  const api = fresh();
+  api.getNavigationItems = () => [{ ID: 2, name: 'Ollama', urls: [{ address: 'http://10.0.0.142:11434', label: '局域网' }] }];
+  const urls = api.getSafeLinkUrls({ ID: 1, name: 'm', kind: 'ai', model: 'm', serviceId: 2 });
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0].address, 'http://10.0.0.142:11434');
+});
+
 // ---------- 链接规范化 ----------
 test('normalizeLinks:丢弃全部地址非法的链接', () => {
   const api = fresh();

@@ -100,6 +100,51 @@ test('导入端口服务：敏感字段被剥离、按主机+端口去重、配�
   }
 });
 
+test('导入链接：0.0.0.0 归一化，不同设备上的同一地址各自保留', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lnp-import-addr-'));
+  const port = await reservePort();
+  const { child, token, base } = await startServer(port, directory);
+  try {
+    const sameUrl = 'http://0.0.0.0:8080/';
+    const payload = {
+      links: [
+        { name: '面板 A', url: sameUrl, device: 'e5-1080ti', category: '监控' },
+        { name: '面板 B', url: sameUrl, device: 'nas', category: '监控' },
+        { name: '面板 A 重复', url: sameUrl, device: 'e5-1080ti', category: '监控' }
+      ]
+    };
+    const result = await (await post(base, '/api/links/import', payload, token)).json();
+    assert.equal(result.added, 2, '不同设备同地址都要保留，同设备同地址才跳过');
+    assert.equal(result.skippedDuplicates, 1);
+
+    const doc = JSON.parse(await readFile(join(directory, 'links.json'), 'utf8'));
+    const imported = doc.links.filter(link => ['面板 A', '面板 B', '面板 A 重复'].includes(link.name));
+    assert.equal(imported.length, 2);
+    assert.ok(imported.every(link => link.url === 'http://127.0.0.1:8080/'), '落盘地址已归一化');
+    assert.equal(new Set(imported.map(link => link.hostId)).size, 2, '两台设备各自登记为主机');
+    // 重启后再导入同样三条：hostId 稳定，全部应判为重复
+    const repeatResult = await (await post(base, '/api/links/import', payload, token)).json();
+    assert.equal(repeatResult.added, 0, '写入后的稳定键必须能挡住重复导入');
+
+    // urls 数组形式同样归一化，且无 device 的旧数据仍按地址去重
+    const arrayPayload = { links: [{ name: '数组地址', urls: [
+      { address: 'http://0.0.0.0:9000/', label: '本地', priority: 1 },
+      { address: 'http://10.0.0.5:9000/', label: '局域网', priority: 2 }
+    ] }] };
+    const arrayResult = await (await post(base, '/api/links/import', arrayPayload, token)).json();
+    assert.equal(arrayResult.added, 1);
+    const doc2 = JSON.parse(await readFile(join(directory, 'links.json'), 'utf8'));
+    const arrayLink = doc2.links.find(link => link.name === '数组地址');
+    assert.equal(arrayLink.urls[0].address, 'http://127.0.0.1:9000/');
+    assert.equal(arrayLink.urls[1].address, 'http://10.0.0.5:9000/');
+    const again = await (await post(base, '/api/links/import', arrayPayload, token)).json();
+    assert.equal(again.added, 0, '无 device 的重复地址仍去重');
+  } finally {
+    await stopServer(child);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('/api/service/inspect：对已登记端口做真实 TCP 连通检测', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lnp-probe-'));
   const serverPort = await reservePort();

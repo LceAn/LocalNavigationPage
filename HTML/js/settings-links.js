@@ -278,7 +278,7 @@ function createLinkItem(link) {
     name.addEventListener('click', () => window.openEditModal(link));
     const kind = document.createElement('span');
     kind.className = 'settings-link-kind';
-    kind.textContent = { site: '网站', ai: 'AI', mcp: 'MCP', skill: 'Skill' }[link.kind || 'site'];
+    kind.textContent = link.model ? '模型' : { site: '网站', ai: 'AI', mcp: 'MCP', skill: 'Skill' }[link.kind || 'site'];
     titleRow.append(name, kind);
     if (link.tag && link.tag.toLowerCase() !== (link.kind || 'site')) {
         const tag = document.createElement('span');

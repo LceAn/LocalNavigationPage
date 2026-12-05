@@ -82,22 +82,17 @@
         return String(dir).replace(/\\/g, '/').replace(/\/+$/, '') + '/' + name;
     }
 
-    // 只保留局域网 / Tailscale 地址：域名与公网地址不写进"多地址"，避免生成打不开的入口
+    // 只保留可用的 IPv4 对外地址。多网卡机器（物理网卡 + Wi-Fi + Docker / WSL / Hyper-V）
+    // 交给 address-pick.js 统一择优：虚拟网卡排除、局域网最多 2 条、Tailscale 1 条。
     function usableAddresses(status) {
-        const result = [];
-        const seen = new Set();
-        for (const item of [...(status.listening || []), ...(status.observed || [])]) {
-            const address = String(item?.address || '').trim();
-            if (!address || seen.has(address)) continue;
-            const isLan = /^10\./.test(address) ||
-                /^192\.168\./.test(address) ||
-                /^172\.(1[6-9]|2\d|3[01])\./.test(address);
-            const isTailscale = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address);
-            if (!isLan && !isTailscale) continue;
-            seen.add(address);
-            result.push({ address, label: item.label === 'Tailscale' || isTailscale ? 'Tailscale' : '局域网' });
+        const list = [...(status.listening || []), ...(status.observed || [])];
+        if (typeof window.pickPromptAddresses === 'function') {
+            return window.pickPromptAddresses(list, { container: Boolean(status.container) });
         }
-        return result.slice(0, 4);
+        // 静态部署拿不到新脚本时退回最小规则：只留 IPv4 私网 / Tailscale
+        return list.filter(item => /^(\d{1,3}\.){3}\d{1,3}$/.test(String(item?.address || '')))
+            .slice(0, 3)
+            .map(item => ({ address: item.address, label: item.label === 'Tailscale' ? 'Tailscale' : '局域网' }));
     }
 
     // API 地址候选：当前访问地址 + 宿主机快照地址。回环只对本机有效，排到最后，

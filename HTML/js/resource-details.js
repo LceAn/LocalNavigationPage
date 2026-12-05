@@ -11,6 +11,7 @@
     let request;
     let polling;
     let generation = 0;
+    let deviceMembers = null;
     let activeTab = '';
     let toolQuery = '';
     let visibleTools = 50;
@@ -66,6 +67,145 @@
         return row;
     }
 
+    // 可点击的地址行：Skills 仓库托管的技能给出的是导航页地址，直接打开就能看
+    function linkInfo(label, url) {
+        const row = element('div', 'resource-info');
+        row.append(element('span', 'resource-label', label));
+        const valueRow = element('div', 'resource-value');
+        const anchor = element('a', 'resource-link', url);
+        anchor.href = url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        valueRow.append(anchor, copyButton(url));
+        row.append(valueRow);
+        return row;
+    }
+
+    // ---------- 多设备切换（合并卡片的成员） ----------
+    // 同一服务装在两台电脑上时列表里只出一张卡；详情里必须能直接换设备，
+    // 否则只能退回快捷方式页面右键，太绕。
+    function deviceLabelOf(entry) {
+        const host = typeof getLinkHost === 'function' ? getLinkHost(entry) : null;
+        return String((host && host.name) || entry.device || entry.hostId || '设备 ' + entry.ID);
+    }
+
+    function renderDeviceSwitcher() {
+        const box = document.getElementById('resource-devices');
+        if (!box) return;
+        if (!Array.isArray(deviceMembers) || deviceMembers.length < 2) {
+            box.hidden = true;
+            box.replaceChildren();
+            return;
+        }
+        box.hidden = false;
+        box.replaceChildren();
+        box.append(element('span', 'resource-devices-label', '设备'));
+        deviceMembers.forEach(member => {
+            const chip = element('button', 'resource-device-chip', deviceLabelOf(member));
+            chip.type = 'button';
+            const active = String(member.ID) === String(item?.ID);
+            chip.classList.toggle('is-active', active);
+            chip.setAttribute('aria-pressed', String(active));
+            chip.title = active ? '当前查看的设备' : '切换到 ' + deviceLabelOf(member);
+            chip.addEventListener('click', () => switchResourceDevice(member));
+            box.append(chip);
+        });
+    }
+
+    function switchResourceDevice(member) {
+        if (!member || String(member.ID) === String(item?.ID)) return;
+        request?.abort();
+        clearInterval(polling);
+        item = member;
+        const isModelEntry = Boolean(String(member.model || '').trim());
+        const kind = isModelEntry ? 'model' : getNavigationItemKind(member);
+        const preferred = getPreferredUrlInfo(member);
+        address = getSafeLinkUrls(member).length && /^https?:\/\//i.test(preferred?.address || '') ? preferred.address : '';
+        activeTab = kind === 'service' ? 'listen' : kind === 'mcp' ? 'tools' : isModelEntry ? 'call' : kind === 'ai' ? 'models' : 'guide';
+        toolQuery = '';
+        modelQuery = '';
+        detail = { ...member, kind, tools: [], files: [], models: [], probe: null,
+            status: isModelEntry ? { state: 'available', message: '地址跟随所属服务' } : { state: 'checking' },
+            ...(isModelEntry ? { detectionLocation: '所属服务' } : {}),
+            connection: kind === 'mcp' ? { transport: member.transport || (address ? 'http' : 'stdio'), command: member.command, args: member.args, endpoint: address } : undefined };
+        document.getElementById('resource-title').textContent = member.name;
+        document.getElementById('resource-description').textContent = member.remarks || member.description || '';
+        document.getElementById('resource-kind').textContent = isModelEntry ? 'AI MODEL' : kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
+        renderDeviceSwitcher();
+        if (isModelEntry) render();
+        else {
+            load();
+            polling = setInterval(() => {
+                if (dialog.open && ['mcp', 'ai'].includes(kind) && !document.hidden && !loading) load(true);
+            }, 60000);
+        }
+    }
+
+    // ---------- AI 模型条目（kind=ai + model + serviceId） ----------
+    // 模型不存自己的地址，始终跟随所属 AI 服务；这里只负责展示与登记。
+    function modelParent() {
+        if (typeof getNavigationItems !== 'function' || item?.serviceId === undefined || item?.serviceId === null) return null;
+        const items = getNavigationItems(undefined, true) || [];
+        return items.find(entry => String(entry.ID) === String(item.serviceId)) || null;
+    }
+
+    function modelAddresses(parent) {
+        if (!parent) return [];
+        return getSafeLinkUrls(parent).filter(url => isSafeUrl(url.address, ['http:', 'https:']));
+    }
+
+    function modelCallExamples(base, modelName) {
+        const root = String(base || '').replace(/\/+$/, '');
+        if (!root) return [];
+        return [
+            {
+                title: 'Ollama 原生',
+                command: `curl ${root}/api/chat \\\n  -d '{"model":"${modelName}","messages":[{"role":"user","content":"你好"}],"stream":false}'`
+            },
+            {
+                title: 'OpenAI 兼容',
+                command: `curl ${root}/v1/chat/completions \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${modelName}","messages":[{"role":"user","content":"你好"}]}'`
+            }
+        ];
+    }
+
+    function isRegisteredModel(modelId, serviceId) {
+        if (typeof getNavigationItems !== 'function') return null;
+        return (getNavigationItems(undefined, true) || []).find(entry =>
+            entry.kind === 'ai' &&
+            String(entry.model || '') === String(modelId) &&
+            String(entry.serviceId) === String(serviceId)
+        ) || null;
+    }
+
+    function modelSummaryMeta(model) {
+        return [model.parameterSize, model.quantization, model.family].filter(Boolean).join(' · ');
+    }
+
+    // 把探测到的模型登记成 AI 视图里的条目（地址继承所属服务，其他设备可直接调用）
+    function registerModel(modelId, meta) {
+        if (typeof links === 'undefined' || !Array.isArray(links) || !item) return;
+        if (isRegisteredModel(modelId, item.ID)) { window.showMessage?.('该模型已登记'); return; }
+        const nextId = links.length ? Math.max(...links.map(entry => Number(entry.ID) || 0)) + 1 : 1;
+        links.push({
+            ID: nextId,
+            name: modelId,
+            kind: 'ai',
+            model: modelId,
+            serviceId: item.ID,
+            category: item.category || 'AI',
+            tag: '模型',
+            description: [item.name, meta].filter(Boolean).join(' · ').slice(0, 120),
+            enabled: true,
+            ...(item.hostId ? { hostId: item.hostId } : {}),
+            ...(item.device ? { device: item.device } : {})
+        });
+        window.persistLinks?.();
+        window.renderLinksByCategory?.(links);
+        window.showMessage?.('已登记模型「' + modelId + '」');
+        render();
+    }
+
     function empty(message, icon = 'ri-information-line') {
         const block = element('div', 'resource-empty');
         const symbol = element('i', icon);
@@ -76,6 +216,17 @@
 
     function serviceHost() {
         return typeof getLinkHost === 'function' ? getLinkHost(item) : null;
+    }
+
+    // 监听地址是「绑定在哪些网卡上」，不是可访问地址。
+    // 0.0.0.0 / :: 表示所有网卡（局域网也能连），127.0.0.1 只对单机有效；
+    // 直接把 0.0.0.0 摆出来既打不开也看不懂，这里翻译成人话。
+    function friendlyListen(value) {
+        const raw = String(value || '').trim();
+        if (!raw) return '未记录';
+        if (/^(0\.0\.0\.0|::|\[::\]|\*)$/i.test(raw)) return '所有网卡（' + raw + '）· 局域网可访问';
+        if (/^(127\.0\.0\.1|localhost|::1)$/i.test(raw)) return '仅本机（' + raw + '）';
+        return raw;
     }
 
     function renderConnection() {
@@ -90,10 +241,30 @@
             connectionPanel.append(info('监听端口', String(item.port || ''), true));
             connectionPanel.append(info('协议', String(item.protocol || 'tcp').toUpperCase()));
             connectionPanel.append(info('服务类型', item.service || item.name));
-            connectionPanel.append(info('绑定地址', item.listen || '未记录'));
+            connectionPanel.append(info('绑定地址', friendlyListen(item.listen)));
             connectionPanel.append(info('所属主机', host?.name || item.device || '未指定'));
             connectionPanel.append(info('发现方式', { scan: '脚本扫描', ai: 'AI 收集', manual: '手动添加' }[item.source] || '未记录'));
             if (item.lastSeen) connectionPanel.append(info('最后发现', new Date(item.lastSeen).toLocaleString()));
+        } else if (detail.kind === 'model') {
+            const parent = modelParent();
+            const urls = modelAddresses(parent);
+            connectionPanel.append(info('模型', item.model || item.name, true));
+            if (parent) {
+                const row = element('div', 'resource-info');
+                row.append(element('span', 'resource-label', '所属服务'));
+                const value = element('div', 'resource-value');
+                const openButton = element('button', 'resource-link', parent.name);
+                openButton.type = 'button';
+                openButton.addEventListener('click', () => openResourceDetails(parent));
+                value.append(openButton);
+                row.append(value);
+                connectionPanel.append(row);
+                if (urls.length) connectionPanel.append(info('服务地址', urls[0].address, true));
+                if (urls.length > 1) connectionPanel.append(info('其他线路', (urls.length - 1) + ' 条，与其他设备共用'));
+            } else {
+                connectionPanel.append(info('所属服务', '已删除，请重新登记这个模型'));
+            }
+            connectionPanel.append(info('调用方式', 'Ollama 原生 / OpenAI 兼容'));
         } else if (detail.kind === 'ai') {
             const urls = getSafeLinkUrls(item).filter(url => isSafeUrl(url.address, ['http:', 'https:']));
             if (urls.length > 1) {
@@ -153,7 +324,13 @@
                 connectionPanel.append(credentials);
             }
         } else {
-            connectionPanel.append(info('技能目录', detail.path || item.copyValue, true));
+            // Skills 仓库同步来的条目 copyValue 是导航页地址；手写的仍是本机目录
+            const skillPath = detail.path || item.copyValue || '';
+            if (/^https?:\/\//i.test(skillPath)) {
+                connectionPanel.append(linkInfo('导航地址', skillPath));
+            } else {
+                connectionPanel.append(info('技能目录', skillPath, true));
+            }
             if (detail.version) connectionPanel.append(info('版本', detail.version));
             if (detail.license) connectionPanel.append(info('许可', detail.license));
             if (detail.compatibility) connectionPanel.append(info('运行依赖', detail.compatibility));
@@ -192,6 +369,8 @@
             ? [['listen', '监听状态'], ['connect', '连接与凭证']]
             : detail.kind === 'mcp'
             ? [['tools', '工具', detail.tools?.length], ['config', '接入配置']]
+            : detail.kind === 'model'
+            ? [['call', '调用方式']]
             : detail.kind === 'ai'
                 ? [['models', '模型', detail.models?.length], ['config', '接入配置']]
                 : [['guide', '使用指南'], ['files', '配套文件', detail.files?.filter(file => file.kind === 'file').length]];
@@ -347,7 +526,19 @@
             const row = element('div', 'resource-model');
             const head = element('div', 'resource-model-heading');
             head.append(element('code', '', model.id));
-            head.append(copyButton(model.id, '复制'));
+            const actions = element('div', 'resource-model-actions');
+            actions.append(copyButton(model.id, '复制'));
+            // 每个模型可单独登记成 AI 视图里的条目：地址跟随所属服务，其他设备据此调用
+            const registered = isRegisteredModel(model.id, item.ID);
+            const registerButton = action(registered ? '已登记' : '登记', () => {
+                registerModel(model.id, modelSummaryMeta(model));
+            }, 'resource-model-register');
+            registerButton.title = registered
+                ? '已登记为模型条目'
+                : '登记到 AI 视图（调用地址跟随所属服务）';
+            if (registered) registerButton.disabled = true;
+            actions.append(registerButton);
+            head.append(actions);
             row.append(head);
             const meta = element('div', 'resource-model-meta');
             const size = formatModelBytes(model.size);
@@ -435,8 +626,40 @@
             const list = element('div', 'resource-model-list');
             search.addEventListener('input', () => { modelQuery = search.value; visibleModels = 60; renderModelList(list, count); });
             toolbar.append(count, search);
-            content.append(toolbar, list);
+            content.append(toolbar);
+            // 一键把还没登记的模型全部登记（地址都跟随当前服务）
+            const pending = (detail.models || []).filter(model => !isRegisteredModel(model.id, item.ID));
+            if (pending.length) {
+                const bulk = action('全部登记为模型条目（' + pending.length + '）', () => {
+                    pending.forEach(model => registerModel(model.id, modelSummaryMeta(model)));
+                    render();
+                }, 'btn-secondary resource-model-register-all');
+                bulk.title = '在 AI 视图里为这些模型各建一个条目，调用地址跟随当前服务';
+                content.append(bulk);
+            }
+            content.append(list);
             renderModelList(list, count);
+        } else if (activeTab === 'call' && detail.kind === 'model') {
+            const parent = modelParent();
+            const modelName = item.model || item.name;
+            const urls = modelAddresses(parent);
+            if (!parent) {
+                content.append(empty('所属服务已删除，请重新登记这个模型', 'ri-error-warning-line'));
+            } else if (!urls.length) {
+                content.append(empty('所属服务还没有可用地址，先给服务补一条 HTTP 地址', 'ri-link-unlink'));
+            } else {
+                urls.forEach(url => {
+                    const heading = element('div', 'resource-section-heading');
+                    heading.append(element('h3', '', url.label || getUrlChoiceMeta(url).type), copyButton(url.address, '复制地址'));
+                    content.append(heading, element('code', 'resource-config-code', url.address));
+                    modelCallExamples(url.address, modelName).forEach(example => {
+                        const row = element('div', 'resource-section-heading');
+                        row.append(element('h3', '', example.title), copyButton(example.command, '复制命令'));
+                        content.append(row, element('pre', 'resource-config-code', example.command));
+                    });
+                });
+                content.append(element('p', 'resource-muted', '模型条目只登记「哪个服务上的哪个模型」，地址始终跟随所属服务；服务换地址或加线路后这里会自动更新。'));
+            }
         } else if (activeTab === 'config' && detail.kind === 'ai') {
             const endpoint = detail.endpoint || address;
             if (!endpoint) { content.append(empty('尚未确定服务地址')); return; }
@@ -567,26 +790,37 @@
         clearInterval(polling);
         item = entry;
         trigger = source?.closest?.('#launcher') ? document.getElementById('open-navigation') : source;
-        const kind = getNavigationItemKind(entry);
+        // 模型条目（kind=ai + model）不是服务：地址继承所属服务，详情不探测，直接给调用方式
+        const isModelEntry = Boolean(String(entry.model || '').trim());
+        const kind = isModelEntry ? 'model' : getNavigationItemKind(entry);
         const preferred = getPreferredUrlInfo(entry);
         address = getSafeLinkUrls(entry).length && /^https?:\/\//i.test(preferred?.address || '') ? preferred.address : '';
-        activeTab = kind === 'service' ? 'listen' : kind === 'mcp' ? 'tools' : kind === 'ai' ? 'models' : 'guide';
+        activeTab = kind === 'service' ? 'listen' : kind === 'mcp' ? 'tools' : isModelEntry ? 'call' : kind === 'ai' ? 'models' : 'guide';
         toolQuery = '';
         visibleTools = 50;
         modelQuery = '';
         visibleModels = 60;
         connectionPanel.dataset.expanded = 'false';
-        detail = { ...entry, kind, tools: [], files: [], models: [], probe: null, status: { state: 'checking' }, connection: kind === 'mcp' ? { transport: entry.transport || (address ? 'http' : 'stdio'), command: entry.command, args: entry.args, endpoint: address } : undefined };
+        detail = { ...entry, kind, tools: [], files: [], models: [], probe: null,
+            // 模型条目不做探测：状态直接说明「地址来自所属服务」
+            status: isModelEntry ? { state: 'available', message: '地址跟随所属服务' } : { state: 'checking' },
+            ...(isModelEntry ? { detectionLocation: '所属服务' } : {}),
+            connection: kind === 'mcp' ? { transport: entry.transport || (address ? 'http' : 'stdio'), command: entry.command, args: entry.args, endpoint: address } : undefined };
         document.getElementById('resource-title').textContent = entry.name;
         document.getElementById('resource-description').textContent = entry.remarks || entry.description || '';
-        document.getElementById('resource-kind').textContent = kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
+        document.getElementById('resource-kind').textContent = isModelEntry ? 'AI MODEL' : kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
+        // 合并卡片的成员：详情里直接切换设备
+        deviceMembers = Array.isArray(entry.members) && entry.members.length > 1 ? entry.members : null;
+        renderDeviceSwitcher();
         const avatar = document.getElementById('resource-avatar');
         avatar.className = 'resource-avatar ' + tileHueClass(entry.name);
         avatar.textContent = String(entry.name || '?').slice(0, 1).toUpperCase();
         if (!dialog.open) dialog.showModal();
         document.body.classList.add('resource-detail-open');
         content.scrollTop = 0;
-        load();
+        // 模型条目不请求探测（地址与服务信息都来自所属服务），直接渲染
+        if (isModelEntry) render();
+        else load();
         polling = setInterval(() => {
             if (dialog.open && ['mcp', 'ai'].includes(kind) && !document.hidden && !loading) load(true);
         }, 60000);
@@ -608,6 +842,7 @@
         generation += 1;
         request?.abort();
         clearInterval(polling);
+        deviceMembers = null;
         document.body.classList.remove('resource-detail-open');
         if (trigger?.isConnected) trigger.focus({ preventScroll: true });
         else document.getElementById('open-navigation').focus({ preventScroll: true });

@@ -92,7 +92,12 @@ function createCatalogTile(item) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'link-card catalog-resource';
+    button.dataset.linkId = item.ID;
     button.title = item.remarks || item.name;
+    // 多设备合并：成员 ID 挂到卡片上，右键菜单据此列出每台设备的入口（端口服务同样适用）
+    if (Array.isArray(item.members) && item.members.length > 1) {
+        button.dataset.memberIds = item.members.map(member => member.ID).join(',');
+    }
     const icon = document.createElement('div');
     icon.className = 'link-card-thumbnail letter-avatar ' + tileHueClass(item.name);
     icon.textContent = item.name.slice(0, 1).toUpperCase();
@@ -105,6 +110,28 @@ function createCatalogTile(item) {
     subtitle.className = 'link-card-subtitle';
     subtitle.textContent = item.enabled === false ? '已停用' : getNavigationItemKind(item) === 'skill' ? '使用指南与能力' : '连接与工具';
     content.append(title, subtitle);
+    // 同一服务跑在多台设备：卡片上标出设备数，悬浮列出设备名，右键可切换设备打开
+    const members = Array.isArray(item.members) && item.members.length > 1 ? item.members : null;
+    let deviceCountLabel = '';
+    if (members) {
+        const names = [...new Set(members.map(member => {
+            const memberHost = typeof getLinkHost === 'function' ? getLinkHost(member) : null;
+            return (memberHost ? memberHost.name : member.device) || '';
+        }).filter(Boolean))];
+        deviceCountLabel = ` · ${names.length || members.length} 台设备（右键可切换）`;
+        const chip = document.createElement('span');
+        chip.className = 'device-chip device-chip-multi';
+        chip.title = '同一服务运行在 ' + (names.length ? names.join('、') : members.length + ' 台设备') + '（右键可切换设备）';
+        const chipIcon = document.createElement('i');
+        chipIcon.className = 'ri-stack-line';
+        chipIcon.setAttribute('aria-hidden', 'true');
+        const chipText = document.createElement('span');
+        chipText.className = 'device-chip-name';
+        chipText.textContent = (names.length || members.length) + ' 台设备';
+        chip.append(chipIcon, chipText);
+        content.append(chip);
+        button.title = `${item.name}${deviceCountLabel}`;
+    }
     button.append(icon, content);
     if (kind === 'service') {
         // 端口服务（MySQL / SSH / Redis…）：没有网页地址，点击打开二级详情看监听与连接信息
@@ -116,7 +143,7 @@ function createCatalogTile(item) {
         glyph.setAttribute('aria-hidden', 'true');
         icon.append(glyph);
         subtitle.textContent = window.ServiceMeta?.serviceSummary?.(item) || `${item.protocol || 'tcp'} : ${item.port}`;
-        button.title = `${item.name} · ${subtitle.textContent}\n点击查看监听与连接信息`;
+        button.title = `${item.name} · ${subtitle.textContent}${deviceCountLabel}\n点击查看监听与连接信息`;
         button.setAttribute('aria-haspopup', 'dialog');
         button.addEventListener('click', () => openResourceDetails(item, button));
     } else if (['mcp', 'skill'].includes(getNavigationItemKind(item))) {

@@ -50,11 +50,13 @@ test('平台命令按导航页平台给出：Windows 不出现 ss / lsof', () =>
     assert.doesNotMatch(mac, /findstr LISTENING/);
 });
 
-test('有地址时不再要求 AI 查 ipconfig，直接按顺序生成', () => {
+test('有地址时不再要求 AI 查 ipconfig，给筛选后的地址并限制线路数', () => {
     const text = buildAiCollectPrompt(dockerEnv);
-    assert.match(text, /再按下面顺序追加导航页所在机器的地址/);
-    assert.match(text, /2\. 局域网：http:\/\/10\.0\.0\.142/);
-    assert.match(text, /3\. Tailscale：http:\/\/100\.119\.168\.108/);
+    assert.match(text, /下面是导航页主机\*\*已筛选\*\*的地址/);
+    assert.match(text, /1\. 局域网：http:\/\/10\.0\.0\.142/);
+    assert.match(text, /2\. Tailscale：http:\/\/100\.119\.168\.108/);
+    assert.match(text, /最多再加 2 条/);
+    assert.match(text, /不要为每个网卡各写一条线路/);
     assert.doesNotMatch(text, /用 ipconfig \/ ifconfig \/ ip addr 查局域网地址/);
 });
 

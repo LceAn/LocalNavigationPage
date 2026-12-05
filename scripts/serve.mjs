@@ -14,14 +14,15 @@ import { configRevision, readConfigFile, readJsonFile, writeConfigFile, validate
 import { createCatalogService } from './catalog-service.mjs';
 import { scanLocalServices } from './scan-local.mjs';
 import { parseHostHeader } from './host-network.mjs';
-import { isContainerGatewayIp } from './net-rules.mjs';
+import { isContainerGatewayIp, isVirtualAddress } from './net-rules.mjs';
 import { loadOrCreateToken, rotateToken, tokenMatches, extractToken } from './api-token.mjs';
 import { ensureHost, findHost, migrateHostRegistry, normalizeHosts } from './hosts.mjs';
 import { isServiceLink, normalizeServiceLink, serviceIdentity } from './service-meta.mjs';
+import { syncSkillsRepo, scanSkills, safeRelativePath } from './skills-repo.mjs';
 import { faviconCacheKey, isAllowedFaviconTarget, originOf, registeredOrigins, resolveServiceIcon, rewriteLoopbackTarget } from './favicon-service.mjs';
 import { networkInterfaces, hostname } from 'node:os';
 import { connect } from 'node:net';
-import { writeFile, mkdir, copyFile, constants } from 'node:fs/promises';
+import { writeFile, mkdir, copyFile, constants, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { stat, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -94,7 +95,16 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf'
+  '.ttf': 'font/ttf',
+  // Skills 仓库常见文件：浏览 / 下载时给正确的 Content-Type
+  '.md': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.yaml': 'text/yaml; charset=utf-8',
+  '.yml': 'text/yaml; charset=utf-8',
+  '.py': 'text/plain; charset=utf-8',
+  '.sh': 'text/plain; charset=utf-8',
+  '.zip': 'application/zip',
+  '.pdf': 'application/pdf'
 };
 
 // ================= 链接数据操作 =================
@@ -130,6 +140,120 @@ function attachHost(hosts, link) {
   return link;
 }
 
+// ================= Skills 仓库（v1.75） =================
+// 把 GitHub 上的 skills 仓库同步到 <数据目录>/skills-repo，由 /skills/ 对外提供，
+// 其他设备拿到的就是导航页地址，而不是某台机器上的本地路径。
+const SKILLS_REPO_FILE = 'skills-repo.json';
+const SKILLS_REPO_DIR = 'skills-repo';
+const SKILLS_REPO_DEFAULTS = {
+  repo: '', branch: 'main', token: '', autoImport: true,
+  lastSyncAt: '', lastCommit: '', skillCount: 0, lastError: ''
+};
+
+async function readSkillsRepoConfig() {
+  try { return { ...SKILLS_REPO_DEFAULTS, ...(await readJsonFile(join(dataRoot, SKILLS_REPO_FILE))) }; }
+  catch { return { ...SKILLS_REPO_DEFAULTS }; }
+}
+
+async function writeSkillsRepoConfig(config) {
+  await writeConfigFile(join(dataRoot, SKILLS_REPO_FILE), config);
+}
+
+// token 只留在服务端，接口只回 hasToken
+function publicSkillsRepoConfig(config) {
+  const { token, ...rest } = config;
+  return { ...rest, hasToken: Boolean(token) };
+}
+
+// 复制给别人用的地址：优先浏览器实际访问的 Host；回环只对本机有效，改用局域网 / Tailscale
+function publicBaseUrl(req) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const name = host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  const loopback = !name || /^(127\.|localhost$|::1$)/i.test(name);
+  if (host && !loopback) {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
+    return proto + '://' + host;
+  }
+  const list = listeningAddresses();
+  const preferred = list.find(item => item.family === 'IPv4' && item.label === '局域网')
+    || list.find(item => item.family === 'IPv4' && item.label === 'Tailscale');
+  return preferred ? preferred.url : (host ? 'http://' + host : `http://127.0.0.1:${port}`);
+}
+
+function skillUrlPath(dir) {
+  return dir && dir !== '.' ? dir.split('/').map(encodeURIComponent).join('/') + '/' : '';
+}
+
+// 同步后把仓库里的技能写进导航：catalogKey 标记来源，重复同步只更新不重复添加；
+// 仓库里已删除的技能同时从导航移除，手写的 skill 条目不受影响。
+async function importRepoSkills(skills, baseUrl) {
+  const doc = await readConfigFile(linksJsonPath);
+  const links = Array.isArray(doc.links) ? doc.links : [];
+  const hosts = normalizeHosts(doc.settings?.hosts);
+  const hostInfo = hostname();
+  const { host } = ensureHost(hosts, { name: hostInfo, hostname: hostInfo });
+  let nextId = links.length ? Math.max(...links.map(link => Number(link.ID) || 0)) + 1 : 1;
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  const seen = new Set();
+  for (const skill of skills) {
+    const catalogKey = 'skills-repo:' + skill.dir;
+    seen.add(catalogKey);
+    const payload = {
+      name: skill.name,
+      kind: 'skill',
+      catalogKey,
+      copyValue: baseUrl + '/skills/' + skillUrlPath(skill.dir),
+      category: 'Skills',
+      description: String(skill.description || '').slice(0, 120),
+      hostId: host.id,
+      enabled: true
+    };
+    const existing = links.find(link => link.catalogKey === catalogKey);
+    if (existing) {
+      Object.assign(existing, payload);
+      updated++;
+    } else {
+      links.push({ ID: nextId++, ...payload });
+      added++;
+    }
+  }
+  for (let index = links.length - 1; index >= 0; index--) {
+    const key = String(links[index].catalogKey || '');
+    if (key.startsWith('skills-repo:') && !seen.has(key)) {
+      links.splice(index, 1);
+      removed++;
+    }
+  }
+  await saveLinks(links, hosts);
+  return { added, updated, removed };
+}
+
+async function readSkillsFromDisk() {
+  const files = [];
+  async function walk(dir, prefix = '') {
+    let entries;
+    try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      const rel = prefix ? prefix + '/' + entry.name : entry.name;
+      if (entry.isDirectory()) {
+        if (rel.split('/').length < 8) await walk(join(dir, entry.name), rel);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      try {
+        const info = await stat(join(dir, entry.name));
+        if (info.size > 1024 * 1024) continue;
+        files.push({ path: rel, data: await readFile(join(dir, entry.name)) });
+      } catch { /* 读不了就跳过 */ }
+    }
+  }
+  await walk(join(dataRoot, SKILLS_REPO_DIR));
+  return scanSkills(files);
+}
+
 function isValidUrl(u) {
   try {
     const parsed = new URL(u);
@@ -158,6 +282,19 @@ function tcpProbe(host, port, timeoutMs = 900) {
   });
 }
 
+// 0.0.0.0 / :: / [::] 只是监听地址，不是可访问地址；导入时统一改写为 127.0.0.1
+function normalizeUnroutableHost(value) {
+  try {
+    const parsed = new URL(value);
+    if (!['0.0.0.0', '[::]', '::'].includes(parsed.hostname)) return value;
+    return parsed.protocol + '//127.0.0.1' +
+      (parsed.port ? ':' + parsed.port : '') +
+      parsed.pathname + parsed.search + parsed.hash;
+  } catch (error) {
+    return value;
+  }
+}
+
 function normalizeLink(input) {
   if (!input || typeof input !== 'object') return null;
   // 端口服务（MySQL / SSH / Redis…）没有网页地址：走独立白名单，
@@ -166,12 +303,12 @@ function normalizeLink(input) {
   const name = String(input.name || '').trim();
   const urls = Array.isArray(input.urls) ? input.urls : null;
   if (urls && urls.some(item => !item || !isValidUrl(item.address))) return null;
-  const url = String(input.url || input.address || urls?.[0]?.address || '').trim();
+  const url = normalizeUnroutableHost(String(input.url || input.address || urls?.[0]?.address || '').trim());
   const resource = ['mcp', 'skill'].includes(input.kind) && String(input.copyValue || '').trim();
   if (!name || (!resource && (!url || !isValidUrl(url))) || (url && !isValidUrl(url))) return null;
   return {
     name,
-    ...(urls ? { urls: urls.map((item, index) => ({ ...item, priority: Number(item.priority) || index + 1 })) } : url ? { url } : { urls: [] }),
+    ...(urls ? { urls: urls.map((item, index) => ({ ...item, address: normalizeUnroutableHost(String(item.address || '').trim()), priority: Number(item.priority) || index + 1 })) } : url ? { url } : { urls: [] }),
     ...(input.copyValue !== undefined ? { copyValue: String(input.copyValue) } : {}),
     ...(input.catalogKey !== undefined ? { catalogKey: String(input.catalogKey) } : {}),
     ...(input.remarks !== undefined ? { remarks: String(input.remarks) } : {}),
@@ -312,6 +449,77 @@ async function handleApi(req, res, pathname, body) {
   if (req.method === 'POST' && pathname === '/api/catalog/inspect') {
     try { json(res, 200, await catalogService.inspect(body)); }
     catch (error) { json(res, error.code === 'not_found' ? 404 : 400, { error: error.message, code: error.code || 'inspection' }); }
+    return true;
+  }
+  // ================= Skills 仓库 =================
+  // GET  /api/skills/repo  读取配置（token 只回 hasToken）
+  // PUT  /api/skills/repo  保存仓库 / 分支 / Token / 自动导入
+  // POST /api/skills/sync  拉取 GitHub 仓库并（可选）生成导航条目
+  // GET  /api/skills/list  列出已同步的技能
+  if (pathname === '/api/skills/repo') {
+    const config = await readSkillsRepoConfig();
+    if (req.method === 'GET') { json(res, 200, publicSkillsRepoConfig(config)); return true; }
+    if (req.method === 'PUT') {
+      const next = { ...config };
+      if (typeof body?.repo === 'string') next.repo = body.repo.trim();
+      if (typeof body?.branch === 'string') next.branch = body.branch.trim() || 'main';
+      if (body?.token === null) next.token = '';
+      else if (typeof body?.token === 'string' && body.token.trim()) next.token = body.token.trim();
+      if (typeof body?.autoImport === 'boolean') next.autoImport = body.autoImport;
+      await writeSkillsRepoConfig(next);
+      json(res, 200, publicSkillsRepoConfig(next));
+      return true;
+    }
+  }
+  if (req.method === 'POST' && pathname === '/api/skills/sync') {
+    const config = await readSkillsRepoConfig();
+    if (!config.repo) { json(res, 400, { error: '请先填写 Skills 仓库（owner/repo）' }); return true; }
+    try {
+      const result = await syncSkillsRepo({
+        dataRoot,
+        repo: config.repo,
+        branch: config.branch,
+        token: config.token,
+        apiBase: process.env.LNP_SKILLS_API_BASE || 'https://api.github.com'
+      });
+      const baseUrl = publicBaseUrl(req);
+      const imported = config.autoImport
+        ? await importRepoSkills(result.skills, baseUrl)
+        : { added: 0, updated: 0, removed: 0 };
+      const next = {
+        ...config,
+        lastSyncAt: new Date().toISOString(),
+        skillCount: result.skills.length,
+        lastError: ''
+      };
+      await writeSkillsRepoConfig(next);
+      json(res, 200, {
+        ok: true,
+        repo: result.repo,
+        branch: result.branch,
+        fileCount: result.fileCount,
+        baseUrl,
+        imported,
+        skills: result.skills.map(skill => ({
+          ...skill,
+          url: baseUrl + '/skills/' + skillUrlPath(skill.dir)
+        }))
+      });
+    } catch (error) {
+      const next = { ...config, lastSyncAt: new Date().toISOString(), lastError: String(error.message || error) };
+      await writeSkillsRepoConfig(next);
+      json(res, 502, { error: next.lastError });
+    }
+    return true;
+  }
+  if (req.method === 'GET' && pathname === '/api/skills/list') {
+    const config = await readSkillsRepoConfig();
+    json(res, 200, {
+      repo: config.repo,
+      branch: config.branch,
+      lastSyncAt: config.lastSyncAt,
+      skills: await readSkillsFromDisk()
+    });
     return true;
   }
   // POST /api/scan —— 设置面板「本机服务扫描」按钮的服务端执行入口。
@@ -491,7 +699,21 @@ async function handleApi(req, res, pathname, body) {
     const links = Array.isArray(doc.links) ? doc.links : [];
     const hosts = normalizeHosts(doc.settings?.hosts);
     const addresses = link => (link.urls || [{ address: link.url }]).map(item => item.address).filter(Boolean);
-    const existingUrls = new Set(links.flatMap(addresses));
+    // 同一设备 + 同一地址才算重复。不同设备可以有同一个服务（如两台机器都装 MySQL / Jellyfin），
+    // 数据层各自保留，展示层再由前端合并成一张卡片。
+    // attachHost 会把 device 收敛成 hostId 并删掉 device，因此设备标识统一取 hostId，
+    // 新条目则按主机名查已登记的主机；保证同批写入、重启后再导入都得到同一个键。
+    const deviceKeyOf = link => {
+      const hostId = String(link.hostId || '').trim();
+      if (hostId) return hostId.toLowerCase();
+      const device = String(link.device || '').trim();
+      if (!device) return '';
+      const found = findHost(hosts, { name: device, hostname: device });
+      return found ? String(found.id).toLowerCase() : 'device:' + device.toLowerCase();
+    };
+    const dedupeKey = (device, address) => String(device || '') + '::' + address;
+    const existingByDevice = new Set(links.flatMap(link => addresses(link).map(address => dedupeKey(deviceKeyOf(link), address))));
+    const existingAny = new Set(links.flatMap(addresses));
     // 端口服务没有 URL，按「主机 + 协议 + 端口」去重
     const existingServices = new Set(links.filter(isServiceLink).map(serviceIdentity));
     let nextId = links.length > 0 ? Math.max(...links.map(l => l.ID || 0)) + 1 : 1;
@@ -509,10 +731,21 @@ async function handleApi(req, res, pathname, body) {
         added++;
         continue;
       }
-      if (addresses(norm).some(address => existingUrls.has(address))) continue; // 去重
+      const addressList = addresses(norm);
+      const preKey = deviceKeyOf(norm);
+      const isDuplicate = addressList.length > 0 && addressList.every(address =>
+        existingByDevice.has(dedupeKey(preKey, address)) ||
+        (!preKey && existingAny.has(address))
+      );
+      if (isDuplicate) continue;
       attachHost(hosts, norm);
       links.push({ ID: nextId++, ...norm });
-      addresses(norm).forEach(address => existingUrls.add(address));
+      // 用落盘后的稳定键（hostId）登记，避免同批后续条目与重启后的判定不一致
+      const finalKey = deviceKeyOf(norm);
+      addressList.forEach(address => {
+        existingByDevice.add(dedupeKey(finalKey, address));
+        existingAny.add(address);
+      });
       added++;
     }
     await saveLinks(links, hosts);
@@ -612,8 +845,6 @@ function recordSession(ip, req, pathname) {
     for (const [key, value] of sessions) if (now - value.lastSeen > SESSION_ONLINE_MS * 20) sessions.delete(key);
   }
 }
-
-const VIRTUAL_IFACE_PATTERN = /vethernet|wsl|vmware|virtualbox|hyper-?v|loopback|docker|veth|tap|bridge/i;
 
 // ================= 对外地址：宿主机快照 + 真实访问 Host =================
 // 容器里 networkInterfaces() 只有 Docker 网桥（172.x），把它当"局域网"会把用户带进死路。
@@ -771,15 +1002,22 @@ function listeningAddresses() {
       const parts = addr.address.split('.').map(Number);
       if (addr.family === 'IPv4' && parts[0] === 169 && parts[1] === 254) continue; // IPv4 链路本地不可路由
       const isV4 = addr.family === 'IPv4';
+      // 多网卡机器上 Docker / WSL / Hyper-V / VMware 的地址不是对外入口：
+      // 直接不列出，避免 AI 把它们当局域网写进链接（宿主机快照用同一套规则）。
+      if (isV4 && isVirtualAddress(ifaceName, addr.address)) continue;
       let label = '其他网络';
       if (isV4 && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) label = 'Tailscale';
-      else if (isV4 && (parts[0] === 10 || parts[0] === 192 && parts[1] === 168 || parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)) label = VIRTUAL_IFACE_PATTERN.test(ifaceName) ? '虚拟网卡' : '局域网';
+      else if (isV4 && (parts[0] === 10 || parts[0] === 192 && parts[1] === 168 || parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)) label = '局域网';
       else if (/tailscale/i.test(ifaceName)) label = 'Tailscale';
       const display = addr.family === 'IPv6' ? `[${addr.address}]` : addr.address;
       list.push({ iface: ifaceName, family: addr.family, address: display, url: `http://${display}:${port}`, label, source: 'local' });
     }
   }
-  return list;
+  // 局域网在前、Tailscale 次之、IPv6/其他最后；同标签内 IPv4 优先，
+  // 多网卡时前端与提示词都先取前面的
+  const rank = item => (item.label === '局域网' ? 0 : item.label === 'Tailscale' ? 2 : 4) +
+    (item.family === 'IPv4' ? 0 : 1);
+  return list.sort((a, b) => rank(a) - rank(b));
 }
 
 function sessionListFor(ip) {
@@ -791,6 +1029,71 @@ function sessionListFor(ip) {
       self: entry.ip === ip
     }))
     .sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
+}
+
+// ================= Skills 仓库静态托管 =================
+// /skills/<仓库相对路径>：只读，防目录穿越；目录返回可点击的文件列表，
+// 其他设备直接用这个地址浏览 / 下载 SKILL.md 与脚本，不再依赖某台机器的本地路径。
+const HTML_ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escapeHtmlText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => HTML_ESCAPE_MAP[char]);
+}
+
+async function listSkillsDirectory(res, rel) {
+  const dir = join(dataRoot, SKILLS_REPO_DIR, ...rel.split('/').filter(Boolean));
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); }
+  catch {
+    if (!rel) {
+      // 还没同步过：给一个能看懂的提示页，而不是 404
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skills 仓库</title><style>body{font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:720px;margin:48px auto;padding:0 22px;color:#1f2937}h1{font-size:18px;margin:0 0 6px}.hint{color:#6b7280;font-size:13px}code{background:#f3f4f6;padding:1px 5px;border-radius:4px}</style></head><body><h1>Skills 仓库</h1><p class="hint">还没有同步。打开导航页 <code>设置 → 数据 → Skills 仓库</code>，填一个 GitHub 仓库后点「保存并同步」。</p></body></html>');
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
+    return;
+  }
+  const base = '/skills/' + (rel ? rel.split('/').map(encodeURIComponent).join('/') + '/' : '');
+  const items = entries
+    .filter(entry => !entry.name.startsWith('.'))
+    .sort((a, b) => (a.isDirectory() === b.isDirectory() ? a.name.localeCompare(b.name) : a.isDirectory() ? -1 : 1))
+    .map(entry => {
+      const suffix = entry.isDirectory() ? '/' : '';
+      return `<li><a href="${escapeHtmlText(base + encodeURIComponent(entry.name) + suffix)}">${escapeHtmlText(entry.name + suffix)}</a></li>`;
+    });
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skills · /${escapeHtmlText(rel)}</title><style>body{font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:780px;margin:44px auto;padding:0 22px;color:#1f2937}h1{font-size:18px;margin:0 0 4px}ul{list-style:none;padding:0;margin:18px 0}li{padding:7px 0;border-bottom:1px solid #eef2f7}a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}.hint{color:#6b7280;font-size:12px}</style></head><body><h1>Skills 仓库</h1><p class="hint">/${escapeHtmlText(rel)} · 由导航页托管，可直接浏览或下载</p><ul>${items.join('') || '<li class="hint">空目录</li>'}</ul></body></html>`);
+}
+
+async function serveSkillsStatic(req, res, pathname) {
+  // pathname 已在入口 decodeURIComponent，这里不再解一次；
+  // 先去掉 /skills 前缀（含可选的尾斜杠），剩下的才是仓库内相对路径
+  const raw = pathname.replace(/^\/skills\/?/, '');
+  if (!raw) { await listSkillsDirectory(res, ''); return; }
+  const rel = safeRelativePath(raw);
+  if (!rel) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Forbidden'); return; }
+  const skillsRoot = join(dataRoot, SKILLS_REPO_DIR);
+  const target = normalize(join(skillsRoot, ...rel.split('/')));
+  const check = relative(resolve(skillsRoot), resolve(target));
+  if (check.startsWith('..') || isAbsolute(check)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Forbidden');
+    return;
+  }
+  let info;
+  try { info = await stat(target); }
+  catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found'); return; }
+  if (info.isDirectory()) { await listSkillsDirectory(res, rel); return; }
+  const data = await readFile(target);
+  const type = MIME[extname(target).toLowerCase()] || 'application/octet-stream';
+  const etag = 'W"' + createHash('sha1').update(data).digest('hex') + '"';
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag }); res.end(); return; }
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    ETag: etag
+  });
+  res.end(data);
 }
 
 // ================= 静态文件服务器 =================
@@ -814,6 +1117,11 @@ const server = createServer(async (req, res) => {
     let pathname = decodeURIComponent(url.pathname);
     if (pathname === '/HTML' || pathname.startsWith('/HTML/')) {
       res.writeHead(308, { Location: (pathname.slice(5) || '/') + url.search }).end();
+      return;
+    }
+    // Skills 仓库静态托管：/skills/<仓库路径>，只读；目录返回文件列表
+    if (pathname === '/skills' || pathname.startsWith('/skills/')) {
+      await serveSkillsStatic(req, res, pathname);
       return;
     }
     if (pathname.endsWith('/')) pathname += 'index.html';

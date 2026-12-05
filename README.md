@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.72.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.77.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-341-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-370-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 
@@ -162,6 +162,7 @@ MCP servers and Skills aren't bookmarks — they're catalog entries with structu
 - **Type filtering** — filter by Websites / Port services / AI / MCP / Skills with one tap (tabs are configurable)
 - **Detail view** — click any MCP server to see its tools, connection info, and configuration
 - **Auto-discovery** — `npm run catalog` scans MCP configs and Skills directories; `POST /api/catalog/scan` does the same from the web UI
+- **Skills repository hosting** — point it at a GitHub repo (Settings → Data → Skills repository) and the server syncs it to `/skills/…`; every `SKILL.md` becomes a skill card whose address is reachable from any device, instead of a local path only one machine understands. Tokens supported for private repos
 - **Searchable** — the launcher (`Ctrl+K`) searches across all types simultaneously
 
 ### Smart Multi-Route
@@ -322,7 +323,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 341 unit tests
+npm test               # 370 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

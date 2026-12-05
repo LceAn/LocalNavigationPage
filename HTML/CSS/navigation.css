@@ -1024,6 +1024,12 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
     overflow: hidden;
     text-overflow: ellipsis;
 }
+/* 多设备合并：一张卡片代表多台设备，用主色弱高亮区别于单机徽章 */
+#navigation-view .device-chip.device-chip-multi {
+    background: rgb(var(--primary-rgb) / .12);
+    color: var(--primary-color);
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-rgb) / .38);
+}
 .url-state { display: inline-block; flex: 0 0 5px; width: 5px; height: 5px; box-sizing: border-box; border-radius: 50%; background: #9daabd; }
 .url-state[data-state="online"] { background: #41987e; }
 .url-state[data-state="unreachable"] { background: #c37b73; }
@@ -1032,11 +1038,11 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
 .url-state[data-state="off"], .url-state[data-state="unsupported"] { background: transparent; border: 1px solid #9daabd; }
 @keyframes route-checking { 50% { opacity: .35; } }
 /* 「更多」按钮：卡片左上角（图标列顶部），整列宽的热区不容易点偏 */
-#navigation-view .route-settings-button { position: static; align-self: stretch; flex: 0 0 auto; display: grid; place-items: center; width: auto; height: 18px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font-size: 14px; cursor: pointer; opacity: .62; }
+#navigation-view .route-settings-button { position: static; align-self: stretch; flex: 0 0 auto; display: grid; place-items: center; width: auto; min-width: 24px; height: 24px; padding: 0 2px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font-size: 16px; cursor: pointer; opacity: .72; }
 #navigation-view .route-settings-button:hover, #navigation-view .route-settings-button[aria-expanded="true"] { opacity: 1; color: var(--primary-color); background: var(--primary-light); }
 
 /* AI 卡片右上角的模型看板按钮：贴主体内容右上角；探测到模型后带数量徽标 */
-#navigation-view .ai-board-button { position: absolute; top: 7px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-tertiary); font-size: 16px; cursor: pointer; }
+#navigation-view .ai-board-button { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-tertiary); font-size: 17px; cursor: pointer; }
 #navigation-view .ai-board-button:hover { color: var(--primary-color); background: var(--primary-light); }
 #navigation-view .ai-board-count { position: absolute; top: -5px; right: -7px; min-width: 15px; padding: 1px 4px; border-radius: 8px; background: var(--primary-color); color: #fff; font-size: 9px; font-weight: 600; line-height: 1.2; text-align: center; }
 /* 从卡片左上角长出来：transform-origin 跟着锚点走，才像「卡片的菜单」 */
@@ -1074,7 +1080,7 @@ body.liquid-home .route-popover .icon-button { width: 25px; height: 25px; font-s
     #navigation-view .route-chip { padding: 4px 5px; font-size: 9px; min-height: 0; flex: 0 0 auto; }
     /* 窄屏底部一行放不下换行，恢复单行截断（悬浮可看全名） */
     #navigation-view .route-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #navigation-view .ai-board-button { top: 4px; right: 4px; width: 26px; height: 26px; font-size: 15px; }
+    #navigation-view .ai-board-button { top: 4px; right: 4px; width: 30px; height: 30px; font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
     #navigation-view .shortcut-card, #navigation-view .route-chip, .url-state { transition: none; animation: none; }
@@ -2023,4 +2029,10 @@ body.minimal-mode[data-min-bg="grid"]::before,
 body.minimal-mode[data-min-bg="paper"]::before,
 body.minimal-mode[data-min-bg="aurora"]::before {
     content: none;
+}
+
+/* 触摸设备：卡片上的详情/菜单按钮再放大一档，手指也能稳点中 */
+@media (pointer: coarse) {
+    #navigation-view .ai-board-button { width: 34px; height: 34px; font-size: 19px; }
+    #navigation-view .route-settings-button { min-width: 30px; height: 30px; font-size: 18px; }
 }

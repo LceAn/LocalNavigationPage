@@ -5465,3 +5465,86 @@ body.dark-mode .host-service-chip { background: rgb(148 163 184 / .12); }
         gap: 10px;
     }
 }
+
+/* ============================================================
+   Skills 仓库（设置 → 数据）
+   GitHub 仓库同步到导航服务器，地址形如 /skills/<仓库路径>/
+   ============================================================ */
+.skills-repo-form {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0 12px;
+}
+.skills-repo-field {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+.skills-repo-field input,
+.skills-repo-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid var(--glass-line);
+    border-radius: var(--rounded-md, 8px);
+    background: var(--bg-secondary, transparent);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+}
+.skills-repo-field input:focus,
+.skills-repo-field select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgb(var(--primary-rgb) / .18);
+}
+.skills-repo-status {
+    min-height: 18px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+.skills-repo-status[data-state="ok"] { color: #059669; }
+.skills-repo-status[data-state="error"] { color: #dc2626; }
+.skills-repo-status[data-state="saving"] { color: var(--primary-color); }
+.skills-repo-list { display: grid; gap: 6px; margin-top: 10px; }
+.skills-repo-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--glass-line);
+    border-radius: 8px;
+    font-size: 13px;
+}
+.skills-repo-item-name {
+    flex: none;
+    max-width: 34%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+.skills-repo-item code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-tertiary);
+    font-size: 12px;
+}
+.skills-repo-item .btn-secondary { flex: none; }
+@media (max-width: 560px) {
+    .skills-repo-item { flex-wrap: wrap; }
+    .skills-repo-item-name { max-width: 100%; }
+    .skills-repo-item code { flex-basis: 100%; }
+}
+/* 资源详情里的可点击地址（Skills 导航地址） */
+.resource-link {
+    color: var(--primary-color);
+    text-decoration: none;
+    word-break: break-all;
+}
+.resource-link:hover { text-decoration: underline; }

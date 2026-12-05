@@ -240,6 +240,10 @@ function renderLinksByCategory(allLinks) {
         const text = [item.name, item.category, item.tag, item.remarks, ...getSafeLinkUrls(item).map(url => url.address)].join(' ').toLowerCase();
         return navigationQuery.split(/\s+/).filter(Boolean).every(term => text.includes(term));
     });
+    // 展示层合并：同一服务跑在多台设备上只出一张卡片（数据层仍是多条，右键可切换设备）
+    const merged = typeof window.mergeDeviceItems === 'function'
+        ? window.mergeDeviceItems(filtered, getSetting('mergeDeviceItems', true) !== false)
+        : filtered;
     renderViewTabs();
 
     // 分组显示（默认）：按分类出标题 + 折叠；关掉后退回单一网格
@@ -249,7 +253,7 @@ function renderLinksByCategory(allLinks) {
         const searching = Boolean(navigationQuery.trim());
         const collapsed = getNavCollapsedCategories();
         const fragment = document.createDocumentFragment();
-        for (const [category, items] of sortNavGroups(groupNavigationItems(filtered))) {
+        for (const [category, items] of sortNavGroups(groupNavigationItems(merged))) {
             fragment.append(createNavCategorySection(category, items, {
                 collapsed: !searching && collapsed.has(category),
                 allowToggle: !searching
@@ -259,7 +263,7 @@ function renderLinksByCategory(allLinks) {
     } else {
         const list = document.createElement('ul');
         list.className = 'link-list navigation-grid';
-        filtered.forEach(item => {
+        merged.forEach(item => {
             list.append(getSafeLinkUrls(item).length ? createHomeLinkElement(item) : createCatalogTile(item));
         });
         container.replaceChildren(list);
@@ -268,7 +272,7 @@ function renderLinksByCategory(allLinks) {
     if (getSetting('showThumbnails', true) === false) {
         container.querySelectorAll('.link-card-thumbnail').forEach(thumbnail => { thumbnail.style.display = 'none'; });
     }
-    if (!filtered.length) {
+    if (!merged.length) {
         const empty = document.createElement('div');
         empty.className = 'home-empty';
         empty.textContent = all.length ? '没有匹配的入口，试试其他关键词或类型' : '在设置中添加你的第一个快捷方式';
@@ -416,6 +420,10 @@ function createHomeLinkElement(link, preferredType = '') {
     linkCard.dataset.linkId = link.ID;
     linkCard.setAttribute('aria-label', `${link.name}，默认访问 ${getRouteChipLabel(preferredUrlInfo, safeUrls)}`);
     linkCard.title = [link.remarks, link.description, link.name, preferredUrlInfo.address].filter(Boolean).join('\n');
+    // 多设备合并：把成员 ID 存在卡片上，右键菜单据此列出各设备的打开入口
+    if (Array.isArray(link.members) && link.members.length > 1) {
+        linkCard.dataset.memberIds = link.members.map(member => member.ID).join(',');
+    }
     // 左列：⋯ 按钮（左上角）+ 服务图标 + 主机标识；右侧竖栏只放线路按钮
     const thumbCol = document.createElement('div');
     thumbCol.className = 'thumb-col';
@@ -489,7 +497,8 @@ function createHomeLinkElement(link, preferredType = '') {
         // 卡片内的任何控件（按钮、菜单热区）都不应该顺带触发「打开地址」
         if (event.target.closest?.('button, [role="button"], [data-no-open]')) return;
         preferredUrlInfo = safeUrls.find(url => preferredType && getUrlChoiceMeta(url).type === preferredType) || getPreferredUrlInfo(link, safeUrls);
-        if (['mcp', 'skill'].includes(getNavigationItemKind(link))) {
+        // MCP / Skills / AI 模型条目没有自己的网页：点击打开详情，而不是跳到服务地址
+        if (['mcp', 'skill'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
             event.preventDefault();
             openResourceDetails(link, linkCard);
             return;
@@ -504,9 +513,9 @@ function createHomeLinkElement(link, preferredType = '') {
         openLinkUrl(link, preferredUrlInfo.address);
     }
     linkCard.addEventListener('click', openPreferredUrl);
-    if (['mcp', 'skill'].includes(getNavigationItemKind(link))) {
+    if (['mcp', 'skill'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
         linkCard.setAttribute('aria-haspopup', 'dialog');
-        linkCard.setAttribute('aria-label', `${link.name}，查看${getNavigationItemKind(link) === 'mcp' ? '连接与工具' : '使用指南与能力'}`);
+        linkCard.setAttribute('aria-label', `${link.name}，查看${link.model ? '模型调用方式' : getNavigationItemKind(link) === 'mcp' ? '连接与工具' : '使用指南与能力'}`);
     }
     linkCard.addEventListener('keydown', event => {
         if (event.key === ' ') openPreferredUrl(event);
@@ -613,9 +622,27 @@ function createHomeLinkElement(link, preferredType = '') {
     routes.append(routeScroll);
     // 主机：显示在卡片最左侧、logo 下方，沿底部横向铺开，不再挤在名称/描述下面。
     // 显示主机表里的名称（可改），悬浮提示里带上自动登记的主机名。
+    // 多设备合并时显示「N 台设备」，悬浮列出设备名，右键可切换设备打开。
+    const members = Array.isArray(link.members) && link.members.length > 1 ? link.members : null;
     const host = getLinkHost(link);
     const hostName = host ? host.name : (link.device || '');
-    if (hostName) {
+    if (members) {
+        const names = [...new Set(members.map(member => {
+            const memberHost = getLinkHost(member);
+            return (memberHost ? memberHost.name : member.device) || '';
+        }).filter(Boolean))];
+        const device = document.createElement('span');
+        device.className = 'device-chip device-chip-multi';
+        device.title = '同一服务运行在 ' + (names.length ? names.join('、') : members.length + ' 台设备') + '（右键可切换设备）';
+        const icon = document.createElement('i');
+        icon.className = 'ri-stack-line';
+        icon.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span');
+        name.className = 'device-chip-name';
+        name.textContent = (names.length || members.length) + ' 台设备';
+        device.append(icon, name);
+        thumbCol.append(device);
+    } else if (hostName) {
         const device = document.createElement('span');
         device.className = 'device-chip';
         device.dataset.device = hostName;
@@ -910,28 +937,61 @@ document.addEventListener('keydown', (event) => {
         const preferred = getPreferredUrlInfo(link, safeUrls);
         const m = ensureMenu();
         m.innerHTML = '';
-        m.appendChild(item('打开「' + (link.name || '未命名') + '」', 'ri-external-link-line', () => openLinkUrl(link, preferred.address)));
-        m.appendChild(item('小窗打开', 'ri-picture-in-picture-line', () => {
-            window.open(preferred.address, '_blank', 'noopener,width=1100,height=780');
-            recordRecentLink(link);
-            rememberLastUsedLinkUrl(link, preferred.address);
-        }));
+        // 合并卡片的成员：右键「查看详情」时一并带进去，详情里可切换设备
+        const memberIds = String(card.dataset.memberIds || '').split(',').filter(Boolean);
+        const members = memberIds.length > 1
+            ? memberIds.map(id => getNavigationItems().find(entry => String(entry.ID) === id)).filter(Boolean)
+            : [];
+        const detailEntry = members.length > 1 ? { ...link, members } : link;
+        const hasDetail = ['ai', 'mcp', 'skill', 'service'].includes(getNavigationItemKind(link)) || Boolean(String(link.model || '').trim());
+        // 右键是最稳的详情入口：不用去找卡片角落的小按钮
+        if (hasDetail) {
+            m.appendChild(item('查看「' + (link.name || '未命名') + '」详情', 'ri-information-line', () => openResourceDetails(detailEntry, card)));
+        }
+        // 端口服务没有地址时 getPreferredUrlInfo 兜底返回 '#'，必须按 safeUrls 判断
+        if (safeUrls.length && preferred.address && preferred.address !== '#') {
+            m.appendChild(item('打开「' + (link.name || '未命名') + '」', 'ri-external-link-line', () => openLinkUrl(link, preferred.address)));
+            m.appendChild(item('小窗打开', 'ri-picture-in-picture-line', () => {
+                window.open(preferred.address, '_blank', 'noopener,width=1100,height=780');
+                recordRecentLink(link);
+                rememberLastUsedLinkUrl(link, preferred.address);
+            }));
+        } else if (!hasDetail) {
+            // 没有地址也不是资源条目：保持原来的兜底行为
+            m.appendChild(item('查看「' + (link.name || '未命名') + '」详情', 'ri-information-line', () => openResourceDetails(link, card)));
+        }
         m.appendChild(item('复制名称', 'ri-text', () => {
             navigator.clipboard?.writeText(link.name || '')
                 .then(() => window.showMessage?.('名称已复制', 'success'))
                 .catch(() => window.showMessage?.('复制失败', 'error'));
         }));
-        m.appendChild(item('复制地址', 'ri-file-copy-line', () => {
-            navigator.clipboard?.writeText(preferred.address)
-                .then(() => window.showMessage?.('地址已复制', 'success'))
-                .catch(() => window.showMessage?.('复制失败', 'error'));
-        }));
+        if (safeUrls.length && preferred.address && preferred.address !== '#') {
+            m.appendChild(item('复制地址', 'ri-file-copy-line', () => {
+                navigator.clipboard?.writeText(preferred.address)
+                    .then(() => window.showMessage?.('地址已复制', 'success'))
+                    .catch(() => window.showMessage?.('复制失败', 'error'));
+            }));
+        }
         if (safeUrls.length > 1) {
             m.appendChild(separator());
             safeUrls.forEach(u => {
                 const meta = getUrlChoiceMeta(u);
                 const label = { local: '内网', tunnel: '隧道', remote: '公网' }[meta.type] || '公网';
                 m.appendChild(item('直达' + label + '：' + (u.label || u.address), meta.icon, () => openLinkUrl(link, u.address, { direct: true })));
+            });
+        }
+        // 同一服务跑在多台设备：列出每台设备的入口，点哪台就开哪台
+        if (members.length > 1) {
+            m.appendChild(separator());
+            members.forEach(member => {
+                const memberHost = getLinkHost(member);
+                const deviceName = (memberHost && memberHost.name) || member.device || member.hostId || '设备';
+                const memberUrls = getSafeLinkUrls(member);
+                const target = getPreferredUrlInfo(member, memberUrls);
+                m.appendChild(item('在「' + deviceName + '」打开', 'ri-computer-line', () => {
+                    if (memberUrls.length) openLinkUrl(member, target.address);
+                    else openResourceDetails(member, card);
+                }));
             });
         }
         m.appendChild(separator());

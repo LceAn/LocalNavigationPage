@@ -1584,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.72.0';
+    const currentVersion = '1.77.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -2145,6 +2145,17 @@ document.addEventListener("DOMContentLoaded", function () {
             setSetting('shortcutGrouping', grouping);
             renderLinksByCategory(links);
             showMessage(grouping === 'grouped' ? '快捷方式按分组显示' : '快捷方式改为平铺显示');
+        });
+    }
+
+    // 多设备同服务合并（仅展示层）：数据层仍是多条，右键可切换设备打开
+    const mergeDeviceSelect = document.getElementById('merge-device-items');
+    if (mergeDeviceSelect) {
+        mergeDeviceSelect.value = getSetting('mergeDeviceItems', true) === false ? 'off' : 'on';
+        mergeDeviceSelect.addEventListener('change', function () {
+            setSetting('mergeDeviceItems', this.value !== 'off');
+            renderLinksByCategory(links);
+            showMessage(this.value === 'off' ? '每台设备的服务独立显示' : '同服务多设备已合并为一张卡片');
         });
     }
 

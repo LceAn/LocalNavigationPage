@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.72.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.77.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-341-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-370-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 
 **AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills、以及对外的端口服务，全部收进一个导航页；监控面板还能直接嵌在页面里。
@@ -161,6 +161,7 @@ MCP 服务器和 Skills 不是普通书签,而是结构化的目录条目:
 - **类型筛选** — 一键筛选 网站 / 端口服务 / AI / MCP / Skills（标签可自行配置）
 - **详情视图** — 点击 MCP 服务器查看工具列表、连接信息、配置
 - **自动发现** — `npm run catalog` 扫描 MCP 配置与 Skills 目录
+- **Skills 仓库托管** — 填一个 GitHub 仓库（设置 → 数据 → Skills 仓库），导航服务器自动拉取到 `/skills/…`，每个 `SKILL.md` 生成一张技能卡；其他设备拿到的就是可访问的导航地址，不再依赖某台电脑上的本地路径，私有仓库可填 Token
 - **统一搜索** — 启动器(`Ctrl+K`)跨所有类型同时搜索
 
 ### 智能多线路
@@ -321,7 +322,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 341 项单元测试
+npm test               # 370 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描(含 AI/MCP 发现)

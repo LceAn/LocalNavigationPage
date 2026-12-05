@@ -173,3 +173,53 @@ body.resource-detail-open { overflow: hidden; }
 .resource-vault-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid rgb(var(--primary-rgb) / .25); border-radius: 10px; background: rgb(var(--primary-rgb) / .07); color: var(--primary-color); font-size: 12px; text-decoration: none; }
 .resource-vault-link:hover { background: rgb(var(--primary-rgb) / .14); }
 .resource-vault-link > i { font-size: 14px; }
+
+/* AI 模型登记（v1.76）：模型列表每行的操作组 + 「登记」按钮 */
+.resource-model-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.resource-model-register { white-space: nowrap; }
+.resource-model-register:disabled { opacity: .55; cursor: default; }
+.resource-model-register-all { align-self: flex-start; margin: 0 0 10px; }
+/* 「所属服务」用按钮跳转，去掉按钮默认外观 */
+button.resource-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* 详情里的设备切换（合并卡片的成员）：同一服务装在两台电脑上时直接换设备 */
+.resource-devices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 9px;
+}
+.resource-devices-label {
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+.resource-device-chip {
+    padding: 3px 10px;
+    border: 1px solid var(--glass-line);
+    border-radius: 999px;
+    background: var(--glass-surface);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+}
+.resource-device-chip:hover {
+    color: var(--text-primary);
+    border-color: color-mix(in srgb, var(--primary-color) 40%, transparent);
+}
+.resource-device-chip.is-active {
+    color: var(--primary-color);
+    border-color: color-mix(in srgb, var(--primary-color) 55%, transparent);
+    background: rgb(var(--primary-rgb) / .1);
+    font-weight: 550;
+}

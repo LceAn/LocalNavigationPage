@@ -57,9 +57,24 @@ function isSafeUrl(value, allowedProtocols = ['http:', 'https:', 'mailto:', 'tel
     }
 }
 
+// 0.0.0.0 / :: / [::] 是「监听所有网卡」的绑定地址，不是可访问地址：
+// 直接当 url 用会打不开（浏览器连接被拒）。统一改写成 127.0.0.1，端口与路径保持不变。
+const UNROUTABLE_HOSTNAMES = new Set(['0.0.0.0', '[::]', '::']);
+function normalizeUnroutableHost(value) {
+    try {
+        const parsed = new URL(value);
+        if (!UNROUTABLE_HOSTNAMES.has(parsed.hostname)) return value;
+        return parsed.protocol + '//127.0.0.1' +
+            (parsed.port ? ':' + parsed.port : '') +
+            parsed.pathname + parsed.search + parsed.hash;
+    } catch (error) {
+        return value;
+    }
+}
+
 function sanitizeUrl(value, fallback = '#', allowedProtocols) {
     const url = String(value ?? '').trim();
-    return isSafeUrl(url, allowedProtocols) ? url : fallback;
+    return isSafeUrl(url, allowedProtocols) ? normalizeUnroutableHost(url) : fallback;
 }
 
 /* 链接打开方式：new-tab（默认，新标签页）/ current（当前页面）。
@@ -324,7 +339,23 @@ function getFastestMeasuredUrl(urls) {
         .sort((a, b) => a.status.ms - b.status.ms)[0]?.url || null;
 }
 
+// 模型条目（kind=ai + model + serviceId）不存自己的地址：始终跟随所属 AI 服务。
+// 服务换地址、加线路、改默认地址时，模型卡片的调用地址自动跟着变，不需要两处维护。
+function resolveParentService(serviceId) {
+    if (typeof window.getNavigationItems !== 'function') return null;
+    try {
+        const items = window.getNavigationItems(undefined, true) || [];
+        return items.find(item => String(item.ID) === String(serviceId)) || null;
+    } catch (error) {
+        return null;
+    }
+}
+
 function getLinkUrls(link) {
+    if (link && String(link.model || '').trim() && link.serviceId != null) {
+        const parent = resolveParentService(link.serviceId);
+        if (parent && String(parent.ID) !== String(link.ID)) return getLinkUrls(parent);
+    }
     if (link.urls && Array.isArray(link.urls)) {
         // 新格式：多 URL，按优先级排序
         return [...link.urls].sort((a, b) => (a.priority || 999) - (b.priority || 999));
@@ -538,6 +569,19 @@ function normalizeLinks(rawLinks) {
             delete normalized.device;
         }
 
+        // AI 模型条目：模型名 + 所属服务 ID；地址从服务继承，本身不需要 urls
+        if (typeof link?.model === 'string' && link.model.trim()) {
+            normalized.model = link.model.trim().slice(0, 120);
+        } else {
+            delete normalized.model;
+        }
+        const serviceId = link?.serviceId;
+        if (serviceId !== undefined && serviceId !== null && String(serviceId).trim()) {
+            normalized.serviceId = typeof serviceId === 'number' ? serviceId : String(serviceId).trim();
+        } else {
+            delete normalized.serviceId;
+        }
+
         if (Array.isArray(link?.urls)) {
             normalized.urls = link.urls
                 .filter(url => url && String(url.address || '').trim() && isSafeUrl(String(url.address).trim()))
@@ -565,6 +609,10 @@ function normalizeLinks(rawLinks) {
                 const cleaned = window.ServiceMeta?.sanitizeServiceLink?.(normalized);
                 if (!cleaned) return null;
                 return cleaned;
+            }
+            // AI 模型条目本身没有地址（继承所属服务），有 model + serviceId 就是有效入口
+            if (normalized.kind === 'ai' && normalized.model && normalized.serviceId !== undefined) {
+                return normalized;
             }
             if (!['mcp', 'skill'].includes(normalized.kind) || !String(normalized.copyValue || '').trim()) return null;
         }
