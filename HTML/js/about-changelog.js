@@ -1,6 +1,18 @@
 /* about-changelog.js — 关于页的更新记录（由 scripts/build-about-changelog.mjs 从 docs/CHANGELOG.md 生成，不要手改） */
 window.ABOUT_CHANGELOG = [
     {
+        "version": "1.82.0",
+        "date": "2026-12-06",
+        "title": "快捷搜索与草稿同步修复",
+        "items": [
+            "中文输入法回车不再误触发：搜索框 Enter 忽略输入法合成状态（isComposing / keyCode 229），选词按回车不会直接跳转",
+            "首个匹配改为排除不可见卡片：用 getClientRects() 只找真正渲染出来的卡片，搜索结果不会命中隐藏项",
+            "回车打开首个匹配改为复用卡片点击：AI 服务、模型、Skills 现在打开详情，与鼠标点击行为一致",
+            "草稿同步更稳：保存前必须拿到服务端基线（base.revision），避免空基线把服务器配置覆盖；恢复未保存草稿时先加载本机草稿；服务端配置到达前不再被 bundled 数据覆盖",
+            "新增 server-sync.test.mjs 与补充 unified-search.test.mjs，总 377 项"
+        ]
+    },
+    {
         "version": "1.81.0",
         "date": "2026-12-05",
         "title": "浏览器兼容与关于页更新记录",
@@ -87,19 +99,6 @@ window.ABOUT_CHANGELOG = [
             "同步是镜像语义：重复同步只更新不重复添加，仓库里删掉的技能会从导航移除，手写条目不受影响",
             "Token 只存服务端，接口只返回 hasToken",
             "新增 7 项测试（仓库写法、路径安全、tar.gz 解析、frontmatter 扫描、同步落盘、失败保护），总 367 项"
-        ]
-    },
-    {
-        "version": "1.74.0",
-        "date": "2026-12-05",
-        "title": "多网卡地址择优",
-        "items": [
-            "服务端过滤虚拟网卡：/api/server/status 不再把 Docker / WSL / Hyper-V / VMware / VirtualBox 的地址列进对外地址（此前只打「虚拟网卡」标签，仍会被前端当局域网）；统一用 net-rules.mjs 的规则，与宿主机快照、扫描器保持一致",
-            "排序：局域网 → Tailscale → 其他，同标签内 IPv4 优先于 IPv6",
-            "新增 address-pick.js（纯函数，可测）：AI 收集提示词的地址择优——只收 IPv4，跳过虚拟网卡与容器里的 172.x 网桥，局域网最多 2 条、Tailscale 1 条，合计最多 3 条",
-            "提示词补充多网卡规则：明确「最多再加 2 条、不要为每个网卡各写一条线路」；不同机器的场景只写一条主用局域网地址，不要把 ipconfig 的所有网卡都列上",
-            "本机实测（物理网卡 + Tailscale + VirtualBox 192.168.56.1 + WSL 172.24.224.1）：对外地址从 4 条降到 2 条（10.0.0.142 + Tailscale）",
-            "回归测试 +8（新增 address-pick 用例），总 360 项"
         ]
     }
 ];
