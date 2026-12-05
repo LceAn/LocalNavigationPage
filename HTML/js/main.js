@@ -1584,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.82.0';
+    const currentVersion = '1.83.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -3522,44 +3522,103 @@ if ('serviceWorker' in navigator) {
     });
 }
 
-// ================= 关于页：更新记录 =================
-// 数据来自 about-changelog.js（发版时由 scripts/build-about-changelog.mjs 从 CHANGELOG 生成），
-// 每次版本更新都会同步到「设置 → 关于」，不用再翻 GitHub。
+// ================= 关于页：子页切换 + 更新记录 =================
+// 数据来自 about-changelog.js（发版时由 scripts/build-about-changelog.mjs 从 CHANGELOG 生成）。
+// 更新记录单独成页，每个版本默认只露 3 条、先显示最近 5 个版本，避免关于页长得要滚很久。
 (function () {
+    const VISIBLE_RELEASES = 5;
+    const VISIBLE_ITEMS = 3;
+
+    function createReleaseCard(release) {
+        const card = document.createElement('div');
+        card.className = 'about-changelog-item';
+        const head = document.createElement('div');
+        head.className = 'about-changelog-head';
+        const version = document.createElement('strong');
+        version.textContent = 'v' + release.version;
+        const date = document.createElement('span');
+        date.textContent = release.date || '';
+        head.append(version, date);
+        card.append(head);
+        if (release.title) {
+            const title = document.createElement('p');
+            title.className = 'about-changelog-title';
+            title.textContent = release.title;
+            card.append(title);
+        }
+        const items = Array.isArray(release.items) ? release.items : [];
+        if (items.length) {
+            const list = document.createElement('ul');
+            items.slice(0, VISIBLE_ITEMS).forEach(text => {
+                const li = document.createElement('li');
+                li.textContent = text;
+                list.append(li);
+            });
+            card.append(list);
+            const rest = items.slice(VISIBLE_ITEMS);
+            if (rest.length) {
+                const expand = document.createElement('button');
+                expand.type = 'button';
+                expand.className = 'about-changelog-expand';
+                expand.textContent = '展开其余 ' + rest.length + ' 条';
+                expand.addEventListener('click', () => {
+                    rest.forEach(text => {
+                        const li = document.createElement('li');
+                        li.textContent = text;
+                        list.append(li);
+                    });
+                    expand.remove();
+                });
+                card.append(expand);
+            }
+        }
+        return card;
+    }
+
     function renderAboutChangelog() {
         const box = document.getElementById('about-changelog');
         const releases = window.ABOUT_CHANGELOG;
         if (!box || !Array.isArray(releases) || !releases.length) return;
-        box.replaceChildren();
-        releases.forEach(release => {
-            const item = document.createElement('div');
-            item.className = 'about-changelog-item';
-            const head = document.createElement('div');
-            head.className = 'about-changelog-head';
-            const version = document.createElement('strong');
-            version.textContent = 'v' + release.version;
-            const date = document.createElement('span');
-            date.textContent = release.date || '';
-            head.append(version, date);
-            item.append(head);
-            if (release.title) {
-                const title = document.createElement('p');
-                title.className = 'about-changelog-title';
-                title.textContent = release.title;
-                item.append(title);
+        const countBadge = document.getElementById('about-changelog-count');
+        if (countBadge) countBadge.textContent = releases.length + ' 个版本';
+        let shown = VISIBLE_RELEASES;
+        const paint = () => {
+            box.replaceChildren();
+            releases.slice(0, shown).forEach(release => box.append(createReleaseCard(release)));
+            if (shown < releases.length) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'btn-secondary about-changelog-more';
+                more.textContent = '查看更早的 ' + (releases.length - shown) + ' 个版本';
+                more.addEventListener('click', () => { shown = releases.length; paint(); });
+                box.append(more);
             }
-            if (Array.isArray(release.items) && release.items.length) {
-                const list = document.createElement('ul');
-                release.items.forEach(text => {
-                    const li = document.createElement('li');
-                    li.textContent = text;
-                    list.append(li);
+        };
+        paint();
+    }
+
+    function bindAboutSubtabs() {
+        const subtabs = [...document.querySelectorAll('.about-subtab')];
+        if (!subtabs.length) return;
+        subtabs.forEach(button => {
+            button.addEventListener('click', () => {
+                const target = button.dataset.aboutPanel;
+                subtabs.forEach(item => {
+                    const active = item === button;
+                    item.classList.toggle('is-active', active);
+                    item.setAttribute('aria-selected', String(active));
                 });
-                item.append(list);
-            }
-            box.append(item);
+                document.querySelectorAll('.about-panel').forEach(panel => {
+                    panel.hidden = panel.dataset.aboutPanel !== target;
+                });
+            });
         });
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAboutChangelog);
-    else renderAboutChangelog();
+
+    function initAbout() {
+        bindAboutSubtabs();
+        renderAboutChangelog();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAbout);
+    else initAbout();
 })();

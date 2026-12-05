@@ -5568,3 +5568,64 @@ body.dark-mode .host-service-chip { background: rgb(148 163 184 / .12); }
 }
 .about-changelog ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
 .about-changelog li { font-size: 11.5px; line-height: 1.6; color: var(--text-secondary); }
+
+/* 关于页子页（v1.83）：概览 / 更新记录分开，更新记录不再把整页拉长 */
+.about-subtabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 18px;
+    padding: 4px;
+    border: 1px solid var(--glass-line);
+    border-radius: 14px;
+    background: var(--glass-surface);
+}
+.about-subtab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: color .15s, background .15s, box-shadow .15s;
+}
+.about-subtab:hover { color: var(--text-primary); }
+.about-subtab.is-active {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-sm);
+}
+.about-subtab-count {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgb(var(--primary-rgb) / .1);
+    color: var(--primary-color);
+    font-size: 10px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+.about-panel[hidden] { display: none; }
+/* 更新记录面板在居中的 about-content 里需要左对齐 */
+.about-panel[data-about-panel="changelog"] { text-align: left; }
+.about-changelog-expand,
+.about-changelog-more {
+    display: block;
+    margin-top: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--glass-line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--primary-color);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+}
+.about-changelog-expand:hover,
+.about-changelog-more:hover { background: rgb(var(--primary-rgb) / .07); }
+.about-changelog-more { width: 100%; margin-top: 10px; }

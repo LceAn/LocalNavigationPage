@@ -1,6 +1,16 @@
 /* about-changelog.js — 关于页的更新记录（由 scripts/build-about-changelog.mjs 从 docs/CHANGELOG.md 生成，不要手改） */
 window.ABOUT_CHANGELOG = [
     {
+        "version": "1.83.0",
+        "date": "2026-12-06",
+        "title": "关于页拆成子页",
+        "items": [
+            "关于页内部拆成「概览」和「更新记录」两个子页，更新记录不再和功能亮点挤在一页、把页面拉得很长",
+            "更新记录默认只显示最近 5 个版本，每个版本默认 3 条，其余按需「展开其余 N 条」/「查看更早的 N 个版本」",
+            "子页切换带 tab 语义（role=\"tab\" / aria-selected），「更新记录」标签上直接显示版本总数"
+        ]
+    },
+    {
         "version": "1.82.0",
         "date": "2026-12-06",
         "title": "快捷搜索与草稿同步修复",
@@ -84,21 +94,6 @@ window.ABOUT_CHANGELOG = [
             "设置列表里模型条目标记为「模型」；编辑时保留 model / serviceId",
             "归一化：无地址的 AI 条目只有在带 model + serviceId 时才保留，普通 AI 服务仍需地址",
             "回归测试 +3（模型条目保留、地址继承、父服务缺失兜底），总 370 项"
-        ]
-    },
-    {
-        "version": "1.75.0",
-        "date": "2026-12-05",
-        "title": "Skills 仓库托管",
-        "items": [
-            "新增 设置 → 数据 → Skills 仓库：填 GitHub 仓库（owner/repo 或完整地址）、分支、可选 Token（私有仓库），一键「保存并同步」",
-            "导航服务器下载仓库 tarball（不依赖 git 命令），解压到 <数据目录>/skills-repo，整体替换、失败保留上一份可用副本",
-            "每个含 SKILL.md 的目录生成一张技能卡（catalogKey: skills-repo:<路径>），copyValue 指向 http://<导航地址>/skills/<路径>/，其他设备直接浏览、下载",
-            "/skills/… 静态托管：目录返回可点击文件列表，SKILL.md 以 text/markdown 返回；只读、防目录穿越",
-            "技能详情直接读取托管目录里的 SKILL.md（内容目录、配套文件、版本），不再报「服务器尚未找到 SKILL.md」；「技能目录」自动显示为可点击的「导航地址」",
-            "同步是镜像语义：重复同步只更新不重复添加，仓库里删掉的技能会从导航移除，手写条目不受影响",
-            "Token 只存服务端，接口只返回 hasToken",
-            "新增 7 项测试（仓库写法、路径安全、tar.gz 解析、frontmatter 扫描、同步落盘、失败保护），总 367 项"
         ]
     }
 ];
