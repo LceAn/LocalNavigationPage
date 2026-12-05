@@ -11,9 +11,10 @@ function searchFixture(settings = {}, dom = {}) {
         URL,
         document: {
             readyState: 'loading',
-            addEventListener() {},
+            addEventListener: dom.addEventListener || (() => {}),
             getElementById: dom.getElementById || (() => null),
             querySelector: dom.querySelector || (() => null),
+            querySelectorAll: dom.querySelectorAll || (() => []),
             body: dom.body || { classList: { contains: () => false, toggle() {} } }
         },
         getSetting(name, fallback) {
@@ -131,15 +132,57 @@ test('applyMainSearchValue：主框输入同步到旧输入框与筛选状态', 
     assert.deepEqual(calls, ['jellyfin']);
 });
 
-test('openFirstMatchingShortcut：打开筛选结果里的第一张卡片', () => {
-    const calls = [];
-    const card = { getAttribute: () => '7' };
-    const context = searchFixture({}, {
-        querySelector(selector) { return selector.includes('.link-card') ? card : null; }
+test('开关面板保留主搜索词，重新展开后用当前值筛选', () => {
+    const drawer = { hidden: true };
+    const main = { value: 'Ollama', dataset: {} };
+    const legacy = { value: '' };
+    const search = searchFixture({}, {
+        getElementById: id => ({ 'navigation-view': drawer, 'search-input': main, 'navigation-search': legacy }[id])
     });
-    context.getNavigationItems = () => [{ ID: 7, name: 'A' }];
-    context.getPreferredUrlInfo = () => ({ address: 'http://10.0.0.7:80' });
-    context.openLinkUrl = (item, url) => calls.push([item.ID, url]);
-    assert.equal(context.openFirstMatchingShortcut(), true);
-    assert.deepEqual(calls, [[7, 'http://10.0.0.7:80']]);
+    const queries = [];
+    search.setNavigationQuery = value => queries.push(value);
+    drawer.hidden = false;
+    search.onNavigationOpened();
+    assert.equal(legacy.value, 'Ollama');
+    drawer.hidden = true;
+    search.onNavigationClosed();
+    assert.equal(main.value, 'Ollama');
+    main.value = 'SSH';
+    drawer.hidden = false;
+    search.onNavigationOpened();
+    assert.equal(legacy.value, 'SSH');
+    assert.deepEqual(queries, ['Ollama', 'SSH']);
+});
+
+test('回车激活首张可见卡片的点击行为，跳过空输入、输入法选词及修饰键', () => {
+    let onKeydown;
+    let clicks = 0;
+    const target = { id: 'search-input', value: 'SSH', dataset: {}, addEventListener() {}, getAttribute: () => '' };
+    const cards = [
+        { getClientRects: () => [], click() { assert.fail('不应激活隐藏卡片'); } },
+        { getClientRects: () => [{}], click() { clicks += 1; } }
+    ];
+    const context = searchFixture({}, {
+        getElementById: id => ({ 'navigation-view': { hidden: false }, 'search-input': target }[id]),
+        querySelectorAll: () => cards,
+        addEventListener(name, callback) { if (name === 'keydown') onKeydown = callback; }
+    });
+    context.initUnifiedSearch();
+    const event = {
+        key: 'Enter', target, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}
+    };
+    for (const overrides of [
+        { isComposing: true }, { keyCode: 229 }, { shiftKey: true },
+        { target: { ...target, value: ' ' } }
+    ]) {
+        const ignored = { ...event, ...overrides };
+        onKeydown(ignored);
+        assert.equal(ignored.defaultPrevented, undefined);
+    }
+    assert.equal(clicks, 0);
+    onKeydown(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(clicks, 1);
+    cards.length = 0;
+    assert.equal(context.openFirstMatchingShortcut(), false);
 });

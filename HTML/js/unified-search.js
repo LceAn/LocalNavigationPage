@@ -97,8 +97,13 @@
         // 这样切换到「独立搜索框」模式时不用额外刷新。
         var find = doc.querySelector('.navigation-find');
         if (find) find.hidden = mode === 'merged' && open;
+        var input = doc.getElementById('search-input');
+        if (open) {
+            if (mode === 'merged') lnpApplyMainSearchValue(input?.value);
+            else lnpSetNavigationQuery(doc.getElementById('navigation-search')?.value || '');
+        }
         // 主动应用模式：允许回退到 updateSearchPlaceholder 重算基础文案（关闭面板时恢复）
-        lnpApplyPlaceholder(doc.getElementById('search-input'), mode, open, true);
+        lnpApplyPlaceholder(input, mode, open, true);
     }
 
     // 供 search-engines.js 的 updateSearchPlaceholder() 末尾调用，避免引擎切换时把提示覆盖掉。
@@ -107,17 +112,14 @@
         lnpApplyPlaceholder(input, lnpShortcutSearchMode(), lnpIsNavigationOpen(), false);
     }
 
-    function lnpOpenFirstMatch() {
-        var doc = global.document;
-        var card = doc && doc.querySelector('#link-container .navigation-grid .link-card[data-link-id]');
+    function lnpFindFirstMatch() {
+        var cards = global.document.querySelectorAll('#link-container .navigation-grid .link-card[data-link-id]');
+        return Array.from(cards).find(card => card.getClientRects().length > 0);
+    }
+
+    function lnpOpenFirstMatch(card = lnpFindFirstMatch()) {
         if (!card) return false;
-        var id = String(card.getAttribute('data-link-id'));
-        var items = typeof global.getNavigationItems === 'function' ? global.getNavigationItems() : [];
-        var item = items.find(entry => String(entry.ID) === id);
-        if (!item || typeof global.getPreferredUrlInfo !== 'function' || typeof global.openLinkUrl !== 'function') return false;
-        var preferred = global.getPreferredUrlInfo(item);
-        if (!preferred) return false;
-        global.openLinkUrl(item, preferred.address);
+        card.click();
         return true;
     }
 
@@ -135,37 +137,20 @@
     }
 
     function lnpOnMainKeydown(event) {
-        if (event.key !== 'Enter' || event.defaultPrevented) return;
+        if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
         var target = event.target;
-        if (!target || target.id !== 'search-input') return;
-        var hasMatches = Boolean(global.document.querySelector('#link-container .navigation-grid .link-card[data-link-id]'));
+        if (!target || target.id !== 'search-input' || !target.value.trim()) return;
+        var card = lnpFindFirstMatch();
         if (!lnpShouldInterceptEnter({
             open: lnpIsNavigationOpen(),
             mode: lnpShortcutSearchMode(),
             enterAction: lnpShortcutEnterAction(),
-            hasMatches: hasMatches,
+            hasMatches: Boolean(card),
             shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey
         })) return;
         event.preventDefault();
         event.stopPropagation();
-        lnpOpenFirstMatch();
-    }
-
-    function lnpOnNavigationOpened() {
-        if (lnpShortcutSearchMode() !== 'merged') { lnpApplyUnifiedSearchMode(); return; }
-        var input = global.document.getElementById('search-input');
-        if (input) input.value = '';
-        lnpSetNavigationQuery('');
-        lnpApplyUnifiedSearchMode();
-    }
-
-    function lnpOnNavigationClosed() {
-        if (lnpShortcutSearchMode() === 'merged') {
-            var input = global.document.getElementById('search-input');
-            if (input) input.value = '';
-            lnpSetNavigationQuery('');
-        }
-        lnpApplyUnifiedSearchMode();
+        lnpOpenFirstMatch(card);
     }
 
     /* 「默认线路」下拉搬到标签行右端：合并模式下原 toolbar 行只剩被隐藏的
@@ -201,8 +186,8 @@
         shouldInterceptShortcutEnter: lnpShouldInterceptEnter,
         applyUnifiedSearchMode: lnpApplyUnifiedSearchMode,
         applyUnifiedSearchPlaceholder: lnpApplyUnifiedSearchPlaceholder,
-        onNavigationOpened: lnpOnNavigationOpened,
-        onNavigationClosed: lnpOnNavigationClosed,
+        onNavigationOpened: lnpApplyUnifiedSearchMode,
+        onNavigationClosed: lnpApplyUnifiedSearchMode,
         applyMainSearchValue: lnpApplyMainSearchValue,
         openFirstMatchingShortcut: lnpOpenFirstMatch,
         initUnifiedSearch: lnpInit

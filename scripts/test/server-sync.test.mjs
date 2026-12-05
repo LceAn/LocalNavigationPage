@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 const source = readFileSync(new URL('../../HTML/js/server-sync.js', import.meta.url), 'utf8');
 const merge = new Function('window', 'document', source + '\nreturn mergeNavigationConfig;')({}, { addEventListener() {} });
 const entry = (ID, name) => ({ ID, name, url: 'https://example.com/' + ID });
@@ -38,3 +39,72 @@ test('共享分类的修改保留其他设备新增的设置', () => {
   const result = merge({ ...config([]), settings: { customCategories: [] } }, { ...config([]), settings: { customCategories: ['AI'] } }, { ...config([]), settings: { customCategories: [], customCategoryIcons: { AI: 'ri-robot-line' } } });
   assert.deepEqual(result.settings, { customCategories: ['AI'], customCategoryIcons: { AI: 'ri-robot-line' } });
 });
+
+function draftFixture({ offline = false } = {}) {
+  const base = { ...config([entry(1, '原名称'), entry(2, '原分组')]), revision: 'r1' };
+  const draft = [entry(1, '本机改名'), base.links[1]];
+  const remote = { ...config([base.links[0], entry(2, '远端改名')]), revision: 'r2' };
+  const settings = new Map([
+    ['navigationLinks', { links: draft }],
+    ['navigationServerBase', base],
+    ['navigationDirty', true]
+  ]);
+  const requests = [];
+  const response = data => ({ ok: true, json: async () => data });
+  const elements = new Map();
+  const context = vm.createContext({
+    document: {
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, { dataset: {} });
+        return elements.get(id);
+      },
+      addEventListener() {}
+    },
+    AbortSignal, Event,
+    fetch: async (path, options) => {
+      requests.push({ path, options });
+      if (offline) throw new Error('离线');
+      if (path === 'api/config' && options.method !== 'PUT') return response(remote);
+      if (path === 'data/links.json') return response(config([]));
+      if (options.headers['If-Match'] === 'r1') return { ok: false, status: 409 };
+      return response({ revision: 'r3' });
+    },
+    setTimeout() {},
+    clearTimeout() {},
+    getSetting: (key, fallback) => settings.get(key) ?? fallback,
+    setSetting: (key, value) => settings.set(key, value),
+    getDefaultNetworkEnvironments: () => [],
+    loadStoredLinks: () => draft,
+    LINKS_STORAGE_KEY: 'navigationLinks',
+    fallbackLinks: [],
+    links: [],
+    normalizeLinks: links => links,
+    renderLinksByCategory() {},
+    renderRecentLinks() {},
+    renderLinksInSettingsIfVisible() {},
+    restartStatusMonitor() {},
+    dispatchEvent() {}
+  });
+  context.window = context;
+  vm.runInContext(source, context);
+  return { context, settings, requests, connect: () => { offline = false; } };
+}
+
+async function verifyDraftRecovery(offline) {
+  const { context, settings, requests, connect } = draftFixture({ offline });
+  await context.flushNavigationChanges();
+  assert.equal(requests.length, 0);
+  await context.loadNavigationSource();
+  if (offline) context.links = context.loadStoredLinks();
+  assert.equal(context.links[0]?.name, '本机改名');
+  connect();
+  await context.flushNavigationChanges();
+  const writes = requests.filter(request => request.options.method === 'PUT');
+  assert.deepEqual(writes.map(request => request.options.headers['If-Match']), ['r1', 'r2']);
+  assert.deepEqual(JSON.parse(writes[1].options.body).links.map(item => item.name), ['本机改名', '远端改名']);
+  assert.equal(settings.get('navigationServerBase').revision, 'r3');
+  assert.equal(settings.get('navigationDirty'), false);
+}
+
+test('带草稿刷新时显示本机修改并恢复自动保存', () => verifyDraftRecovery(false));
+test('带草稿离线打开后重连仍能合并保存', () => verifyDraftRecovery(true));

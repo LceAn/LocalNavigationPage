@@ -43,6 +43,7 @@ function mergeNavigationConfig(base, local, remote) {
 (function () {
     const sharedKeys = ['customCategories', 'customCategoryIcons', 'customCategoryOrder', 'customTileOrder', 'hiddenCatalogKeys', 'networkEnvironments', 'hosts'];
     let base = null;
+    let sourceReady = false;
     let busy = false;
     let applying = false;
     let generation = 0;
@@ -105,9 +106,8 @@ function mergeNavigationConfig(base, local, remote) {
     async function flush() {
         clearTimeout(timer);
         if (busy || !dirty) return;
-        // 初次配置还没落地时 links 可能仍是空数组，直接写回会把服务器清空。
-        // 离线环境最多重试 5 次（约 3 秒）后放弃，改动仍在本地草稿里。
-        if (!window.serverConfigLoaded) {
+        // 等待初次加载完成，并要求一份带版本的服务端基线，才能安全合并本机草稿。
+        if (!sourceReady || !base?.revision) {
             if (readyRetries < 5) {
                 readyRetries += 1;
                 timer = setTimeout(flush, 600);
@@ -123,13 +123,7 @@ function mergeNavigationConfig(base, local, remote) {
         try {
             status('正在保存', 'saving');
             let payload = local;
-            let revision = base?.revision;
-            if (!revision) {
-                const remote = await readConfig();
-                payload = mergeNavigationConfig(base || remote, local, remote);
-                revision = remote.revision;
-            }
-            let response = await writeConfig(payload, revision, window.allowEmptyNavigationSave === true);
+            let response = await writeConfig(payload, base.revision, window.allowEmptyNavigationSave === true);
             if (response.status === 409) {
                 const remote = await readConfig();
                 payload = mergeNavigationConfig(base, local, remote);
@@ -162,11 +156,13 @@ function mergeNavigationConfig(base, local, remote) {
     window.loadNavigationSource = async () => {
         const stored = getSetting(LINKS_STORAGE_KEY, null);
         const storedBase = getSetting('navigationServerBase', null);
+        const hasStoredBase = storedBase?.revision && Array.isArray(storedBase.links);
         dirty = Boolean(getSetting('navigationDirty', false));
         try {
             const remote = await readConfig();
-            if (dirty && stored && storedBase) {
+            if (dirty && stored && hasStoredBase) {
                 base = storedBase;
+                links = loadStoredLinks(remote.links);
                 status('正在同步本机草稿', 'saving');
                 timer = setTimeout(flush, 400);
             } else {
@@ -177,12 +173,13 @@ function mergeNavigationConfig(base, local, remote) {
                 rememberBase(remote);
                 dirty = false;
                 setSetting('navigationDirty', false);
-                window.serverConfigLoaded = true;
                 status('已连接 · 修改自动保存');
             }
+            window.serverConfigLoaded = true;
             document.getElementById('server-recover').hidden = !getSetting('navigationRecovery', null);
             return { ok: true, json: async () => remote };
         } catch {
+            if (stored && hasStoredBase) base = storedBase;
             status('当前为本机模式 · 使用 npm run serve 启动在线管理', 'offline');
             for (const path of ['data/links.json', 'data/links.json.default']) {
                 try {
@@ -190,12 +187,12 @@ function mergeNavigationConfig(base, local, remote) {
                     if (!response.ok) continue;
                     const data = await response.json();
                     if (!Array.isArray(data.links)) continue;
-                    base = { links: normalizeLinks(data.links), settings: snapshot().settings };
                     return { ok: true, json: async () => data };
                 } catch { /* 继续读取兼容模板 */ }
             }
-            base = { links: normalizeLinks(fallbackLinks), settings: snapshot().settings };
-            return { ok: true, json: async () => base };
+            return { ok: true, json: async () => ({ links: fallbackLinks }) };
+        } finally {
+            sourceReady = true;
         }
     };
     window.markNavigationDirty = () => {
@@ -211,7 +208,7 @@ function mergeNavigationConfig(base, local, remote) {
         if (sharedKeys.includes(key)) window.markNavigationDirty();
     };
     window.refreshNavigationFromServer = async (force = false) => {
-        if (busy || (dirty && !force) || document.querySelector('.modal-overlay.show, #resource-detail-dialog[open]')) return;
+        if (!sourceReady || busy || (dirty && !force) || document.querySelector('.modal-overlay.show, #resource-detail-dialog[open]')) return;
         if (force && dirty && !confirm('读取服务器版本会替换当前未保存的修改，继续？')) return;
         busy = true;
         const refreshGeneration = generation;

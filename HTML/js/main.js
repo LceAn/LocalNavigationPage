@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
         })
         .then(data => {
             bundledLinks = normalizeLinks(data.links);
-            links = window.serverConfigLoaded ? bundledLinks : loadStoredLinks(bundledLinks);
+            if (!window.serverConfigLoaded) links = loadStoredLinks(bundledLinks);
             migrateHostsInPlace();
             renderLinksByCategory(links);
             renderRecentLinks(links);
@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", function () {
         .catch(error => {
             console.error('加载链接数据失败：', error);
             bundledLinks = normalizeLinks(fallbackLinks);
-            links = window.serverConfigLoaded ? bundledLinks : loadStoredLinks(bundledLinks);
+            if (!window.serverConfigLoaded) links = loadStoredLinks(bundledLinks);
             migrateHostsInPlace();
             renderLinksByCategory(links);
             renderRecentLinks(links);
@@ -3100,7 +3100,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const searchInput = document.getElementById('search-input');
     if (searchInput) {
         searchInput.addEventListener('keydown', event => {
-            if (event.key !== 'Enter') return;
+            if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
             // 前缀搜索："/b 关键词" 用 b 开头的引擎搜索（匹配引擎名前缀或自定义 prefix 字段）
             const raw = searchInput.value.trim();
             const prefixMatch = raw.match(/^\/(\S+)\s+(.+)$/);
