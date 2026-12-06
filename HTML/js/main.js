@@ -1557,6 +1557,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (confirm('确定要清除全部缓存吗？将清除探测状态、天气缓存、AI 模型缓存等，页面将刷新。')) {
                 // 只清缓存类 key，不清用户数据
                 const cacheKeys = ['linkStatusCache', 'weatherCache', 'versionCheckCache', 'lnp:aiModelCache', 'lnp:catalogCache'];
+                localStorage.removeItem('lnp:linkStatusCache');
                 const s = JSON.parse(localStorage.getItem('lnp:settings') || '{}');
                 cacheKeys.forEach(k => delete s[k]);
                 localStorage.setItem('lnp:settings', JSON.stringify(s));
@@ -1584,7 +1585,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.86.1';
+    const currentVersion = '1.87.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -3621,4 +3622,75 @@ if ('serviceWorker' in navigator) {
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAbout);
     else initAbout();
+})();
+
+// ================= 本地存储明细 =================
+// 「存储已满」时最需要知道是谁占的：按 localStorage 各 key 的字符数排序（配额按字符计），
+// 可重建的缓存直接给一个「清」按钮。只读展示，不动用户数据。
+(function () {
+    const CACHE_KEYS = ['lnp:linkStatusCache', 'linkStatusCache', 'lnp:aiModelCache', 'lnp:catalogCache', 'weatherCache', 'versionCheckCache'];
+
+    function renderStorageBreakdown() {
+        const box = document.getElementById('storage-breakdown');
+        if (!box || typeof localStorage === 'undefined') return;
+        const rows = [];
+        let total = 0;
+        for (let i = 0; i < localStorage.length; i += 1) {
+            const key = localStorage.key(i);
+            if (!key) continue;
+            const chars = (localStorage.getItem(key) || '').length;
+            total += chars;
+            rows.push({ key, chars });
+        }
+        rows.sort((a, b) => b.chars - a.chars);
+        box.replaceChildren();
+        const head = document.createElement('p');
+        head.className = 'storage-breakdown-total';
+        head.textContent = `${rows.length} 项 · ${(total / 1024).toFixed(1)} K 字符（浏览器配额约 5000 K 字符）`;
+        box.append(head);
+        rows.slice(0, 12).forEach(row => {
+            const line = document.createElement('div');
+            line.className = 'storage-breakdown-row';
+            if (row.chars > 300 * 1024) line.classList.add('is-heavy');
+            const name = document.createElement('code');
+            name.textContent = row.key;
+            const size = document.createElement('span');
+            size.className = 'storage-breakdown-size';
+            size.textContent = (row.chars / 1024).toFixed(1) + ' K';
+            line.append(name, size);
+            if (CACHE_KEYS.includes(row.key)) {
+                const clear = document.createElement('button');
+                clear.type = 'button';
+                clear.className = 'storage-breakdown-clear';
+                clear.textContent = '清缓存';
+                clear.addEventListener('click', () => {
+                    localStorage.removeItem(row.key);
+                    renderStorageBreakdown();
+                    window.showMessage?.('已清除 ' + row.key, 'success');
+                });
+                line.append(clear);
+            }
+            box.append(line);
+        });
+        box.hidden = false;
+    }
+    window.renderStorageBreakdown = renderStorageBreakdown;
+
+    function bind() {
+        const toggle = document.getElementById('storage-breakdown-toggle');
+        const box = document.getElementById('storage-breakdown');
+        if (!toggle || !box) return;
+        toggle.addEventListener('click', () => {
+            const label = toggle.querySelector('span');
+            if (!box.hidden) {
+                box.hidden = true;
+                if (label) label.textContent = '查看本地存储明细';
+                return;
+            }
+            renderStorageBreakdown();
+            if (label) label.textContent = '收起存储明细';
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+    else bind();
 })();

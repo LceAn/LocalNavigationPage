@@ -44,7 +44,10 @@ test('最低延迟选择排除失效、过期与异常缓存，未检测时沿�
   api.setLinkStatus(service.urls[1].address, { online: true, ms: null });
   api.setLinkStatus(service.urls[2].address, { online: null, ms: 40 });
   assert.equal(api.getPreferredUrlInfo(service).address, service.urls[2].address);
-  api.setSetting('linkStatusCache', { [service.urls[2].address]: { online: true, ms: 1, ts: Date.now() - 1000000, probeVersion: 2 } });
+  // 探测缓存已迁到独立 key：整体替换成「只有 urls[2] 且已过期」，验证选路会忽略它并回退配置优先级
+  api.writeStorage('lnp:linkStatusCache', JSON.stringify({
+    [service.urls[2].address]: { online: true, ms: 1, ts: Date.now() - 1000000, probeVersion: 2 }
+  }));
   assert.equal(api.getPreferredUrlInfo(service).address, service.urls[0].address);
   api.setLinkStatus(service.urls[0].address, { online: undefined, ms: -1 });
   api.setLinkStatus(service.urls[1].address, { online: true, ms: Infinity });

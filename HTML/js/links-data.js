@@ -176,18 +176,37 @@ function getRecentLinks() {
 
 // ============ 链接状态监控（P0-2）============
 // 从当前浏览器探测每个 HTTP(S) 地址的可达性，结果按 URL 独立缓存。
-const LINK_STATUS_CACHE_KEY = 'linkStatusCache';
+// 探测结果单独存一个 key：以前塞在 lnp:settings 里，每探测一个地址都要重写整个设置包
+// （含全部链接和服务端快照），写入量大、频率高，配额一紧就反复报「存储已满」。
+const LINK_STATUS_CACHE_KEY = 'lnp:linkStatusCache';
+const LINK_STATUS_CACHE_LIMIT = 400;
 const LINK_STATUS_PROBE_VERSION = 2;
 const PROBE_TIMEOUT_MS = 3000;
 const PROBE_INTERVAL_MS = 60000;
 
 function getLinkStatusCache() {
-    return getSetting(LINK_STATUS_CACHE_KEY, {}) || {};
+    const stored = readJSONStorage(LINK_STATUS_CACHE_KEY, null);
+    if (stored && typeof stored === 'object') return stored;
+    // 旧版本把探测缓存塞在 settings 里：搬到独立 key，之后不再拖累设置写入
+    const legacy = getSetting('linkStatusCache', null);
+    if (legacy && typeof legacy === 'object' && Object.keys(legacy).length) {
+        writeStorage(LINK_STATUS_CACHE_KEY, JSON.stringify(legacy));
+        return legacy;
+    }
+    return {};
 }
 function setLinkStatus(url, status) {
     const cache = getLinkStatusCache();
     cache[url] = { ...status, probeVersion: LINK_STATUS_PROBE_VERSION, ts: Date.now() };
-    setSetting(LINK_STATUS_CACHE_KEY, cache);
+    const entries = Object.entries(cache);
+    let payload = cache;
+    if (entries.length > LINK_STATUS_CACHE_LIMIT) {
+        // 只保留最近探测的若干条，避免地址越加越多时缓存无限膨胀
+        payload = Object.fromEntries(entries
+            .sort((a, b) => (Number(b[1]?.ts) || 0) - (Number(a[1]?.ts) || 0))
+            .slice(0, LINK_STATUS_CACHE_LIMIT));
+    }
+    writeStorage(LINK_STATUS_CACHE_KEY, JSON.stringify(payload));
 }
 
 // 探测单个 URL：online=可达, ms=响应毫秒, 仅对 http(s) 有效

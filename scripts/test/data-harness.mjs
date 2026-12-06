@@ -53,7 +53,10 @@ function runScript(sandbox, relativePath, exportNames = [], bridge = {}) {
 // 载入数据层,返回沙箱(window 上挂着全部全局函数)
 export function loadDataLayer({ storage } = {}) {
   const ctx = createSandbox({ storage });
-  runScript(ctx.sandbox, 'HTML/js/storage.js', ['LAST_USED_LINK_URLS_KEY', 'HOME_FEATURE_SETTINGS_KEY']);
+  runScript(ctx.sandbox, 'HTML/js/storage.js', [
+    'LAST_USED_LINK_URLS_KEY', 'HOME_FEATURE_SETTINGS_KEY',
+    'getSetting', 'setSetting', 'getAllSettings', 'setAllSettings', 'readJSONStorage', 'writeStorage'
+  ]);
   // 桥接 storage 层到数据层(对应浏览器全局作用域的跨脚本共享)
   const bridge = {
     LAST_USED_LINK_URLS_KEY: ctx.sandbox.LAST_USED_LINK_URLS_KEY,

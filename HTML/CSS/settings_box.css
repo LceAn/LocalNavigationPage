@@ -5629,3 +5629,47 @@ body.dark-mode .host-service-chip { background: rgb(148 163 184 / .12); }
 .about-changelog-expand:hover,
 .about-changelog-more:hover { background: rgb(var(--primary-rgb) / .07); }
 .about-changelog-more { width: 100%; margin-top: 10px; }
+
+/* 本地存储明细（v1.87）：谁把 localStorage 占满了 */
+.storage-breakdown-toggle { margin-top: 12px; }
+.storage-breakdown {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--glass-line);
+    border-radius: 12px;
+    background: var(--glass-surface);
+}
+.storage-breakdown-total { margin: 0 0 4px; font-size: 11.5px; color: var(--text-tertiary); }
+.storage-breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: var(--glass-card);
+    font-size: 11.5px;
+}
+.storage-breakdown-row code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-primary);
+}
+.storage-breakdown-size { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.storage-breakdown-row.is-heavy .storage-breakdown-size { color: #dc2626; font-weight: 600; }
+.storage-breakdown-clear {
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid var(--glass-line);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--primary-color);
+    font: inherit;
+    font-size: 10.5px;
+    cursor: pointer;
+}
+.storage-breakdown-clear:hover { background: rgb(var(--primary-rgb) / .08); }

@@ -71,12 +71,33 @@ function getAllSettings() {
 
 function setAllSettings(settings) {
     settings.schemaVersion = SETTINGS_SCHEMA_VERSION;
-    const ok = writeStorage(STORAGE_KEY, JSON.stringify(settings));
-    if (ok) {
-        _settingsCache = settings;
-        _settingsLoaded = true;
+    const persist = () => {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+            return true;
+        } catch (error) {
+            return error;
+        }
+    };
+    let result = persist();
+    if (result !== true) {
+        // 第一次失败：丢掉可重建的缓存再试一次（探测状态 / 天气 / AI 模型都能重新算出来）
+        let dropped = false;
+        for (const cacheKey of REBUILDABLE_CACHE_KEYS) {
+            if (cacheKey in settings) { delete settings[cacheKey]; dropped = true; }
+        }
+        if (dropped) {
+            result = persist();
+            if (result === true) console.warn('[lnp] 存储接近上限，已自动清理可重建缓存后保存');
+        }
     }
-    return ok;
+    if (result !== true) {
+        reportStorageIssue(result, STORAGE_KEY);
+        return false;
+    }
+    _settingsCache = settings;
+    _settingsLoaded = true;
+    return true;
 }
 
 // 设置键重命名迁移：把旧键的值搬到新键（仅当新键不存在时），用于设置项命名规范化。
@@ -142,18 +163,37 @@ function readJSONStorage(key, fallbackValue) {
     }
 }
 
-// 统一的安全写入：捕获配额超限（QuotaExceededError），避免静默丢数据。
-// 失败时延迟提示一次（用 showMessage，若尚未定义则仅 console）。
+// 可重建的缓存键：存储超限时优先丢掉它们再重试，绝不拿用户数据开刀
+const REBUILDABLE_CACHE_KEYS = [
+    'linkStatusCache', 'weatherCache',
+    'lnp:aiModelCache', 'aiModelCache',
+    'lnp:catalogCache', 'catalogCache',
+    'versionCheckCache'
+];
+let lastStorageIssueAt = 0;
+
+// 存储写入失败统一在这里提示：探测状态每轮会写很多次，不能每次都弹窗。
+// 先区分「真的满了」和「浏览器拒绝存储（隐私模式 / 禁用 Cookie）」。
+function reportStorageIssue(error, key) {
+    console.error(`写入本地配置失败：${key}`, error);
+    const now = Date.now();
+    if (now - lastStorageIssueAt < 30 * 1000) return;
+    lastStorageIssueAt = now;
+    const notify = window.showMessage;
+    if (typeof notify !== 'function') return;
+    const quota = Boolean(error && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014));
+    notify(quota
+        ? '本地存储已满：已尝试自动清理可重建的缓存；仍失败请到「设置 → 数据」导出备份后清理'
+        : '浏览器拒绝写入本地存储（可能是隐私模式或禁用了站点存储），本次修改仅保留在内存', 'error');
+}
+
+// 统一的安全写入：捕获异常，避免静默丢数据。
 function writeStorage(key, value) {
     try {
         localStorage.setItem(key, value);
         return true;
     } catch (error) {
-        console.error(`写入本地配置失败：${key}`, error);
-        const notify = window.showMessage;
-        if (typeof notify === 'function') {
-            notify('本地存储已满，请导出备份后清理再操作');
-        }
+        reportStorageIssue(error, key);
         return false;
     }
 }

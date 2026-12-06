@@ -1,6 +1,6 @@
 FROM node:22-alpine
 LABEL maintainer="LceAn <lcean@users.noreply.github.com>"
-LABEL version="1.86.1"
+LABEL version="1.87.0"
 WORKDIR /app
 COPY HTML/ ./HTML/
 # serve.mjs 在启动时 import 下面这些模块，少拷任何一个容器都起不来；
