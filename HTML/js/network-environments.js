@@ -217,7 +217,7 @@ function getNetworkEnvironmentMeasurement(profile) {
         document.getElementById('network-configure').addEventListener('click', () => {
             closePopover();
             window.openSettingsPanel();
-            window.activateSettingsTab('homecontent');
+            window.activateSettingsTab('server');
             document.querySelector('[data-section-id="homecontent.network"]').scrollIntoView({ block: 'start', behavior: 'smooth' });
         });
         document.getElementById('network-environment-add').addEventListener('click', () => {
