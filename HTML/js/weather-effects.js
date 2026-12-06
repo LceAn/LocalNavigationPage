@@ -39,6 +39,17 @@ const WEATHER_FX_PROFILES = {
     fog: { family: 'fog' },
     haze: { family: 'haze' },
     wind: { family: 'wind', gust: 1 },
+    // 狂风：横向长流线几乎水平掠过（rain 通道 streak 模式）
+    'wind-gale': { family: 'wind', gust: 2.6, rain: { count: 1.6, speed: 1, len: [30, 60], width: 1.4, alpha: [.18, .38], slant: 3.4, mode: 'streak' } },
+    // 浓雾：能见度更低，雾层更厚
+    'fog-dense': { family: 'fog', veil: .34 },
+    // 冰雹：小冰粒快速砸落（snow 通道 fall 模式，不飘）
+    hail: { family: 'snow', snow: { count: 2.8, speed: 2.3, size: [1.4, 3], mode: 'fall' }, veil: .16 },
+    // 沙尘：横向漂移的细颗粒 + 暖色霾
+    dust: { family: 'haze', dust: { count: 2.4, speed: .9, size: [1.1, 2.6] }, veil: .26, gust: 2.2 },
+    // 极光与彩虹由 CSS 光带层绘制，这里只声明所属大类
+    aurora: { family: 'clear' },
+    rainbow: { family: 'clear' },
 
     // 雨：毛毛雨 → 特大暴雨，密度、长度、速度、压暗逐级放大
     drizzle: { family: 'rain', rain: { count: 2.2, speed: .45, len: [5, 12], width: 1.05, alpha: [.24, .46], slant: .05 } },
@@ -102,6 +113,13 @@ function getWeatherAtmosphereCondition(code, description = '') {
         }
     }
     const text = String(description || '');
+    // 稀有/特殊天气优先判断：冰雹、沙尘、狂风、浓雾、彩虹、极光
+    if (/hail|冰雹|冰粒/i.test(text)) return 'hail';
+    if (/aurora|极光/i.test(text)) return 'aurora';
+    if (/rainbow|彩虹/i.test(text)) return 'rainbow';
+    if (/dust|sandstorm|沙尘|扬沙|沙暴/i.test(text)) return 'dust';
+    if (/dense fog|thick fog|浓雾|大雾/i.test(text)) return 'fog-dense';
+    if (/gale|hurricane|typhoon|狂风|大风|飓风|台风/i.test(text)) return 'wind-gale';
     if (/blizzard|暴雪|雪暴/i.test(text)) return 'snow-storm';
     if (/thunder|storm|雷/i.test(text)) return /heavy|strong|大|暴/i.test(text) ? 'thunder-heavy' : 'thunder';
     if (/torrential|倾盆|特大暴雨/i.test(text)) return 'rain-torrential';
@@ -166,6 +184,7 @@ function getWeatherCanvasScale(width, height, ratio) {
     let snowContext;
     let rain = [];
     let snow = [];
+    let dust = [];
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -214,6 +233,7 @@ function getWeatherCanvasScale(width, height, ratio) {
         gust = profile.gust || 1;
         rain = [];
         snow = [];
+        dust = [];
 
         if (profile.rain) {
             const p = profile.rain;
@@ -231,12 +251,27 @@ function getWeatherCanvasScale(width, height, ratio) {
         if (profile.snow) {
             const p = profile.snow;
             const total = Math.min(300, Math.max(12, Math.round(area * .9 * p.count * tuning.count)));
+            const falling = p.mode === 'fall';
             snow = Array.from({ length: total }, () => ({
                 x: Math.random() * width,
                 y: Math.random() * height,
-                speed: (18 + Math.random() * 44) * p.speed * tuning.speed,
+                // 冰雹直线快速砸落；雪片慢速飘落
+                speed: (falling ? 480 + Math.random() * 260 : 18 + Math.random() * 44) * p.speed * tuning.speed,
                 radius: rand(p.size[0], p.size[1]),
-                phase: Math.random() * Math.PI * 2
+                phase: Math.random() * Math.PI * 2,
+                mode: p.mode || 'drift'
+            }));
+        }
+        if (profile.dust) {
+            const p = profile.dust;
+            const total = Math.min(320, Math.max(18, Math.round(area * 1.1 * p.count * tuning.count)));
+            dust = Array.from({ length: total }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                speed: (70 + Math.random() * 110) * p.speed * tuning.speed,
+                radius: rand(p.size[0], p.size[1]),
+                phase: Math.random() * Math.PI * 2,
+                alpha: rand(.32, .68)
             }));
         }
         builtSignature = `${kind}|${tuning.count}|${tuning.speed}|${width}x${height}`;
@@ -256,6 +291,7 @@ function getWeatherCanvasScale(width, height, ratio) {
         const off = tuning.off;
         const rainOff = off.includes('rain') || (state.kind.startsWith('thunder') && off.includes('thunder'));
         const snowOff = off.includes('snow');
+        const dustOff = off.includes('haze');
 
         if (rain.length && !rainOff) {
             rainContext.lineCap = 'round';
@@ -278,12 +314,16 @@ function getWeatherCanvasScale(width, height, ratio) {
         }
 
         if (snow.length && !snowOff) {
-            snowContext.shadowBlur = dark ? 6 : 7;
-            snowContext.shadowColor = dark ? 'rgba(206,228,255,.5)' : 'rgba(96,128,168,.55)';
-            snowContext.fillStyle = dark ? 'rgba(232,243,255,.9)' : 'rgba(255,255,255,.96)';
+            const hail = snow[0].mode === 'fall';
+            snowContext.shadowBlur = hail ? 3 : dark ? 6 : 7;
+            snowContext.shadowColor = hail ? 'rgba(214,238,255,.7)' : dark ? 'rgba(206,228,255,.5)' : 'rgba(96,128,168,.55)';
+            snowContext.fillStyle = hail
+                ? (dark ? 'rgba(226,242,255,.95)' : 'rgba(242,250,255,.98)')
+                : (dark ? 'rgba(232,243,255,.9)' : 'rgba(255,255,255,.96)');
             for (const flake of snow) {
                 flake.y += flake.speed * delta;
-                flake.x += (Math.sin(time / 3000 + flake.phase) * 12 + gust * 18) * delta;
+                // 冰雹不随气流左右飘
+                if (!hail) flake.x += (Math.sin(time / 3000 + flake.phase) * 12 + gust * 18) * delta;
                 if (flake.y > height + 6) { flake.y = -6; flake.x = Math.random() * width; }
                 if (flake.x > width + 20) flake.x = -10;
                 snowContext.beginPath();
@@ -291,6 +331,23 @@ function getWeatherCanvasScale(width, height, ratio) {
                 snowContext.fill();
             }
             snowContext.shadowBlur = 0;
+        }
+
+        // 沙尘：横向掠过的细颗粒，配合暖色霾层
+        if (dust.length && !dustOff) {
+            snowContext.fillStyle = dark ? 'rgba(226,206,168,.6)' : 'rgba(148,110,62,.62)';
+            for (const grain of dust) {
+                grain.x += grain.speed * delta * gust;
+                grain.y += Math.sin(time / 1600 + grain.phase) * 9 * delta;
+                if (grain.x > width + 12) { grain.x = -12; grain.y = Math.random() * height; }
+                if (grain.y < -12) grain.y = height + 12;
+                else if (grain.y > height + 12) grain.y = -12;
+                snowContext.globalAlpha = grain.alpha * tuning.alpha;
+                snowContext.beginPath();
+                snowContext.arc(grain.x, grain.y, grain.radius, 0, Math.PI * 2);
+                snowContext.fill();
+            }
+            snowContext.globalAlpha = 1;
         }
     }
 
@@ -306,7 +363,7 @@ function getWeatherCanvasScale(width, height, ratio) {
             draw(time, lastTime ? Math.min((time - lastTime) / 1000, .08) : 0);
             lastTime = time;
         }
-        if (rain.length || snow.length || performance.now() < fadeUntil) frame = window.requestAnimationFrame(tick);
+        if (rain.length || snow.length || dust.length || performance.now() < fadeUntil) frame = window.requestAnimationFrame(tick);
     }
 
     function refresh() {
@@ -339,15 +396,23 @@ function getWeatherCanvasScale(width, height, ratio) {
             expiryTimer = window.setTimeout(refresh, Math.max(1, expires - now));
         }
 
-        const hasParticles = Boolean(profile.rain || profile.snow);
+        const hasParticles = Boolean(profile.rain || profile.snow || profile.dust);
         if (hasParticles) {
             ensureParticles(state.kind);
             draw(performance.now(), 0);
             if (previousKind !== state.kind) fadeUntil = performance.now() + 1200;
+        } else if (previousKind !== state.kind) {
+            // 切到没有粒子的天气（晴 / 雾 / 极光 / 彩虹）：清掉上一轮残留在画布上的雨丝与雪粒
+            rainContext?.clearRect(0, 0, width, height);
+            snowContext?.clearRect(0, 0, width, height);
+            rain = [];
+            snow = [];
+            dust = [];
+            builtSignature = '';
         }
 
         if (!moving || (settings.weatherEffects === false && !previewing)) { stop(); return; }
-        if ((hasParticles || performance.now() < fadeUntil) && !frame) frame = window.requestAnimationFrame(tick);
+        if ((hasParticles || dust.length || performance.now() < fadeUntil) && !frame) frame = window.requestAnimationFrame(tick);
         if (!hasParticles && previousKind === 'none') stop();
     }
 

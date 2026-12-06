@@ -28,6 +28,9 @@
    否则「轻」会被叠乘到几乎看不见 */
 #weather-atmosphere[data-weather="rain"] .weather-rain { opacity: .92; }
 #weather-atmosphere[data-weather="snow"] .weather-snow { opacity: .92; }
+/* 狂风流线走雨画布、沙尘颗粒走雪画布：这两个大类默认不显示画布，需要单独放行 */
+#weather-atmosphere[data-weather="wind"] .weather-rain { opacity: .92; }
+#weather-atmosphere[data-kind="dust"] .weather-snow { opacity: .92; }
 #weather-atmosphere .weather-mist {
     inset: -15%;
     width: 130%;
@@ -360,3 +363,94 @@ body.animations-off #ambient-particles { display: none; }
 .dark-mode #weather-atmosphere .weather-rain-veil {
     background: linear-gradient(180deg, rgb(6 11 22 / .66), rgb(12 20 34 / .38) 55%, rgb(18 28 44 / .16) 100%);
 }
+
+/* ================================================================
+   特殊天气：浓雾 / 沙尘 / 极光 / 彩虹（v1.84）
+   ================================================================ */
+/* 浓雾：雾层更厚、能见度更低 */
+#weather-atmosphere[data-kind="fog-dense"] .weather-mist-back { opacity: .62; }
+#weather-atmosphere[data-kind="fog-dense"] .weather-mist-front { opacity: .44; }
+#weather-atmosphere[data-kind="fog-dense"][data-motion="on"] .weather-mist { animation-play-state: running; }
+.dark-mode #weather-atmosphere[data-kind="fog-dense"] .weather-mist-back { opacity: .18; }
+.dark-mode #weather-atmosphere[data-kind="fog-dense"] .weather-mist-front { opacity: .12; }
+
+/* 沙尘：土黄色霾层 + 暖色压暗，浅色背景上也能看出来 */
+#weather-atmosphere[data-kind="dust"] .weather-haze {
+    background:
+        radial-gradient(ellipse at 20% 66%, rgb(206 168 108 / .78), transparent 58%),
+        radial-gradient(ellipse at 80% 24%, rgb(196 156 100 / .66), transparent 55%);
+    opacity: .92;
+}
+#weather-atmosphere[data-kind="dust"] .weather-clouds { opacity: .2; }
+#weather-atmosphere[data-kind="dust"] .weather-rain-veil {
+    background: linear-gradient(180deg, rgb(150 110 62 / .5), rgb(168 128 78 / .3) 55%, rgb(186 148 96 / .12) 100%);
+    opacity: calc(var(--fx-veil, 0) * 1.8);
+}
+.dark-mode #weather-atmosphere[data-kind="dust"] .weather-haze {
+    background:
+        radial-gradient(ellipse at 20% 66%, rgb(140 116 76 / .4), transparent 58%),
+        radial-gradient(ellipse at 80% 24%, rgb(128 104 68 / .34), transparent 55%);
+    opacity: .6;
+}
+.dark-mode #weather-atmosphere[data-kind="dust"] .weather-rain-veil {
+    background: linear-gradient(180deg, rgb(40 32 20 / .6), rgb(52 42 28 / .34) 55%, rgb(64 52 34 / .14) 100%);
+}
+
+/* 极光：夜晚高空的绿紫色光带，缓慢摆动 */
+#weather-atmosphere .weather-aurora {
+    inset: -6% -4%;
+    background:
+        linear-gradient(102deg, transparent 8%, rgb(62 255 184 / .62) 24%, rgb(62 255 184 / .28) 34%, transparent 44%),
+        linear-gradient(84deg, transparent 40%, rgb(126 112 255 / .5) 54%, rgb(126 112 255 / .22) 63%, transparent 72%),
+        linear-gradient(108deg, transparent 66%, rgb(86 222 255 / .42) 80%, transparent 92%);
+    mix-blend-mode: normal;
+    filter: blur(14px);
+    /* 极光只出现在天空上部 */
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 40%, transparent 76%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 40%, transparent 76%);
+    opacity: 0;
+    transition: opacity .9s ease;
+    animation: weather-aurora-sway 18s ease-in-out infinite alternate;
+    animation-play-state: paused;
+}
+#weather-atmosphere[data-kind="aurora"] .weather-aurora { opacity: 1; }
+/* 极光是夜空现象：预览/出现时铺一层夜色，白天也能看清光带。
+   选择器要和 [data-daypart][data-weather] 同权重，否则压不过原来的夜间规则 */
+#weather-atmosphere[data-kind="aurora"] .weather-night,
+#weather-atmosphere[data-kind="aurora"][data-daypart="night"] .weather-night {
+    opacity: 1;
+    background:
+        radial-gradient(ellipse at 78% 6%, rgb(96 140 210 / .22), transparent 55%),
+        linear-gradient(180deg, rgb(8 15 34 / .84), rgb(14 26 52 / .52) 45%, rgb(20 32 62 / .18) 76%, transparent 100%);
+}
+#weather-atmosphere[data-kind="aurora"] .weather-stars { opacity: .7; }
+/* 极光时不该同时出现太阳与浓云 */
+#weather-atmosphere[data-kind="aurora"] .weather-sun { opacity: 0; }
+#weather-atmosphere[data-kind="aurora"] .weather-clouds { opacity: .08; }
+#weather-atmosphere[data-kind="aurora"][data-motion="on"] .weather-aurora { animation-play-state: running; }
+.dark-mode #weather-atmosphere[data-kind="aurora"] .weather-aurora { opacity: 1.2; }
+@keyframes weather-aurora-sway {
+    from { transform: translateX(-4%) skewX(-4deg); }
+    to { transform: translateX(4%) skewX(4deg); }
+}
+
+/* 彩虹：屏幕下方的大圆只露出上弧，七色同心环 */
+#weather-atmosphere .weather-rainbow {
+    inset: auto auto -150vmax 50%;
+    width: 200vmax;
+    height: 200vmax;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 8px rgb(255 86 86 / .13),
+        0 0 0 16px rgb(255 160 70 / .13),
+        0 0 0 24px rgb(255 230 90 / .12),
+        0 0 0 32px rgb(110 220 120 / .11),
+        0 0 0 40px rgb(90 180 255 / .11),
+        0 0 0 48px rgb(110 120 240 / .1),
+        0 0 0 56px rgb(180 110 240 / .08);
+    filter: blur(10px);
+    opacity: 0;
+    transition: opacity 1.6s ease;
+}
+#weather-atmosphere[data-kind="rainbow"] .weather-rainbow { opacity: 1; }
