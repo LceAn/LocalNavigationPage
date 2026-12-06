@@ -324,6 +324,8 @@ function watchDescriptionScroll(container) {
 
 // 每个状态点绑定自己的 URL，检测结果同步到气泡、延迟徽标与默认地址菜单。
 function refreshLinkStatusDots() {
+    // 设备徽章的在线状态和线路点是同一次探测结果，一起刷新
+    window.refreshHostStatusBadges?.();
     document.querySelectorAll('.url-state[data-probe-url]').forEach(dot => {
         const status = getUrlProbeState(dot.dataset.probeUrl);
         dot.dataset.state = status.state;
@@ -664,14 +666,19 @@ function createHomeLinkElement(link, preferredType = '') {
         }).filter(Boolean))];
         const device = document.createElement('span');
         device.className = 'device-chip device-chip-multi';
+        // 成员 hostId：徽章状态点和悬停列表都按设备维度取在线状态
+        device.dataset.hostIds = members.map(member => member.hostId || '').filter(Boolean).join(',');
         device.title = '同一服务运行在 ' + (names.length ? names.join('、') : members.length + ' 台设备') + '（右键可切换设备）';
+        const multiDot = document.createElement('span');
+        multiDot.className = 'host-status-dot';
+        multiDot.dataset.state = 'unknown';
         const icon = document.createElement('i');
         icon.className = 'ri-stack-line';
         icon.setAttribute('aria-hidden', 'true');
         const name = document.createElement('span');
         name.className = 'device-chip-name';
         name.textContent = (names.length || members.length) + ' 台设备';
-        device.append(icon, name);
+        device.append(multiDot, icon, name);
         thumbCol.append(device);
     } else if (hostName) {
         const device = document.createElement('span');
@@ -681,13 +688,16 @@ function createHomeLinkElement(link, preferredType = '') {
         device.title = host?.hostname && host.hostname !== hostName
             ? `${hostName}（主机名 ${host.hostname}）`
             : '服务运行在 ' + hostName;
+        const dot = document.createElement('span');
+        dot.className = 'host-status-dot';
+        dot.dataset.state = 'unknown';
         const icon = document.createElement('i');
         icon.className = 'ri-computer-line';
         icon.setAttribute('aria-hidden', 'true');
         const name = document.createElement('span');
         name.className = 'device-chip-name';
         name.textContent = hostName;
-        device.append(icon, name);
+        device.append(dot, icon, name);
         thumbCol.append(device);
     }
     shell.append(routes);

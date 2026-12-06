@@ -77,7 +77,8 @@ export function loadDataLayer({ storage } = {}) {
     'getLinkStatusCache', 'startStatusMonitor', 'getProbeIntervalMs', 'getStatusCacheTtlMs',
     'rememberLastUsedLinkUrl', 'loadHomeFeatureSettings', 'openLinkUrl',
     'getPinnedLinkUrl', 'setDefaultLinkUrl', 'getUrlProbeState', 'probeLinkStatuses',
-    'getCachedStatusForUrl', 'setLinkStatus', 'getFastestMeasuredUrl'
+    'getCachedStatusForUrl', 'setLinkStatus', 'getFastestMeasuredUrl',
+    'getHostStatusSummary', 'isHostKnownOffline', 'collectHostAddresses', 'markAddressesHostOffline'
   ], bridge);
   return { ...ctx, api: ctx.sandbox };
 }

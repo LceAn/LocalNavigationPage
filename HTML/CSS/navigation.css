@@ -2064,3 +2064,53 @@ body.minimal-mode[data-min-bg="aurora"]::before {
     font-size: 11px;
     white-space: nowrap;
 }
+
+/* 设备在线状态（v1.88）：徽章上的状态点 + 悬停明细 */
+#navigation-view .host-status-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #9daabd;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / .45);
+}
+#navigation-view .host-status-dot[data-state="online"] { background: oklch(65% 0.18 145); }
+#navigation-view .host-status-dot[data-state="offline"] { background: #dc2626; }
+#navigation-view .host-status-dot[data-state="checking"] { background: #7c9cce; animation: host-dot-pulse 1s ease-in-out infinite; }
+#navigation-view .host-status-dot[data-state="unknown"] { opacity: .55; }
+@keyframes host-dot-pulse { 50% { opacity: .35; } }
+
+.host-status-popover {
+    position: fixed;
+    z-index: 1300;
+    display: none;
+    min-width: 180px;
+    padding: 8px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-secondary) 97%, transparent);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    pointer-events: none;
+}
+.host-status-popover.is-visible { display: grid; gap: 2px; }
+.host-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+}
+.host-status-row:hover { background: var(--glass-surface); }
+.host-status-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.host-status-meta { flex: none; color: var(--text-tertiary); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.host-status-popover .host-status-dot { width: 7px; height: 7px; }

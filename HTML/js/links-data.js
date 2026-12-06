@@ -257,6 +257,8 @@ function getUrlProbeState(address) {
     const cached = getCachedStatusForUrl(address);
     if (!cached) return { state: 'unknown', text: '未检测' };
     if (cached.online === null) return { state: 'unconfirmed', text: '有响应 · 未确认' + (cached.ms == null ? '' : ' · ' + cached.ms + 'ms'), ms: cached.ms };
+    // 同机服务共享一条命：设备层面已判定离线时，这里直接给结论，不再等单条地址的结果
+    if (cached.hostOffline) return { state: 'unreachable', text: '设备离线' };
     if (cached.online) {
         const text = cached.httpStatus === 401 || cached.httpStatus === 403 ? `需认证 · HTTP ${cached.httpStatus}` : '可达';
         return { state: 'online', text: text + (cached.ms == null ? '' : ' · ' + cached.ms + 'ms'), ms: cached.ms };
@@ -294,12 +296,122 @@ function queueUrlProbe(address) {
     return task;
 }
 
+// ---- 设备级在线状态（v1.88）----
+// 一台设备上的服务共享同一台机器：确认设备离线后，同机其余地址不再逐个探测，
+// 直接标记「设备离线」，省掉一轮几十次无效请求。
+function getLinkHostId(link) {
+    return typeof link?.hostId === 'string' ? link.hostId : '';
+}
+
+function collectHostAddresses(allLinks, hostId) {
+    const addresses = new Set();
+    for (const link of allLinks) {
+        if (getLinkHostId(link) !== hostId) continue;
+        for (const url of getSafeLinkUrls(link)) {
+            if (isProbingUrl(url)) addresses.add(url.address);
+        }
+    }
+    return [...addresses];
+}
+
+function isHostKnownOffline(hostId, allLinks) {
+    if (!hostId) return false;
+    const addresses = collectHostAddresses(allLinks, hostId);
+    if (!addresses.length) return false;
+    let checked = 0;
+    for (const address of addresses) {
+        const cached = getCachedStatusForUrl(address);
+        if (!cached) return false;
+        if (cached.online === true || cached.online === null) return false;
+        checked += 1;
+    }
+    return checked === addresses.length;
+}
+
+function markAddressesHostOffline(addresses) {
+    const cache = getLinkStatusCache();
+    const now = Date.now();
+    for (const address of addresses) {
+        const previous = cache[address];
+        // 已经有「可达」记录的地址不覆盖：可能只是单条线路挂了，设备还在
+        if (previous && previous.online === true && !previous.hostOffline) continue;
+        cache[address] = { online: false, ms: null, hostOffline: true, probeVersion: LINK_STATUS_PROBE_VERSION, ts: now };
+    }
+    writeStorage(LINK_STATUS_CACHE_KEY, JSON.stringify(cache));
+}
+
+// 同设备先探最多两个代表地址：都连不上就判定设备离线，剩下的直接标记，不再 ping
+async function probeAddressGroup(addresses, hostId) {
+    const sample = addresses.slice(0, Math.min(2, addresses.length));
+    await Promise.all(sample.map(queueUrlProbe));
+    const reachable = sample.some(address => {
+        const cached = getCachedStatusForUrl(address);
+        return cached && (cached.online === true || cached.online === null);
+    });
+    if (!reachable && hostId) {
+        markAddressesHostOffline(addresses);
+        return;
+    }
+    await Promise.all(addresses.slice(sample.length).map(queueUrlProbe));
+}
+
+// 设备状态汇总：给徽章和悬浮列表用。任一地址可达即在线。
+function getHostStatusSummary(hostId, allLinks) {
+    const links = typeof allLinks === 'undefined'
+        ? (typeof getNavigationItems === 'function' ? getNavigationItems(undefined, true) : [])
+        : allLinks;
+    const addresses = hostId ? collectHostAddresses(links, hostId) : [];
+    let online = 0;
+    let checked = 0;
+    let pending = 0;
+    let fastest = null;
+    for (const address of addresses) {
+        if (pendingUrlProbes.has(address)) { pending += 1; continue; }
+        const cached = getCachedStatusForUrl(address);
+        if (!cached) continue;
+        checked += 1;
+        if (cached.online === true || cached.online === null) {
+            online += 1;
+            if (typeof cached.ms === 'number' && Number.isFinite(cached.ms) && cached.ms >= 0) {
+                fastest = fastest == null ? cached.ms : Math.min(fastest, cached.ms);
+            }
+        }
+    }
+    // 只有「全部地址都检测过且都不通」才判定设备离线；
+    // 还有地址没测时最多算「未检测」，不能因为一条离线就否定整台机器
+    const state = !addresses.length ? 'unknown'
+        : pending ? 'checking'
+        : online ? 'online'
+        : checked === addresses.length ? 'offline'
+        : 'unknown';
+    return { state, online, total: addresses.length, checked, pending, ms: fastest };
+}
+
 async function probeLinkStatuses(allLinks) {
     if (getProbeIntervalMs() === 0) return;
-    const targets = [...new Set(allLinks.flatMap(link => getSafeLinkUrls(link).filter(isProbingUrl).map(url => url.address)))];
-    await Promise.all(targets.map(queueUrlProbe));
+    // 按设备分组：同机服务共享一条命，设备挂了就不必逐个 ping
+    const groups = new Map();
+    for (const link of allLinks) {
+        const urls = getSafeLinkUrls(link).filter(isProbingUrl);
+        if (!urls.length) continue;
+        const hostId = getLinkHostId(link);
+        const key = hostId ? 'host:' + hostId : 'solo:' + link.ID;
+        if (!groups.has(key)) groups.set(key, { hostId, addresses: new Set() });
+        for (const url of urls) groups.get(key).addresses.add(url.address);
+    }
+    const tasks = [];
+    for (const group of groups.values()) {
+        const addresses = [...group.addresses];
+        if (group.hostId && isHostKnownOffline(group.hostId, allLinks)) {
+            markAddressesHostOffline(addresses);
+            continue;
+        }
+        tasks.push(probeAddressGroup(addresses, group.hostId));
+    }
+    await Promise.all(tasks);
     window.refreshAutomaticRoutes?.();
     window.refreshNetworkEnvironmentIndicator?.();
+    window.refreshHostStatusBadges?.();
 }
 
 // 探测频率（毫秒）：从设置读取，0 = 关闭探测，默认 60s

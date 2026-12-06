@@ -121,14 +121,18 @@ function createCatalogTile(item) {
         deviceCountLabel = ` · ${names.length || members.length} 台设备（右键可切换）`;
         const chip = document.createElement('span');
         chip.className = 'device-chip device-chip-multi';
+        chip.dataset.hostIds = members.map(member => member.hostId || '').filter(Boolean).join(',');
         chip.title = '同一服务运行在 ' + (names.length ? names.join('、') : members.length + ' 台设备') + '（右键可切换设备）';
+        const multiDot = document.createElement('span');
+        multiDot.className = 'host-status-dot';
+        multiDot.dataset.state = 'unknown';
         const chipIcon = document.createElement('i');
         chipIcon.className = 'ri-stack-line';
         chipIcon.setAttribute('aria-hidden', 'true');
         const chipText = document.createElement('span');
         chipText.className = 'device-chip-name';
         chipText.textContent = (names.length || members.length) + ' 台设备';
-        chip.append(chipIcon, chipText);
+        chip.append(multiDot, chipIcon, chipText);
         content.append(chip);
         button.title = `${item.name}${deviceCountLabel}`;
     } else {
@@ -144,13 +148,16 @@ function createCatalogTile(item) {
             chip.title = host?.hostname && host.hostname !== hostName
                 ? `${hostName}（主机名 ${host.hostname}）`
                 : '服务运行在 ' + hostName;
+            const dot = document.createElement('span');
+            dot.className = 'host-status-dot';
+            dot.dataset.state = 'unknown';
             const chipIcon = document.createElement('i');
             chipIcon.className = 'ri-computer-line';
             chipIcon.setAttribute('aria-hidden', 'true');
             const chipText = document.createElement('span');
             chipText.className = 'device-chip-name';
             chipText.textContent = hostName;
-            chip.append(chipIcon, chipText);
+            chip.append(dot, chipIcon, chipText);
             content.append(chip);
         }
     }
