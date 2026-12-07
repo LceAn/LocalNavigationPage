@@ -1,6 +1,6 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.88.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.89.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
 [![Tests](https://img.shields.io/badge/Tests-386-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()

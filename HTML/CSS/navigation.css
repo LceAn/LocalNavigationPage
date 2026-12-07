@@ -2145,3 +2145,48 @@ body.minimal-mode[data-min-bg="aurora"]::before {
     font-variant-numeric: tabular-nums;
 }
 .host-status-popover .host-status-dot { width: 6px; height: 6px; }
+
+/* 卡片上的「打开」按钮（v1.89）：AI 服务 / MCP 点卡片是看详情，
+   这里给一个明确的打开入口。放在右上角第二个位置（避开模型看板按钮），
+   平时只露图标，悬停向左展开「打开」，窄卡片上也不会和设备徽章打架。 */
+#navigation-view .link-card { position: relative; }
+#navigation-view .link-card-open {
+    position: absolute;
+    top: 37px;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--primary-color) 24%, transparent);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--primary-color) 7%, transparent);
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: 10px;
+    line-height: 1.5;
+    cursor: pointer;
+    opacity: .78;
+    overflow: hidden;
+    transition: width .18s ease, opacity .15s, background .15s, border-color .15s;
+}
+#navigation-view .link-card-open i { font-size: 15px; flex: none; }
+#navigation-view .link-card-open span {
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: max-width .18s ease, opacity .15s ease;
+}
+#navigation-view .link-card-open:hover {
+    width: 62px;
+    gap: 3px;
+    opacity: 1;
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    border-color: color-mix(in srgb, var(--primary-color) 42%, transparent);
+}
+#navigation-view .link-card-open:hover span { max-width: 34px; opacity: 1; }
+#navigation-view .link-card:hover .link-card-open { opacity: 1; }

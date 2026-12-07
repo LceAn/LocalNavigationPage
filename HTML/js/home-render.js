@@ -521,6 +521,35 @@ function createHomeLinkElement(link, preferredType = '') {
     thumbCol.append(thumbnail);
     linkCard.append(thumbCol, content);
 
+    // AI 服务 / MCP 的卡片点击是「看详情」，必须再给一个明确的「打开服务」按钮，
+    // 否则用户只看到一张卡，根本不知道从哪里打开它。
+    const openKind = getNavigationItemKind(link);
+    if (['ai', 'mcp'].includes(openKind) && !String(link.model || '').trim() && safeUrls.length) {
+        const openTarget = getPreferredUrlInfo(link, safeUrls);
+        if (openTarget && openTarget.address && openTarget.address !== '#') {
+            const openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'link-card-open';
+            openButton.dataset.noOpen = '1';
+            const openArrow = document.createElement('i');
+            openArrow.className = 'ri-arrow-right-up-line';
+            openArrow.setAttribute('aria-hidden', 'true');
+            const openLabel = document.createElement('span');
+            openLabel.textContent = '打开';
+            // 图标在前、文字在后：平时只露图标不占地方，悬停时向左展开「打开」
+            openButton.append(openArrow, openLabel);
+            openButton.title = '打开服务地址：' + openTarget.address;
+            openButton.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                openLinkUrl(link, openTarget.address);
+                recordRecentLink(link);
+                recordVisitCount(link.ID);
+            });
+            linkCard.append(openButton);
+        }
+    }
+
     function openPreferredUrl(event) {
         // 卡片内的任何控件（按钮、菜单热区）都不应该顺带触发「打开地址」
         if (event.target.closest?.('button, [role="button"], [data-no-open]')) return;
@@ -547,7 +576,7 @@ function createHomeLinkElement(link, preferredType = '') {
     if (['mcp', 'skill', 'ai'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
         const entryKind = getNavigationItemKind(link);
         linkCard.setAttribute('aria-haspopup', 'dialog');
-        linkCard.setAttribute('aria-label', `${link.name}，查看${link.model ? '模型调用方式' : entryKind === 'mcp' ? '连接与工具' : entryKind === 'ai' ? '模型与接入配置' : '使用指南与能力'}`);
+        linkCard.setAttribute('aria-label', `${link.name}，点击查看${link.model ? '模型调用方式' : entryKind === 'mcp' ? '连接与工具' : entryKind === 'ai' ? '模型与接入配置' : '使用指南与能力'}；右上角「打开」按钮直接打开服务`);
     }
     linkCard.addEventListener('keydown', event => {
         if (event.key === ' ') openPreferredUrl(event);
