@@ -378,7 +378,10 @@ function getWeatherCanvasScale(width, height, ratio) {
         if (previewing) state = { ...state, kind: previewKind };
 
         const profile = weatherFxProfile(state.kind);
-        const moving = !document.hidden && !reducedMotion.matches && !document.body.classList.contains('animations-off');
+        // 抽屉打开时背景几乎被完全遮住，粒子没必要继续算
+        const moving = !document.hidden && !reducedMotion.matches &&
+            !document.body.classList.contains('animations-off') &&
+            !document.body.classList.contains('navigation-open');
 
         layer.dataset.weather = profile.family;
         layer.dataset.kind = state.kind;

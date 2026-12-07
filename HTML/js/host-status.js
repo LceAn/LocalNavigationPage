@@ -28,16 +28,16 @@
         return chip.dataset.hostId ? [chip.dataset.hostId] : [];
     }
 
-    function summarize(hostId) {
+    function summarize(hostId, items) {
         if (typeof getHostStatusSummary !== 'function') return { state: 'unknown', online: 0, total: 0, ms: null };
-        return getHostStatusSummary(hostId);
+        return getHostStatusSummary(hostId, items);
     }
 
     // 状态点 + 多设备文字（N/M 在线）；title 里保留逐台明细，没悬停也能看到
-    function updateChip(chip) {
+    function updateChip(chip, summaryFor) {
         const hostIds = hostIdsOf(chip);
         if (!hostIds.length) return;
-        const summaries = hostIds.map(id => ({ id, ...summarize(id) }));
+        const summaries = hostIds.map(id => ({ id, ...summaryFor(id) }));
         const online = summaries.filter(item => item.state === 'online').length;
         const checking = summaries.some(item => item.state === 'checking');
         const allOffline = summaries.every(item => item.state === 'offline');
@@ -56,7 +56,16 @@
 
     function refresh(hostId) {
         const selector = hostId ? '.device-chip[data-host-id="' + hostId + '"]' : '.device-chip';
-        document.querySelectorAll(selector).forEach(updateChip);
+        const chips = document.querySelectorAll(selector);
+        if (!chips.length) return;
+        // 一次遍历链接，算出所有设备的汇总，供同一次刷新里的每个徽章复用
+        const items = typeof getNavigationItems === 'function' ? getNavigationItems(undefined, true) : [];
+        const summaryCache = new Map();
+        const summaryFor = id => {
+            if (!summaryCache.has(id)) summaryCache.set(id, summarize(id, items));
+            return summaryCache.get(id);
+        };
+        chips.forEach(chip => updateChip(chip, summaryFor));
     }
     global.refreshHostStatusBadges = refresh;
 

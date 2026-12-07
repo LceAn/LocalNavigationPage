@@ -13,6 +13,7 @@ function quotaError() {
 test('探测缓存写入独立 key，不再塞进 lnp:settings', () => {
     const { api, store } = loadDataLayer();
     api.setLinkStatus('http://10.0.0.142:9999', { online: false, ms: null });
+    api.flushLinkStatusCache();
     const cache = JSON.parse(store.get('lnp:linkStatusCache'));
     assert.ok(cache['http://10.0.0.142:9999'], '应写入独立缓存 key');
     const settings = JSON.parse(store.get('lnp:settings') || '{}');
@@ -24,6 +25,7 @@ test('探测缓存超过 400 条时只保留最近的部分', () => {
     for (let i = 0; i < 450; i += 1) {
         api.setLinkStatus(`http://10.0.0.${i}`, { online: true, ms: i });
     }
+    api.flushLinkStatusCache();
     const cache = JSON.parse(store.get('lnp:linkStatusCache'));
     assert.ok(Object.keys(cache).length <= 400, '缓存条数应被裁剪');
 });

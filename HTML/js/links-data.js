@@ -184,7 +184,13 @@ const LINK_STATUS_PROBE_VERSION = 2;
 const PROBE_TIMEOUT_MS = 3000;
 const PROBE_INTERVAL_MS = 60000;
 
-function getLinkStatusCache() {
+// 探测状态是高频读写：一次刷新要读几十次（每个状态点、每个设备汇总）。
+// 放在内存里，写入用 debounce 批量落盘，避免反复 JSON.parse / 序列化整张表。
+let linkStatusCacheMemory = null;
+let linkStatusCacheDirty = false;
+let linkStatusFlushTimer = 0;
+
+function hydrateLinkStatusCache() {
     const stored = readJSONStorage(LINK_STATUS_CACHE_KEY, null);
     if (stored && typeof stored === 'object') return stored;
     // 旧版本把探测缓存塞在 settings 里：搬到独立 key，之后不再拖累设置写入
@@ -195,19 +201,58 @@ function getLinkStatusCache() {
     }
     return {};
 }
+
+function getLinkStatusCache() {
+    if (!linkStatusCacheMemory) linkStatusCacheMemory = hydrateLinkStatusCache();
+    return linkStatusCacheMemory;
+}
+
+function flushLinkStatusCache() {
+    if (linkStatusFlushTimer) {
+        clearTimeout(linkStatusFlushTimer);
+        linkStatusFlushTimer = 0;
+    }
+    if (!linkStatusCacheDirty || !linkStatusCacheMemory) return;
+    linkStatusCacheDirty = false;
+    writeStorage(LINK_STATUS_CACHE_KEY, JSON.stringify(linkStatusCacheMemory));
+}
+
+// 一轮探测几十个地址，合并成一次落盘（400ms 内的多次更新只写一次）
+function scheduleLinkStatusFlush() {
+    linkStatusCacheDirty = true;
+    if (linkStatusFlushTimer) return;
+    linkStatusFlushTimer = setTimeout(() => {
+        linkStatusFlushTimer = 0;
+        if (linkStatusCacheDirty) flushLinkStatusCache();
+    }, 400);
+}
+
+function trimLinkStatusCache(cache) {
+    const entries = Object.entries(cache);
+    if (entries.length <= LINK_STATUS_CACHE_LIMIT) return cache;
+    // 只保留最近探测的若干条，避免地址越加越多时缓存无限膨胀
+    return Object.fromEntries(entries
+        .sort((a, b) => (Number(b[1]?.ts) || 0) - (Number(a[1]?.ts) || 0))
+        .slice(0, LINK_STATUS_CACHE_LIMIT));
+}
+
 function setLinkStatus(url, status) {
     const cache = getLinkStatusCache();
     cache[url] = { ...status, probeVersion: LINK_STATUS_PROBE_VERSION, ts: Date.now() };
-    const entries = Object.entries(cache);
-    let payload = cache;
-    if (entries.length > LINK_STATUS_CACHE_LIMIT) {
-        // 只保留最近探测的若干条，避免地址越加越多时缓存无限膨胀
-        payload = Object.fromEntries(entries
-            .sort((a, b) => (Number(b[1]?.ts) || 0) - (Number(a[1]?.ts) || 0))
-            .slice(0, LINK_STATUS_CACHE_LIMIT));
-    }
-    writeStorage(LINK_STATUS_CACHE_KEY, JSON.stringify(payload));
+    linkStatusCacheMemory = trimLinkStatusCache(cache);
+    scheduleLinkStatusFlush();
 }
+
+// 丢弃内存副本，下次读取重新加载（跨标签同步与测试都走这里）
+function invalidateLinkStatusCache() {
+    linkStatusCacheMemory = null;
+}
+// 简化测试沙箱可能没有 addEventListener，用可选调用兜住
+window.addEventListener?.('storage', event => {
+    if (event.key === LINK_STATUS_CACHE_KEY) invalidateLinkStatusCache();
+});
+// 页面隐藏/关闭前把未落盘的结果写完，避免丢最后一轮
+window.addEventListener?.('pagehide', flushLinkStatusCache);
 
 // 探测单个 URL：online=可达, ms=响应毫秒, 仅对 http(s) 有效
 async function probeUrl(url) {
@@ -281,7 +326,7 @@ function startQueuedUrlProbes() {
         }).finally(() => {
             pendingUrlProbes.delete(address);
             activeUrlProbes -= 1;
-            window.refreshLinkStatusDots?.();
+            window.scheduleRefreshLinkStatusDots?.();
             startQueuedUrlProbes();
         }).then(resolve, reject);
     }
@@ -337,7 +382,8 @@ function markAddressesHostOffline(addresses) {
         if (previous && previous.online === true && !previous.hostOffline) continue;
         cache[address] = { online: false, ms: null, hostOffline: true, probeVersion: LINK_STATUS_PROBE_VERSION, ts: now };
     }
-    writeStorage(LINK_STATUS_CACHE_KEY, JSON.stringify(cache));
+    linkStatusCacheMemory = cache;
+    scheduleLinkStatusFlush();
 }
 
 // 同设备先探最多两个代表地址：都连不上就判定设备离线，剩下的直接标记，不再 ping

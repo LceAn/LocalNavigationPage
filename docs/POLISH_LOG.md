@@ -498,3 +498,6 @@
 | 324 | 版本 1.88.1，386 测试 + validate，重建容器并推送 | 收尾 | healthy |
 | 325 | AI/MCP 卡片右上角加「打开」按钮（↗ 图标，hover 展开文字），点它直接开服务不误进详情；详情头部改「打开服务」文字胶囊 | 功能 | openedUrl 正确、详情仍可开 |
 | 326 | 版本 1.89.0，386 测试 + validate，重建容器并推送 | 收尾 | healthy |
+| 327 | 性能：探测缓存内存化+400ms 批量落盘（60 地址 60→1 次写）、DOM 刷新合并 rAF、设备汇总预计算 | 优化 | 0 长任务 |
+| 328 | 视觉成本：删最淡波浪层、去 view-tab 模糊、抽屉内暂停氛围动画、animations-off 真正停波浪、卡片 content-visibility | 优化 | 首页 150→16ms/帧 |
+| 329 | 测试适配：flushLinkStatusCache/invalidateLinkStatusCache 导出；addEventListener 可选调用；版本 1.90.0 推送 | 收尾 | 386 全绿 |

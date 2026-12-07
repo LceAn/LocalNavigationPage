@@ -48,6 +48,7 @@ test('最低延迟选择排除失效、过期与异常缓存，未检测时沿�
   api.writeStorage('lnp:linkStatusCache', JSON.stringify({
     [service.urls[2].address]: { online: true, ms: 1, ts: Date.now() - 1000000, probeVersion: 2 }
   }));
+  api.invalidateLinkStatusCache();
   assert.equal(api.getPreferredUrlInfo(service).address, service.urls[0].address);
   api.setLinkStatus(service.urls[0].address, { online: undefined, ms: -1 });
   api.setLinkStatus(service.urls[1].address, { online: true, ms: Infinity });

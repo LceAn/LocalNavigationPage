@@ -78,6 +78,7 @@ export function loadDataLayer({ storage } = {}) {
     'rememberLastUsedLinkUrl', 'loadHomeFeatureSettings', 'openLinkUrl',
     'getPinnedLinkUrl', 'setDefaultLinkUrl', 'getUrlProbeState', 'probeLinkStatuses',
     'getCachedStatusForUrl', 'setLinkStatus', 'getFastestMeasuredUrl',
+    'flushLinkStatusCache', 'invalidateLinkStatusCache',
     'getHostStatusSummary', 'isHostKnownOffline', 'collectHostAddresses', 'markAddressesHostOffline'
   ], bridge);
   return { ...ctx, api: ctx.sandbox };

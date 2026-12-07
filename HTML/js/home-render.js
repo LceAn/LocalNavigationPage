@@ -323,6 +323,19 @@ function watchDescriptionScroll(container) {
 }
 
 // 每个状态点绑定自己的 URL，检测结果同步到气泡、延迟徽标与默认地址菜单。
+// 探测结果是一批一批回来的：合并到下一帧统一刷新，
+// 避免每回来一个地址就全量扫一遍 DOM（一轮几十次 → 一次）。
+let linkStatusRefreshScheduled = false;
+function scheduleRefreshLinkStatusDots() {
+    if (linkStatusRefreshScheduled) return;
+    linkStatusRefreshScheduled = true;
+    window.requestAnimationFrame(() => {
+        linkStatusRefreshScheduled = false;
+        refreshLinkStatusDots();
+    });
+}
+window.scheduleRefreshLinkStatusDots = scheduleRefreshLinkStatusDots;
+
 function refreshLinkStatusDots() {
     // 设备徽章的在线状态和线路点是同一次探测结果，一起刷新
     window.refreshHostStatusBadges?.();

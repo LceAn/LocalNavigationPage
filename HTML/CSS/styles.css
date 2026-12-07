@@ -612,8 +612,9 @@ body.home-categories-open .home-category-toggle-arrow {
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: var(--rounded-full);
   background: rgba(255, 255, 255, 0.6);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  /* 7 个常驻标签各开一层模糊，合成开销远大于视觉收益（v1.90 去掉） */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
@@ -3284,3 +3285,16 @@ body.catalog-open #back-to-top { display: none !important; }
         backdrop-filter: none;
     }
 }
+
+/* 关闭「动画效果」时，常驻氛围动画也要真正停下（v1.90 修正）：
+   之前只停了 JS 粒子与天气，波浪背景仍在每帧合成，低配设备依旧发热掉帧。 */
+body.animations-off .minimal-wave-layer,
+body.animations-off .weather-aurora,
+body.animations-off .weather-mist,
+body.animations-off .weather-haze,
+body.animations-off .weather-clouds span,
+body.animations-off .status-online,
+body.animations-off .about-changelog-expand {
+    animation: none !important;
+}
+body.animations-off .minimal-wave { opacity: .72; }

@@ -245,7 +245,8 @@
 
     function shouldAnimate() {
         return kind !== 'none' && !document.hidden && !reducedMotion.matches &&
-            !document.body.classList.contains('animations-off');
+            !document.body.classList.contains('animations-off') &&
+            !document.body.classList.contains('navigation-open');
     }
 
     function sync() {

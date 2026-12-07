@@ -2190,3 +2190,19 @@ body.minimal-mode[data-min-bg="aurora"]::before {
 }
 #navigation-view .link-card-open:hover span { max-width: 34px; opacity: 1; }
 #navigation-view .link-card:hover .link-card-open { opacity: 1; }
+
+/* 长列表滚动优化（v1.90）：视口外的卡片跳过渲染与合成，
+   卡片多了以后滚动明显更稳。不支持的浏览器会忽略这两行。 */
+#navigation-view .shortcut-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--shortcut-height, 112px);
+}
+
+/* 抽屉打开时背景被模糊遮住，波浪与氛围动画暂停，省下合成开销（v1.90） */
+body.navigation-open .minimal-wave-layer,
+body.navigation-open .weather-aurora,
+body.navigation-open .weather-mist,
+body.navigation-open .weather-haze,
+body.navigation-open .weather-clouds span {
+    animation-play-state: paused;
+}
