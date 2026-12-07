@@ -678,7 +678,7 @@ function createHomeLinkElement(link, preferredType = '') {
         const name = document.createElement('span');
         name.className = 'device-chip-name';
         name.textContent = (names.length || members.length) + ' 台设备';
-        device.append(multiDot, icon, name);
+        device.append(icon, name, multiDot);
         thumbCol.append(device);
     } else if (hostName) {
         const device = document.createElement('span');
@@ -697,7 +697,7 @@ function createHomeLinkElement(link, preferredType = '') {
         const name = document.createElement('span');
         name.className = 'device-chip-name';
         name.textContent = hostName;
-        device.append(dot, icon, name);
+        device.append(icon, name, dot);
         thumbCol.append(device);
     }
     shell.append(routes);

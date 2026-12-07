@@ -46,14 +46,7 @@
         const dot = chip.querySelector('.host-status-dot');
         if (dot) dot.dataset.state = state;
 
-        const nameEl = chip.querySelector('.device-chip-name');
-        if (nameEl && hostIds.length > 1) {
-            // 全部未检测时保留「N 台设备」，有结果后显示在线比例
-            const hasResult = summaries.some(item => item.state !== 'unknown');
-            nameEl.textContent = hasResult
-                ? online + '/' + hostIds.length + ' 在线'
-                : hostIds.length + ' 台设备';
-        }
+        // 徽章文字保持「N 台设备」：在线与否由末尾的状态点表达，不去改文案
 
         const detail = summaries
             .map(item => hostNameOf(item.id) + ' · ' + stateText(item.state) + (item.ms != null ? ' · ' + item.ms + 'ms' : ''))
@@ -87,6 +80,7 @@
             const summary = summarize(id);
             const row = document.createElement('div');
             row.className = 'host-status-row';
+            row.dataset.state = summary.state;
             const dot = document.createElement('span');
             dot.className = 'host-status-dot';
             dot.dataset.state = summary.state;
@@ -95,7 +89,10 @@
             name.textContent = hostNameOf(id);
             const meta = document.createElement('span');
             meta.className = 'host-status-meta';
-            meta.textContent = stateText(summary.state) + (summary.ms != null ? ' · ' + summary.ms + 'ms' : '');
+            // 在线时只给延迟，状态已经由左侧圆点表达；其余状态直接写文字
+            meta.textContent = summary.state === 'online' && summary.ms != null
+                ? summary.ms + 'ms'
+                : stateText(summary.state);
             row.append(dot, name, meta);
             box.append(row);
         });
@@ -104,9 +101,12 @@
         box.style.visibility = 'hidden';
         const boxRect = box.getBoundingClientRect();
         const left = Math.min(Math.max(8, rect.left), window.innerWidth - boxRect.width - 8);
-        const above = rect.top - boxRect.height - 8;
+        // 优先显示在徽章下方（不挡卡片标题），下方放不下再翻到上方
+        const below = rect.bottom + 10;
+        const above = rect.top - boxRect.height - 10;
+        const top = (below + boxRect.height <= window.innerHeight - 8 || above <= 8) ? below : above;
         box.style.left = left + 'px';
-        box.style.top = (above > 8 ? above : rect.bottom + 8) + 'px';
+        box.style.top = top + 'px';
         box.style.visibility = '';
     }
 

@@ -132,7 +132,7 @@ function createCatalogTile(item) {
         const chipText = document.createElement('span');
         chipText.className = 'device-chip-name';
         chipText.textContent = (names.length || members.length) + ' 台设备';
-        chip.append(multiDot, chipIcon, chipText);
+        chip.append(chipIcon, chipText, multiDot);
         content.append(chip);
         button.title = `${item.name}${deviceCountLabel}`;
     } else {
@@ -157,7 +157,7 @@ function createCatalogTile(item) {
             const chipText = document.createElement('span');
             chipText.className = 'device-chip-name';
             chipText.textContent = hostName;
-            chip.append(dot, chipIcon, chipText);
+            chip.append(chipIcon, chipText, dot);
             content.append(chip);
         }
     }
