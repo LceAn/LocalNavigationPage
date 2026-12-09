@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.91.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.92.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-389-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-395-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 
@@ -323,7 +323,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 389 unit tests
+npm test               # 395 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

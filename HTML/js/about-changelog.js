@@ -1,6 +1,21 @@
 /* about-changelog.js — 关于页的更新记录（由 scripts/build-about-changelog.mjs 从 docs/CHANGELOG.md 生成，不要手改） */
 window.ABOUT_CHANGELOG = [
     {
+        "version": "1.92.0",
+        "date": "2026-12-09",
+        "title": "npm run release 一键发版",
+        "items": [
+            "新增 npm run release：校验 → 测试 → validate → 打 tag → 推送 → 建 GitHub Release 一次完成",
+            "前置检查：必须在 main、工作区干净、tag 不存在（防止半途状态）",
+            "Release 正文自动从 docs/CHANGELOG.md 生成，标题统一 vX.Y.Z · 主题（去 emoji）",
+            "--since vX.Y.Z 汇总跨多个版本的发布说明（这次 1.78 → 1.91 就是这种场景）",
+            "--dry-run 只预览不推送；--skip-tests 跳过测试只跑 validate",
+            "token 优先读 GH_TOKEN / GITHUB_TOKEN，否则从 git credential fill 取",
+            "推送失败自动重试 3 次（用 HTTP/1.1 绕过偶发 TLS 握手问题）",
+            "新增 6 项测试，总 395 项"
+        ]
+    },
+    {
         "version": "1.91.0",
         "date": "2026-12-09",
         "title": "重复主机自动合并",
@@ -79,18 +94,6 @@ window.ABOUT_CHANGELOG = [
         "items": [
             "「服务与网络」页的标题与副标题补全（原来只显示「服务」，副标题也没提网络选路与 API）",
             "「首页内容」「天气与氛围」的副标题同步更新，说明合并后的内容范围"
-        ]
-    },
-    {
-        "version": "1.86.0",
-        "date": "2026-12-06",
-        "title": "设置分组重组",
-        "items": [
-            "服务 + 网络与选路 + API → 「服务与网络」：监听地址与端口、在线会话、IP 黑名单、网络环境选路、HTTP API 令牌 / 端点 / 示例 / 安全说明放在同一页",
-            "天气特效 + 漂浮物 → 「天气与氛围」：天气氛围动效与常驻漂浮物同页；「氛围」分组撤掉，标签并入「首页」",
-            "时间与日期 + 天气与站点 → 「首页内容」：时间日期、天气城市、顶部站点信息",
-            "工具栏「网络环境 → 配置」的跳转同步指向「服务与网络」",
-            "所有区块 ID 不变，设置搜索与锚点跳转不受影响"
         ]
     }
 ];

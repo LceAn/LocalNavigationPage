@@ -1,5 +1,20 @@
 # 更新日志 (CHANGELOG)
 
+## [1.92.0] - 2026-12-09
+
+### 🚀 npm run release 一键发版
+
+之前发版是手动流程：commit → push → 打 tag → 从 CHANGELOG 拼 Release 正文 → 调 API，漏一步 GitHub 就停在旧版本（1.78 → 1.91 就是这么落后的）。
+
+- 新增 `npm run release`：**校验 → 测试 → validate → 打 tag → 推送 → 建 GitHub Release** 一次完成
+- 前置检查：必须在 `main`、工作区干净、tag 不存在（防止半途状态）
+- Release 正文**自动从 `docs/CHANGELOG.md` 生成**，标题统一 `vX.Y.Z · 主题`（去 emoji）
+- `--since vX.Y.Z` 汇总跨多个版本的发布说明（这次 1.78 → 1.91 就是这种场景）
+- `--dry-run` 只预览不推送；`--skip-tests` 跳过测试只跑 validate
+- token 优先读 `GH_TOKEN` / `GITHUB_TOKEN`，否则从 `git credential fill` 取
+- 推送失败自动重试 3 次（用 HTTP/1.1 绕过偶发 TLS 握手问题）
+- 新增 6 项测试，总 395 项
+
 ## [1.91.0] - 2026-12-09
 
 ### 🧹 重复主机自动合并

@@ -1,6 +1,6 @@
 {
   "name": "local-navigation-page",
-  "version": "1.91.0",
+  "version": "1.92.0",
   "private": true,
   "scripts": {
     "validate": "node scripts/validate.mjs",
@@ -20,6 +20,7 @@
     "docker:down": "docker compose -f docker-compose.local.yml down",
     "host-network": "node scripts/host-network.mjs --write",
     "backfill": "node scripts/backfill-metadata.mjs",
-    "hosts:migrate": "node scripts/migrate-hosts.mjs"
+    "hosts:migrate": "node scripts/migrate-hosts.mjs",
+    "release": "node scripts/release.mjs"
   }
 }

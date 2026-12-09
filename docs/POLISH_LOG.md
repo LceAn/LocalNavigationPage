@@ -503,3 +503,5 @@
 | 329 | 测试适配：flushLinkStatusCache/invalidateLinkStatusCache 导出；addEventListener 可选调用；版本 1.90.0 推送 | 收尾 | 386 全绿 |
 | 330 | 重复主机自动合并：dedupeHosts 按 hostname 合并、保留最早、迁移链接 hostId；主机页 3 条 ROG_1070 → 1 条 | 修复 | 服务端也清成 1 条 |
 | 331 | 版本 1.91.0，389 测试 + validate，重建容器并推送 | 收尾 | healthy |
+| 332 | 新增 npm run release：校验→测试→validate→tag→push→Release 一体；支持 --since 累积正文、--dry-run、--skip-tests | 工具 | 6 项测试 |
+| 333 | 版本 1.92.0，395 测试 + validate，用 release 脚本完成发版 | 收尾 | 全自动 |
