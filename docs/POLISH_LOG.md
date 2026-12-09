@@ -501,3 +501,5 @@
 | 327 | 性能：探测缓存内存化+400ms 批量落盘（60 地址 60→1 次写）、DOM 刷新合并 rAF、设备汇总预计算 | 优化 | 0 长任务 |
 | 328 | 视觉成本：删最淡波浪层、去 view-tab 模糊、抽屉内暂停氛围动画、animations-off 真正停波浪、卡片 content-visibility | 优化 | 首页 150→16ms/帧 |
 | 329 | 测试适配：flushLinkStatusCache/invalidateLinkStatusCache 导出；addEventListener 可选调用；版本 1.90.0 推送 | 收尾 | 386 全绿 |
+| 330 | 重复主机自动合并：dedupeHosts 按 hostname 合并、保留最早、迁移链接 hostId；主机页 3 条 ROG_1070 → 1 条 | 修复 | 服务端也清成 1 条 |
+| 331 | 版本 1.91.0，389 测试 + validate，重建容器并推送 | 收尾 | healthy |

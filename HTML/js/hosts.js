@@ -78,6 +78,31 @@
         return result;
     }
 
+    // 同名主机去重：同一台机器被多次扫描 / 导入，会以不同 id 登记成多条，
+    // 界面上看起来就是「好几台 ROG_1070」。按 hostname 分组，保留创建最早的一条，
+    // 返回旧 id → 保留 id 的映射，由调用方把链接的 hostId 迁过去（不会产生孤儿）。
+    function dedupeHosts(list) {
+        const hosts = normalizeHosts(list);
+        const groups = new Map();
+        for (const host of hosts) {
+            const key = String(host.hostname || '').trim().toLowerCase();
+            const groupKey = key || ('id:' + host.id);
+            if (!groups.has(groupKey)) groups.set(groupKey, []);
+            groups.get(groupKey).push(host);
+        }
+        const kept = [];
+        const remap = new Map();
+        for (const group of groups.values()) {
+            group.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+            const primary = group[0];
+            kept.push(primary);
+            for (const duplicate of group.slice(1)) remap.set(duplicate.id, primary.id);
+        }
+        const order = new Map(hosts.map((host, index) => [host.id, index]));
+        kept.sort((a, b) => order.get(a.id) - order.get(b.id));
+        return { hosts: kept, remap };
+    }
+
     function sameText(left, right) {
         return Boolean(left) && Boolean(right) && left.toLowerCase() === right.toLowerCase();
     }
@@ -184,6 +209,6 @@
     return {
         NAME_MAX, HOSTNAME_MAX, ID_MAX,
         makeHostId, normalizeHost, normalizeHosts, findHost, ensureHost,
-        hostForLink, hostLabel, migrateHostRegistry, countLinks
+        hostForLink, hostLabel, migrateHostRegistry, countLinks, dedupeHosts
     };
 });

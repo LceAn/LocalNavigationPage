@@ -856,7 +856,21 @@ function migrateHostsInPlace() {
         delete link.device;
         changed = true;
     }
-    if (JSON.stringify(list) !== before) saveHosts(list);
+    // 同名主机去重：历史数据里同一台机器可能被登记多次（不同 id），
+    // 界面上就是「好几台 ROG_1070」。合并后把链接的 hostId 迁到保留的那条。
+    const deduped = window.HostRegistry.dedupeHosts(list);
+    if (deduped.remap.size) {
+        for (const link of links) {
+            const nextId = deduped.remap.get(link.hostId);
+            if (nextId) {
+                link.hostId = nextId;
+                changed = true;
+            }
+        }
+        saveHosts(deduped.hosts);
+    } else if (JSON.stringify(list) !== before) {
+        saveHosts(list);
+    }
     return changed;
 }
 

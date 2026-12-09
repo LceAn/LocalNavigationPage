@@ -7,7 +7,7 @@ const registry = require('../HTML/js/hosts.js');
 export const {
     NAME_MAX, HOSTNAME_MAX, ID_MAX,
     makeHostId, normalizeHost, normalizeHosts, findHost, ensureHost,
-    hostForLink, hostLabel, migrateHostRegistry, countLinks
+    hostForLink, hostLabel, migrateHostRegistry, countLinks, dedupeHosts
 } = registry;
 
 export default registry;

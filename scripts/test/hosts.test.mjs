@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     normalizeHosts, ensureHost, findHost, hostForLink, hostLabel,
-    migrateHostRegistry, countLinks, makeHostId
+    migrateHostRegistry, countLinks, makeHostId, dedupeHosts
 } from '../hosts.mjs';
 import { validateSharedConfig } from '../config-store.mjs';
 
@@ -142,4 +142,39 @@ test('validateSharedConfig：客户端没带 hosts 时保留服务器上的登�
 
 test('validateSharedConfig：hosts 不是数组时拒绝', () => {
     assert.throws(() => validateSharedConfig({ links: [link(1)], settings: { hosts: {} } }, null), /hosts 必须是数组/);
+});
+
+test('dedupeHosts：同名主机合并成一条，保留最早创建的那条', () => {
+    const { hosts, remap } = dedupeHosts([
+        { id: 'h_late0001', name: 'ROG_1070', hostname: 'ROG_1070', createdAt: '2026-12-05T09:33:26.307Z' },
+        { id: 'h_early001', name: 'ROG 1070', hostname: 'rog_1070', createdAt: '2026-11-01T00:00:00.000Z' },
+        { id: 'h_other001', name: 'E5-1080TI', hostname: 'E5-1080TI', createdAt: '2026-12-01T00:00:00.000Z' }
+    ]);
+    assert.equal(hosts.length, 2);
+    assert.equal(hosts.some(host => host.id === 'h_early001'), true);
+    assert.equal(remap.get('h_late0001'), 'h_early001');
+    assert.equal(remap.has('h_other001'), false);
+});
+
+test('dedupeHosts：不同主机名与没有主机名的记录不动', () => {
+    const before = [
+        { id: 'h_aaaa0001', name: 'A', hostname: 'HOST-A' },
+        { id: 'h_bbbb0002', name: 'B', hostname: 'HOST-B' },
+        { id: 'h_cccc0003', name: '只有名字' }
+    ];
+    const { hosts, remap } = dedupeHosts(before);
+    assert.equal(hosts.length, 3);
+    assert.equal(remap.size, 0);
+});
+
+test('dedupeHosts：多条重复都指向同一条保留记录', () => {
+    const { hosts, remap } = dedupeHosts([
+        { id: 'h_keep0001', name: 'ROG_1070', hostname: 'ROG_1070', createdAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'h_dup00002', name: 'ROG_1070', hostname: 'ROG_1070', createdAt: '2026-02-01T00:00:00.000Z' },
+        { id: 'h_dup00003', name: 'ROG_1070', hostname: 'ROG_1070', createdAt: '2026-03-01T00:00:00.000Z' }
+    ]);
+    assert.equal(hosts.length, 1);
+    assert.equal(hosts[0].id, 'h_keep0001');
+    assert.equal(remap.get('h_dup00002'), 'h_keep0001');
+    assert.equal(remap.get('h_dup00003'), 'h_keep0001');
 });
