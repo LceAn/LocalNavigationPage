@@ -89,7 +89,9 @@ function run(command, args, options = {}) {
 }
 
 function git(args, options = {}) {
-    return run('git', args, options).trim();
+    const output = run('git', args, options);
+    // stdio: 'inherit' 时 execFileSync 返回 null，不能直接 .trim()
+    return typeof output === 'string' ? output.trim() : '';
 }
 
 function readGitHubToken() {
