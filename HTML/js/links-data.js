@@ -977,7 +977,15 @@ function applyHomeCategoryDisplayMode(settings = loadHomeLayoutSettings()) {
 const defaultHomeFeatureSettings = {
     showTitle: false,
     showInfoBar: true,
-    showSearch: true
+    showSearch: true,
+    showIconGrid: true,
+    iconGridLimit: 12,
+    iconGridSort: 'visits',
+    iconGridShowName: true,
+    iconGridSize: 'md',
+    iconGridColumns: 0,
+    iconGridOrder: [],
+    iconGridHidden: []
 };
 
 function loadHomeFeatureSettings() {
@@ -986,15 +994,24 @@ function loadHomeFeatureSettings() {
         showTitle: saved?.showTitle ?? false,
         showInfoBar: saved?.showInfoBar ?? true,
         showSearch: saved?.showSearch !== false,
-        // 首页图标网格（v1.93）：常用入口直接铺在搜索框下方
+        // 首页图标网格（v1.93 / 1.94）：常用入口直接铺在搜索框下方
         showIconGrid: saved?.showIconGrid !== false,
-        iconGridLimit: Number.isFinite(Number(saved?.iconGridLimit)) ? Number(saved.iconGridLimit) : 12
+        iconGridLimit: Number.isFinite(Number(saved?.iconGridLimit)) ? Number(saved.iconGridLimit) : 12,
+        iconGridSort: ['visits', 'recent', 'manual'].includes(saved?.iconGridSort) ? saved.iconGridSort : 'visits',
+        iconGridShowName: saved?.iconGridShowName !== false,
+        iconGridSize: ['sm', 'md', 'lg'].includes(saved?.iconGridSize) ? saved.iconGridSize : 'md',
+        iconGridColumns: [0, 4, 6, 8].includes(Number(saved?.iconGridColumns)) ? Number(saved.iconGridColumns) : 0,
+        iconGridOrder: Array.isArray(saved?.iconGridOrder) ? saved.iconGridOrder.map(String) : [],
+        iconGridHidden: Array.isArray(saved?.iconGridHidden) ? saved.iconGridHidden.map(String) : []
     };
 }
 
 function saveHomeFeatureSettings(settings) {
+    // 必须合并当前值：调用方经常只传一个 patch（如 { iconGridOrder }），
+    // 直接 {...default, ...settings} 会把其它开关全部重置成默认。
     setSetting(HOME_FEATURE_SETTINGS_KEY, {
         ...defaultHomeFeatureSettings,
+        ...(getSetting(HOME_FEATURE_SETTINGS_KEY, {}) || {}),
         ...settings
     });
 }
