@@ -985,7 +985,10 @@ function loadHomeFeatureSettings() {
     return {
         showTitle: saved?.showTitle ?? false,
         showInfoBar: saved?.showInfoBar ?? true,
-        showSearch: saved?.showSearch !== false
+        showSearch: saved?.showSearch !== false,
+        // 首页图标网格（v1.93）：常用入口直接铺在搜索框下方
+        showIconGrid: saved?.showIconGrid !== false,
+        iconGridLimit: Number.isFinite(Number(saved?.iconGridLimit)) ? Number(saved.iconGridLimit) : 12
     };
 }
 

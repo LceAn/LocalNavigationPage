@@ -3298,3 +3298,70 @@ body.animations-off .about-changelog-expand {
     animation: none !important;
 }
 body.animations-off .minimal-wave { opacity: .72; }
+
+/* 首页图标网格（v1.93）：常用入口直接铺在搜索框下方，像 iTab 的图标墙 */
+.home-icon-grid {
+    align-self: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+    gap: 8px 4px;
+    width: min(600px, 94%);
+    margin: 24px auto 0;
+}
+.home-icon {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    padding: 8px 2px 6px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .16s ease, transform .16s ease;
+}
+.home-icon:hover {
+    background: color-mix(in srgb, var(--bg-secondary) 52%, transparent);
+    transform: translateY(-2px);
+}
+.home-icon:active { transform: translateY(0) scale(.97); }
+.home-icon:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.home-icon-tile {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: var(--bg-secondary);
+    color: var(--primary-color);
+    font-size: 17px;
+    font-weight: 700;
+    box-shadow: 0 6px 16px -6px rgb(15 23 42 / .22), inset 0 1px 0 rgb(255 255 255 / .7);
+    overflow: hidden;
+}
+.home-icon-tile img { width: 26px; height: 26px; object-fit: contain; }
+.home-icon-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--text-secondary);
+    text-shadow: 0 1px 2px rgb(255 255 255 / .45);
+}
+.dark-mode .home-icon-name { text-shadow: none; color: var(--text-secondary); }
+/* 极简模式只看时钟，网格收起 */
+body.minimal-mode .home-icon-grid,
+body.home-search-hidden .home-icon-grid { display: none; }
+
+/* 图标网格的首字母底色：与卡片缩略图同一套色板，没有 favicon 也不至于一片白 */
+.home-icon-tile.tile-hue-268 { background: linear-gradient(135deg, oklch(78% 0.11 268), oklch(66% 0.14 290)); color: oklch(36% 0.12 268); }
+.home-icon-tile.tile-hue-212 { background: linear-gradient(135deg, oklch(80% 0.10 212), oklch(68% 0.12 230)); color: oklch(36% 0.11 212); }
+.home-icon-tile.tile-hue-160 { background: linear-gradient(135deg, oklch(82% 0.11 160), oklch(70% 0.12 145)); color: oklch(34% 0.10 160); }
+.home-icon-tile.tile-hue-25  { background: linear-gradient(135deg, oklch(84% 0.11 25),  oklch(72% 0.12 45));  color: oklch(38% 0.11 25); }
+.home-icon-tile.tile-hue-340 { background: linear-gradient(135deg, oklch(82% 0.10 340), oklch(70% 0.12 355)); color: oklch(38% 0.10 340); }
+.home-icon-tile.tile-hue-292 { background: linear-gradient(135deg, oklch(80% 0.10 292), oklch(68% 0.12 310)); color: oklch(36% 0.11 292); }
+.home-icon-tile.tile-hue-180 { background: linear-gradient(135deg, oklch(82% 0.09 180), oklch(70% 0.11 195)); color: oklch(34% 0.09 180); }
+.home-icon-tile.tile-hue-45  { background: linear-gradient(135deg, oklch(85% 0.11 45),  oklch(73% 0.12 65));  color: oklch(38% 0.10 45); }
+.home-icon-tile.has-icon { background: var(--bg-secondary); }

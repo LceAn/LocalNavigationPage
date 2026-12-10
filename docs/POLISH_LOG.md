@@ -505,3 +505,5 @@
 | 331 | 版本 1.91.0，389 测试 + validate，重建容器并推送 | 收尾 | healthy |
 | 332 | 新增 npm run release：校验→测试→validate→tag→push→Release 一体；支持 --since 累积正文、--dry-run、--skip-tests | 工具 | 6 项测试 |
 | 333 | 版本 1.92.0，395 测试 + validate，用 release 脚本完成发版 | 收尾 | 全自动 |
+| 334 | 首页图标网格：搜索框下常用图标（按访问次数排序，12 个默认），favicon 链路 + 8 色首字母兜底，设置可关/改数量 | 功能 | 12 个、7 列 |
+| 335 | 版本 1.93.0，validate + 容器 + 发版 | 收尾 | 395 测试 |
