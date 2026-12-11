@@ -54,7 +54,7 @@ test('shouldInterceptShortcutEnter：只在合并模式、有匹配且无修饰�
     assert.equal(api.shouldInterceptShortcutEnter({ ...base, enterAction: 'web' }), false);
 });
 
-test('applyUnifiedSearchMode：合并模式打开面板时隐藏独立搜索框并加 unified-search 类', () => {
+test('applyUnifiedSearchMode：合并模式打开面板时抽屉搜索框保持可见（首页工具栏已收起）', () => {
     const toggles = [];
     const find = { hidden: false };
     const input = { placeholder: '', dataset: { lnpBasePlaceholder: '原占位' } };
@@ -71,7 +71,8 @@ test('applyUnifiedSearchMode：合并模式打开面板时隐藏独立搜索框�
         }
     );
     context.applyUnifiedSearchMode();
-    assert.equal(find.hidden, true);
+    // v1.96.1：抽屉打开时首页工具栏整条收起，抽屉内的查找框必须始终可见
+    assert.equal(find.hidden, false);
     assert.ok(toggles.some(([name, on]) => name === 'unified-search' && on === true));
     assert.ok(input.placeholder.includes('筛选快捷方式'));
 });

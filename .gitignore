@@ -33,3 +33,6 @@ logs/
 
 # 写入 API 的访问令牌（等同写权限）
 HTML/data/api-token.json
+
+# WorkBuddy / Miora 临时产物
+*.miora
