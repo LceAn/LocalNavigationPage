@@ -2206,3 +2206,34 @@ body.navigation-open .weather-haze,
 body.navigation-open .weather-clouds span {
     animation-play-state: paused;
 }
+
+/* 抽屉打开时收起首页右上角的浮按钮（自动选路 / 设置），
+   统一由抽屉自己的工具栏承担，避免「上面多一层」的突兀感（v1.96） */
+body.navigation-open .top-right-buttons { display: none; }
+
+/* 抽屉工具栏里的设置入口 */
+.navigation-icon-button {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--glass-line);
+    border-radius: 11px;
+    background: rgb(255 255 255 / .24);
+    color: var(--text-secondary);
+    font-size: 16px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+}
+.navigation-icon-button:hover {
+    color: var(--primary-color);
+    border-color: color-mix(in srgb, var(--primary-color) 36%, transparent);
+}
+
+/* 抽屉打开时收起整条首页工具栏（时钟 / 天气 / 合并搜索 / 自动选路 / 设置）。
+   之前它作为悬浮条压在抽屉上方，和抽屉卡片割裂，看起来像「多了些首页按钮」（v1.96.1）。
+   搜索与设置改由抽屉自己的工具栏承担，视觉上只剩一张面板。 */
+body.navigation-open .home-header { display: none !important; }
+body.navigation-open .home-grid-toolbar,
+body.navigation-open #home-icon-grid { display: none !important; }

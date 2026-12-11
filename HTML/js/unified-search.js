@@ -95,8 +95,9 @@
         doc.body.classList.toggle('nav-search-separate', mode === 'separate');
         // 只在「合并模式且面板打开」时隐藏面板内的独立搜索框；关闭面板后恢复它的可见性，
         // 这样切换到「独立搜索框」模式时不用额外刷新。
+        // 抽屉打开时首页工具栏已整条收起：抽屉内的查找框必须始终可见（v1.96.1）
         var find = doc.querySelector('.navigation-find');
-        if (find) find.hidden = mode === 'merged' && open;
+        if (find) find.hidden = false;
         var input = doc.getElementById('search-input');
         if (open) {
             if (mode === 'merged') lnpApplyMainSearchValue(input?.value);

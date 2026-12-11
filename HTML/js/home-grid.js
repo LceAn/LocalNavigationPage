@@ -197,6 +197,29 @@
         });
     }
 
+    function removeFromGrid(item) {
+        const settings = readSettings();
+        save({ iconGridHidden: [...new Set([...settings.hidden, String(item.ID)])] });
+        render();
+    }
+
+    function copyAddress(address) {
+        const done = () => global.showMessage?.('已复制链接', 'success');
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(address).then(done, () => {});
+            return;
+        }
+        const helper = document.createElement('textarea');
+        helper.value = address;
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.append(helper);
+        helper.select();
+        document.execCommand('copy');
+        helper.remove();
+        done();
+    }
+
     function buildRemoveButton(item) {
         const remove = document.createElement('button');
         remove.type = 'button';
@@ -340,10 +363,18 @@
             });
             button.addEventListener('contextmenu', event => {
                 event.preventDefault();
-                if (!editing) { enterEdit(); return; }
-                const settingsNow = readSettings();
-                save({ iconGridHidden: [...new Set([...settingsNow.hidden, String(item.ID)])] });
-                render();
+                event.stopPropagation();
+                const preferredNow = typeof getPreferredUrlInfo === 'function' ? getPreferredUrlInfo(item) : null;
+                const address = preferredNow?.address || '';
+                const items = [];
+                if (address && address !== '#') {
+                    items.push({ label: '打开', icon: 'ri-external-link-line', onClick: () => openItem(item, button) });
+                    items.push({ label: '复制链接', icon: 'ri-file-copy-line', onClick: () => copyAddress(address) });
+                    items.push({ separator: true });
+                }
+                items.push({ label: '从网格移除', icon: 'ri-close-circle-line', danger: true, onClick: () => removeFromGrid(item) });
+                items.push({ label: '编辑图标', icon: 'ri-edit-line', onClick: enterEdit });
+                global.showContextMenu?.(items, event.clientX, event.clientY);
             });
             if (editing) {
                 button.append(buildRemoveButton(item));
@@ -447,6 +478,20 @@
         });
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) render();
+        });
+        // 首页空白处右键：接管浏览器菜单，给网格自己的操作
+        document.addEventListener('contextmenu', event => {
+            if (document.body.classList.contains('navigation-open')) return;
+            if (event.target.closest('input, textarea, select, .link-card, .home-icon, .home-context-menu, .ctx-menu, #navigation-view, #settings-container, .resource-dialog, .widget-editor, dialog')) return;
+            event.preventDefault();
+            const items = getNavigationItems();
+            global.showContextMenu?.([
+                { label: '添加图标', icon: 'ri-add-line', onClick: () => { enterEdit(); openAddPanel(items, readSettings()); } },
+                { label: '编辑图标网格', icon: 'ri-edit-line', onClick: enterEdit },
+                { separator: true },
+                { label: '打开设置', icon: 'ri-settings-3-line', onClick: () => document.getElementById('open-settings')?.click() },
+                { label: '刷新页面', icon: 'ri-refresh-line', onClick: () => global.location.reload() }
+            ], event.clientX, event.clientY);
         });
     }
 

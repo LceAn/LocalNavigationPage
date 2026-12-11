@@ -3625,3 +3625,27 @@ body.home-search-hidden .home-icon-grid { display: none; }
     outline: none;
     border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
 }
+
+/* 右键菜单（v1.96）：接管浏览器默认菜单 */
+.home-context-menu {
+    position: fixed;
+    z-index: 1500;
+    min-width: 182px;
+    padding: 5px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-secondary) 96%, transparent);
+    box-shadow: 0 18px 40px -22px rgb(15 23 42 / .42), 0 4px 12px rgb(15 23 42 / .06);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    animation: ctx-pop .12s ease;
+}
+.home-context-menu[hidden] { display: none; }
+@keyframes ctx-pop {
+    from { opacity: 0; transform: scale(.98); }
+    to { opacity: 1; transform: none; }
+}
+.ctx-menu-item.is-danger { color: #dc2626; }
+.ctx-menu-item.is-danger i { color: #dc2626; }
+.ctx-menu-item.is-danger:hover { background: rgb(220 38 38 / .08); color: #b91c1c; }
+.ctx-menu-item.is-danger:hover i { color: #b91c1c; }

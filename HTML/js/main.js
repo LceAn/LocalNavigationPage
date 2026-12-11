@@ -1585,7 +1585,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.95.0';
+    const currentVersion = '1.96.1';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -3689,6 +3689,17 @@ if ('serviceWorker' in navigator) {
             }
             renderStorageBreakdown();
             if (label) label.textContent = '收起存储明细';
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+    else bind();
+})();
+
+// 抽屉工具栏里的设置入口（抽屉打开时会收起首页右上角的浮按钮）
+(function () {
+    function bind() {
+        document.getElementById('navigation-open-settings')?.addEventListener('click', () => {
+            document.getElementById('open-settings')?.click();
         });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
