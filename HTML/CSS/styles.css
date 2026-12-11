@@ -3366,33 +3366,42 @@ body.home-search-hidden .home-icon-grid { display: none; }
 .home-icon-tile.tile-hue-45  { background: linear-gradient(135deg, oklch(85% 0.11 45),  oklch(73% 0.12 65));  color: oklch(38% 0.10 45); }
 .home-icon-tile.has-icon { background: var(--bg-secondary); }
 
-/* 首页网格：编辑工具栏 / 移除 / 添加面板 / 尺寸与列数（v1.94） */
-.home-grid-toolbar {
-    align-self: center;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-    width: min(600px, 94%);
-    margin: 8px auto -12px;
-}
-.home-grid-hint { font-size: 10.5px; color: var(--text-tertiary); }
+/* 首页网格：编辑入口 / 移除 / 添加面板 / 尺寸与列数（v1.94） */
+#home-icon-grid { position: relative; }
+/* 编辑入口：平时隐形，hover 网格时右上角浮现一个铅笔按钮，和站内图标按钮同风格 */
 .home-grid-edit {
-    padding: 4px 11px;
-    border: 1px solid color-mix(in srgb, var(--text-tertiary) 22%, transparent);
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 26px;
+    min-width: 26px;
+    padding: 0 7px;
+    border: 1px solid color-mix(in srgb, var(--text-tertiary) 20%, transparent);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--bg-secondary) 62%, transparent);
-    color: var(--text-secondary);
+    background: color-mix(in srgb, var(--bg-secondary) 90%, transparent);
+    color: var(--text-tertiary);
     font: inherit;
-    font-size: 11px;
+    font-size: 10.5px;
     cursor: pointer;
-    opacity: .7;
-    transition: opacity .15s, color .15s, border-color .15s;
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity .16s ease, transform .16s ease, color .15s, border-color .15s;
+    z-index: 3;
 }
-.home-grid-toolbar:hover .home-grid-edit { opacity: 1; }
-.home-grid-edit:hover {
+.home-grid-edit i { font-size: 13px; }
+.home-icon-grid:hover .home-grid-edit,
+.home-grid-edit:focus-visible,
+.home-grid-edit.is-done {
+    opacity: 1;
+    transform: none;
+}
+.home-grid-edit:hover,
+.home-grid-edit.is-done {
     color: var(--primary-color);
-    border-color: color-mix(in srgb, var(--primary-color) 40%, transparent);
+    border-color: color-mix(in srgb, var(--primary-color) 38%, transparent);
 }
 
 .home-icon { position: relative; }
@@ -3501,3 +3510,118 @@ body.home-search-hidden .home-icon-grid { display: none; }
 .home-icon-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .home-icon-grid.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .home-icon-grid.cols-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+
+/* 小组件就地编辑（v1.95）：点时钟 / 日期 / 天气弹出样式面板 */
+.datetime-chip.is-widget-editable {
+    cursor: pointer;
+    border-radius: 999px;
+    transition: color .15s ease, background .15s ease;
+}
+.datetime-chip.is-widget-editable:hover {
+    color: var(--primary-color);
+    background: color-mix(in srgb, var(--bg-secondary) 70%, transparent);
+}
+.datetime-chip.is-widget-editing {
+    color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+.widget-editor {
+    position: fixed;
+    z-index: 1400;
+    width: min(300px, calc(100vw - 20px));
+    max-height: min(70vh, 520px);
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+    box-shadow: 0 24px 60px -26px rgb(15 23 42 / .4), 0 6px 18px rgb(15 23 42 / .08);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    backdrop-filter: blur(26px) saturate(160%);
+    animation: widget-pop .18s cubic-bezier(.2, .7, .3, 1);
+}
+.widget-editor[hidden] { display: none; }
+@keyframes widget-pop {
+    from { opacity: 0; transform: translateY(-4px) scale(.985); }
+    to { opacity: 1; transform: none; }
+}
+.widget-editor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+.widget-editor-head strong { font-size: 12.5px; color: var(--text-primary); }
+.widget-editor-close {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-tertiary);
+    font-size: 15px;
+    cursor: pointer;
+}
+.widget-editor-close:hover { background: var(--glass-surface); color: var(--text-primary); }
+.widget-editor-group { margin-top: 12px; }
+.widget-editor-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 10.5px;
+    color: var(--text-tertiary);
+    letter-spacing: .02em;
+}
+.widget-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.widget-chip {
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--text-tertiary) 20%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 10.5px;
+    line-height: 1.6;
+    cursor: pointer;
+    transition: color .15s, background .15s, border-color .15s;
+}
+.widget-chip:hover { color: var(--text-primary); border-color: color-mix(in srgb, var(--text-tertiary) 36%, transparent); }
+.widget-chip.is-active {
+    color: var(--primary-color);
+    border-color: color-mix(in srgb, var(--primary-color) 42%, transparent);
+    background: color-mix(in srgb, var(--primary-color) 11%, transparent);
+}
+.widget-editor-toggles { margin-top: 10px; border-top: 1px solid var(--glass-line); padding-top: 4px; }
+.widget-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 0;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+.widget-text-row {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+}
+.widget-text-row input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid var(--glass-line);
+    border-radius: 9px;
+    background: var(--glass-surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 11.5px;
+}
+.widget-text-row input:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+}

@@ -354,34 +354,37 @@
         if (editing) fragment.append(buildAddButton(items, settings));
         grid.append(fragment);
         grid.hidden = false;
+        ensureToolbar();
     }
 
+    // 编辑入口内嵌在网格右上角：平时隐形，鼠标移到网格上才浮现一个铅笔图标，
+    // 与站内其它图标按钮同一套玻璃质感，不再单独浮一个胶囊按钮。
     function ensureToolbar() {
         const grid = document.getElementById('home-icon-grid');
         if (!grid) return;
-        let toolbar = document.getElementById('home-grid-toolbar');
-        if (!toolbar) {
-            toolbar = document.createElement('div');
-            toolbar.id = 'home-grid-toolbar';
-            toolbar.className = 'home-grid-toolbar';
-            grid.before(toolbar);
+        let button = document.getElementById('home-grid-edit');
+        if (!button) {
+            button = document.createElement('button');
+            button.id = 'home-grid-edit';
+            button.type = 'button';
+            button.className = 'home-grid-edit';
+            grid.append(button);
         }
-        toolbar.replaceChildren();
-        const hint = document.createElement('span');
-        hint.className = 'home-grid-hint';
-        hint.textContent = editing ? '拖动排序 · 点 × 移除' : '';
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'home-grid-edit';
-        button.textContent = editing ? '完成' : '编辑';
-        button.addEventListener('click', () => {
+        button.replaceChildren();
+        const icon = document.createElement('i');
+        icon.className = editing ? 'ri-check-line' : 'ri-edit-line';
+        icon.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = editing ? '完成' : '';
+        button.append(icon, label);
+        button.title = editing ? '完成编辑' : '编辑图标（拖拽排序 / 移除 / 添加）';
+        button.setAttribute('aria-label', button.title);
+        button.classList.toggle('is-done', editing);
+        button.onclick = () => {
             editing = !editing;
             if (!editing) closeAddPanel();
             render();
-            ensureToolbar();
-        });
-        toolbar.append(hint, button);
-        toolbar.hidden = !readSettings().show;
+        };
     }
 
     function enterEdit() {
