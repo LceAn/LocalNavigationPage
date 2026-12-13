@@ -187,3 +187,56 @@ test('回车激活首张可见卡片的点击行为，跳过空输入、输入�
     cards.length = 0;
     assert.equal(context.openFirstMatchingShortcut(), false);
 });
+
+function drawerFixture(settings = {}) {
+    const listeners = {};
+    const web = [];
+    let clicks = 0;
+    const main = { id: 'search-input', value: 'NAS', dataset: {}, addEventListener() {}, getAttribute: () => '' };
+    const input = { id: 'navigation-search', value: '', addEventListener(name, callback) { listeners[name] = callback; } };
+    const drawer = { hidden: false };
+    const cards = [{ getClientRects: () => [{}], click() { clicks++; } }];
+    const context = searchFixture(settings, {
+        getElementById: id => ({ 'navigation-view': drawer, 'search-input': main, 'navigation-search': input }[id]),
+        querySelectorAll: () => cards,
+        addEventListener(name, callback) { listeners[name] = callback; }
+    });
+    context.searchWebFromNavigation = value => web.push(value);
+    context.initUnifiedSearch();
+    input.value = 'NAS 公司';
+    listeners.input();
+    const enter = overrides => listeners.keydown({ key: 'Enter', target: input, preventDefault() {}, stopPropagation() {}, ...overrides });
+    return { main, input, drawer, web, cards, enter, clicks: () => clicks };
+}
+
+test('抽屉输入同步到首页，回车只打开匹配结果，输入法、空结果和已关闭面板不触发外部搜索', () => {
+    const { main, drawer, cards, web, enter, clicks } = drawerFixture();
+    assert.equal(main.value, 'NAS 公司');
+    enter({ isComposing: true });
+    enter({ keyCode: 229 });
+    enter();
+    drawer.hidden = true;
+    enter();
+    drawer.hidden = false;
+    cards.length = 0;
+    enter();
+    assert.equal(clicks(), 1);
+    assert.deepEqual(web, []);
+});
+
+test('同步模式的 Shift+回车以及选定的网页搜索使用抽屉当前值', () => {
+    for (const [settings, event] of [[{}, { shiftKey: true }], [{ shortcutSearchEnter: 'web' }, {}]]) {
+        const fixture = drawerFixture(settings);
+        fixture.enter(event);
+        assert.deepEqual(fixture.web, ['NAS 公司']);
+        assert.equal(fixture.clicks(), 0);
+    }
+});
+
+test('独立模式保留首页关键词，回车不把本机服务名提交给网页搜索', () => {
+    const fixture = drawerFixture({ shortcutSearchMode: 'separate', shortcutSearchEnter: 'web' });
+    fixture.enter();
+    assert.equal(fixture.main.value, 'NAS');
+    assert.equal(fixture.clicks(), 1);
+    assert.deepEqual(fixture.web, []);
+});

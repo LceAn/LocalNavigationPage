@@ -531,7 +531,8 @@ function resolveParentService(serviceId) {
 function getLinkUrls(link) {
     if (link && String(link.model || '').trim() && link.serviceId != null) {
         const parent = resolveParentService(link.serviceId);
-        if (parent && String(parent.ID) !== String(link.ID)) return getLinkUrls(parent);
+        // 模型只继承服务，不沿模型之间的错误引用递归。
+        if (parent && !parent.model && String(parent.ID) !== String(link.ID)) return getLinkUrls(parent);
     }
     if (link.urls && Array.isArray(link.urls)) {
         // 新格式：多 URL，按优先级排序

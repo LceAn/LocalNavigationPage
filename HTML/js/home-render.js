@@ -221,6 +221,14 @@ function createNavCategorySection(category, items, options) {
     const icon = document.createElement('i');
     icon.className = 'nav-category-icon ' + navCategoryIconClass(category);
     icon.setAttribute('aria-hidden', 'true');
+    const iconify = String(getCustomCategoryIcons()[category] || '').match(/^iconify:([a-z0-9-]+):([a-z0-9-]+)$/i);
+    if (iconify) {
+        const image = document.createElement('img');
+        image.width = image.height = 18;
+        image.alt = '';
+        image.addEventListener('load', () => { icon.className = 'nav-category-icon'; icon.append(image); });
+        image.src = 'https://api.iconify.design/' + iconify[1] + '/' + iconify[2] + '.svg?height=20';
+    }
     const title = document.createElement('span');
     title.className = 'nav-category-title';
     title.textContent = category;
@@ -261,10 +269,12 @@ function renderLinksByCategory(allLinks) {
     const overview = typeof window.countNavigationOverview === 'function'
         ? window.countNavigationOverview(all, getNavigationItemKind)
         : null;
+    const terms = navigationQuery.split(/\s+/).filter(Boolean);
     const filtered = all.filter(item => {
         if (navigationKind && getNavigationItemKind(item) !== navigationKind) return false;
-        const text = [item.name, item.category, item.tag, item.remarks, ...getSafeLinkUrls(item).map(url => url.address)].join(' ').toLowerCase();
-        return navigationQuery.split(/\s+/).filter(Boolean).every(term => text.includes(term));
+        if (!terms.length) return true;
+        const text = getLinkSearchText(item);
+        return terms.every(term => text.includes(term));
     });
     // 展示层合并：同一服务跑在多台设备上只出一张卡片（数据层仍是多条，右键可切换设备）
     const merged = typeof window.mergeDeviceItems === 'function'

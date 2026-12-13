@@ -572,7 +572,7 @@ body.liquid-home.dark-mode .top-button-item {
     /* 窄屏：一级分组变顶部四等分标签，二级页面横排在下一行，只显示当前分组 */
     body.liquid-home #settings-box > .settings-tabs {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 5px;
         flex: 0 0 auto;
         padding: 8px 10px 6px;

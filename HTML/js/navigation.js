@@ -31,11 +31,15 @@ function transitionNavigationLayout(updateLayout) {
 }
 
 function getNavigationItems(sourceLinks = links, includeDisabled = false) {
-    const hidden = getSetting('hiddenCatalogKeys', []);
+    const hidden = new Set(getSetting('hiddenCatalogKeys', []));
     const overridden = new Set(sourceLinks.map(item => item.catalogKey).filter(Boolean));
-    const catalog = (window.catalogEntries || []).filter(item => !hidden.includes(item.catalogKey) && !overridden.has(item.catalogKey));
+    const originals = new Map();
+    const catalog = (window.catalogEntries || []).filter(item => {
+        if (item.catalogKey && !originals.has(item.catalogKey)) originals.set(item.catalogKey, item);
+        return !hidden.has(item.catalogKey) && !overridden.has(item.catalogKey);
+    });
     const hydrated = sourceLinks.map(item => {
-        const original = (window.catalogEntries || []).find(entry => entry.catalogKey && entry.catalogKey === item.catalogKey);
+        const original = originals.get(item.catalogKey);
         return original ? { ...original, ...item, catalog: false } : item;
     });
     const items = [...hydrated, ...catalog];

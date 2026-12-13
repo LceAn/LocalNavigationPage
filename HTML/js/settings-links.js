@@ -4,30 +4,57 @@ function getLinksFilterState() {
     return {
         searchTerm: document.getElementById('links-search')?.value.trim().toLowerCase() || '',
         category: settingsLinkCategory,
-        kind: document.getElementById('links-kind-filter')?.value || ''
+        kind: document.getElementById('links-kind-filter')?.value || '',
+        status: document.getElementById('links-status-filter')?.value || ''
     };
 }
 
+function resetLinksFilters(query = '') {
+    settingsLinkCategory = '';
+    document.getElementById('links-search').value = query;
+    document.getElementById('links-kind-filter').value = '';
+    document.getElementById('links-status-filter').value = '';
+}
+
+function usesManagedAddress(link) {
+    return Boolean(link && (link.kind === 'service' || (link.model && link.serviceId != null)));
+}
+
+// 首页按 priority 排序。只交换数组位置会导致保存后看上去没有移动。
+function moveSettingsUrl(urls, index, offset) {
+    const target = index + offset;
+    if (!urls[index] || !urls[target]) return false;
+    [urls[index], urls[target]] = [urls[target], urls[index]];
+    urls.forEach((url, i) => { url.priority = i + 1; });
+    return true;
+}
+
+function settingsLinkType(link) {
+    if (link.model) return 'model';
+    return getNavigationItemKind(link);
+}
+
+const settingsTypeNames = { site: '网站', service: '端口服务', ai: 'AI', model: 'AI 模型', mcp: 'MCP', skill: 'Skill' };
+
 function getLinkSearchText(link) {
-    const urls = getLinkUrls(link);
+    const kind = settingsLinkType(link);
     return [
-        link.name,
-        link.category,
-        link.tag,
-        link.kind,
-        link.remarks,
-        link.copyValue,
-        // 单元测试会单独加载本文件，数据层函数可能不存在
-        typeof getLinkHostName === 'function' ? getLinkHostName(link) : (link.device || ''),
-        ...urls.flatMap(url => [url.address, url.label])
+        link.name, link.category || '未分类', link.tag, kind, settingsTypeNames[kind],
+        link.description, link.remarks, link.copyValue, link.model, link.protocol,
+        link.port, link.service, link.transport,
+        typeof getLinkHostName === 'function' ? getLinkHostName(link) : link.device,
+        ...getLinkUrls(link).flatMap(url => [url.address, url.label])
     ].filter(Boolean).join(' ').toLowerCase();
 }
 
 function linkMatchesSettingsFilters(link, filters) {
-    const matchesCategory = !filters.category || (link.category || '未分类') === filters.category;
-    const matchesSearch = !filters.searchTerm || getLinkSearchText(link).includes(filters.searchTerm);
-    const matchesKind = !filters.kind || (link.kind || 'site') === filters.kind;
-    return matchesCategory && matchesSearch && matchesKind;
+    if (filters.category && (link.category || '未分类') !== filters.category) return false;
+    if (filters.status && (filters.status === 'disabled') !== (link.enabled === false)) return false;
+    const kind = settingsLinkType(link);
+    if (filters.kind && kind !== filters.kind && !(kind === 'model' && filters.kind === 'ai')) return false;
+    if (!filters.searchTerm) return true;
+    const text = getLinkSearchText(link);
+    return filters.searchTerm.toLowerCase().trim().split(/\s+/).every(term => text.includes(term));
 }
 
 function formatUrlForDisplay(url) {
@@ -83,13 +110,22 @@ function renderSettingsGroupFilters(allLinks, categoryNames) {
     const select = document.getElementById('links-group-filter');
     if (!select) return;
     if (!categoryNames.includes(settingsLinkCategory)) settingsLinkCategory = '';
-    select.innerHTML = [
+    const counts = new Map();
+    for (const link of allLinks) {
+        const category = link.category || '未分类';
+        counts.set(category, (counts.get(category) || 0) + 1);
+    }
+    const options = [
         '<option value="">全部分组</option>',
         ...categoryNames.map(category => {
-            const count = allLinks.filter(link => (link.category || '未分类') === category).length;
+            const count = counts.get(category) || 0;
             return `<option value="${escapeHTML(category)}">${escapeHTML(category)} (${count})</option>`;
         })
     ].join('');
+    if (select._options !== options) {
+        select.innerHTML = options;
+        select._options = options;
+    }
     select.value = settingsLinkCategory;
 }
 
@@ -98,7 +134,6 @@ function renderLinksInSettings(sourceLinks) {
     if (!list) return;
     const allLinks = getNavigationItems(Array.isArray(sourceLinks) ? sourceLinks : links, true);
     const categoryNames = getAllCategoryNames(allLinks);
-    if (!categoryNames.includes(settingsLinkCategory)) settingsLinkCategory = '';
     renderSettingsGroupFilters(allLinks, categoryNames);
     const filters = getLinksFilterState();
     const filteredLinks = allLinks.filter(link => linkMatchesSettingsFilters(link, filters));
@@ -107,8 +142,19 @@ function renderLinksInSettings(sourceLinks) {
     document.getElementById('links-collection-title').textContent = settingsLinkCategory || '所有入口';
     const summary = document.getElementById('links-filter-summary');
     if (summary) summary.textContent = filters.searchTerm ? `搜索“${filters.searchTerm}”` : '名称与访问地址';
-    list.replaceChildren(...filteredLinks.map(createLinkItem));
+    document.getElementById('links-filter-reset').hidden = !Object.values(filters).some(Boolean);
+    const storedIds = new Set(links.map(link => link.ID));
+    const previous = document.activeElement?.closest('.settings-link-item');
+    const position = previous && [...list.children].indexOf(previous);
+    const focused = document.activeElement;
+    const control = focused?.matches('select') ? 'select' : focused?.matches('.settings-link-name') ? '.settings-link-name' : 'input';
+    list.replaceChildren(...filteredLinks.map(link => createLinkItem(link, categoryNames, storedIds)));
     list.style.display = filteredLinks.length ? 'flex' : 'none';
+    if (previous) {
+        const row = [...list.children].find(item => item.dataset.linkId === previous.dataset.linkId)
+            || list.children[Math.min(position, list.children.length - 1)];
+        (row?.querySelector(control) || document.getElementById('links-status-filter')).focus({ preventScroll: true });
+    }
     bindLinkListDrag();
 }
 
@@ -147,7 +193,10 @@ function deleteSettingsLink(link) {
     const index = links.findIndex(item => item.ID === link.ID);
     const hidden = getSetting('hiddenCatalogKeys', []);
     const wasHidden = hidden.includes(link.catalogKey);
-    if (index >= 0) links.splice(index, 1);
+    if (index >= 0) {
+        links.splice(index, 1);
+        if (!links.length) window.allowEmptyNavigationSave = true;
+    }
     if (link.catalogKey) setSetting('hiddenCatalogKeys', [...new Set([...hidden, link.catalogKey])]);
     window.persistLinks?.();
     refreshSettingsLinkViews();
@@ -181,6 +230,7 @@ function undoSettingsLinkDelete() {
             restored.ID = Math.max(0, ...links.map(link => Number(link.ID) || 0)) + 1;
         }
         links.splice(Math.min(pending.index, links.length), 0, restored);
+        window.allowEmptyNavigationSave = false;
     }
     if (pending.link.catalogKey && !pending.wasHidden) {
         setSetting('hiddenCatalogKeys', getSetting('hiddenCatalogKeys', []).filter(key => key !== pending.link.catalogKey));
@@ -227,10 +277,17 @@ function bindLinkListDrag() {
             const fromIdx = links.findIndex(l => String(l.ID) === draggingId);
             const toIdx = links.findIndex(l => String(l.ID) === targetId);
             if (fromIdx === -1 || toIdx === -1) return;
+            const category = links[fromIdx].category || '未分类';
+            if ((links[toIdx].category || '未分类') !== category) {
+                showMessage('跨分组移动请使用行内分组菜单');
+                return;
+            }
             const [moved] = links.splice(fromIdx, 1);
             // 移动后索引可能偏移，重新定位
             const newToIdx = links.findIndex(l => String(l.ID) === targetId);
-            links.splice(newToIdx, 0, moved);
+            links.splice(newToIdx + (fromIdx < toIdx ? 1 : 0), 0, moved);
+            const ids = links.filter(link => (link.category || '未分类') === category).map(link => link.ID);
+            setSetting('customTileOrder', { ...getSetting('customTileOrder', {}), [category]: ids });
             persistLinks();
             renderLinksByCategory(links);
             renderRecentLinks(links);
@@ -240,12 +297,12 @@ function bindLinkListDrag() {
     });
 }
 
-function createLinkItem(link) {
+function createLinkItem(link, categoryNames, storedIds) {
     const row = document.createElement('div');
     row.className = 'settings-link-item';
     row.dataset.linkId = String(link.ID);
     row.dataset.category = link.category || '未分类';
-    row.draggable = links.some(item => item.ID === link.ID);
+    row.draggable = storedIds.has(link.ID);
     const enabled = link.enabled !== false;
     if (!enabled) row.classList.add('is-disabled');
 
@@ -278,7 +335,9 @@ function createLinkItem(link) {
     name.addEventListener('click', () => window.openEditModal(link));
     const kind = document.createElement('span');
     kind.className = 'settings-link-kind';
-    kind.textContent = link.model ? '模型' : { site: '网站', ai: 'AI', mcp: 'MCP', skill: 'Skill' }[link.kind || 'site'];
+    kind.textContent = settingsTypeNames[settingsLinkType(link)] || '网站';
+    kind.dataset.kind = settingsLinkType(link);
+    name.title = link.name;
     titleRow.append(name, kind);
     if (link.tag && link.tag.toLowerCase() !== (link.kind || 'site')) {
         const tag = document.createElement('span');
@@ -306,7 +365,15 @@ function createLinkItem(link) {
         address.append(icon, text);
         addresses.append(address);
     });
-    if (!urls.length) {
+    if (!urls.length && link.kind === 'service') {
+        const summary = document.createElement('span');
+        summary.textContent = [getLinkHostName(link), window.ServiceMeta.serviceSummary(link)].filter(Boolean).join(' · ');
+        addresses.append(summary);
+    } else if (!urls.length && link.model) {
+        const model = document.createElement('span');
+        model.textContent = link.model + ' · 继承服务地址';
+        addresses.append(model);
+    } else if (!urls.length) {
         const copy = document.createElement('button');
         copy.className = 'settings-resource-copy';
         copy.type = 'button';
@@ -330,7 +397,7 @@ function createLinkItem(link) {
     const category = document.createElement('select');
     category.className = 'settings-row-category';
     category.setAttribute('aria-label', `移动 ${link.name} 到分组`);
-    getAllCategoryNames(getNavigationItems(links, true)).forEach(value => {
+    categoryNames.forEach(value => {
         const option = document.createElement('option');
         option.value = value;
         option.textContent = value;
@@ -376,6 +443,14 @@ function createLinkItem(link) {
 }
 
 (() => {
+    for (const id of ['links-kind-filter', 'links-status-filter']) {
+        document.getElementById(id)?.addEventListener('change', () => renderLinksInSettings(links));
+    }
+    document.getElementById('links-filter-reset')?.addEventListener('click', () => {
+        resetLinksFilters();
+        renderLinksInSettings(links);
+        document.getElementById('links-group-filter').focus();
+    });
     document.getElementById('links-group-filter')?.addEventListener('change', event => {
         settingsLinkCategory = event.target.value;
         renderLinksInSettings(links);

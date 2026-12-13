@@ -1,0 +1,323 @@
+/* 设置界面。沿用当前主题和强调色，玻璃层只落在窗口与侧栏。 */
+body.liquid-home #settings-box {
+    --setting-line: color-mix(in srgb, var(--text-primary) 9%, transparent);
+    --setting-tint: color-mix(in srgb, var(--primary-color) 9%, transparent);
+    --setting-card: color-mix(in srgb, var(--bg-secondary) 85%, transparent);
+    background: linear-gradient(135deg, var(--setting-tint), transparent 37%),
+                color-mix(in srgb, var(--bg-primary) 88%, transparent);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 var(--glass-edge), 0 22px 76px rgb(12 28 54 / .16);
+}
+#settings-box [hidden], #link-modal [hidden] { display: none !important; }
+#settings-box :is(button, select, [tabindex]):focus-visible,
+#link-modal button:focus-visible,
+#settings-box .toggle-switch:has(input:focus-visible) {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+#settings-box .settings-header { border-color: var(--setting-line); }
+#settings-box .settings-header .settings-searchbar {
+    margin: 0;
+    max-width: 460px;
+    border-radius: 13px;
+    min-height: 36px;
+    border-color: var(--setting-line);
+    background: color-mix(in srgb, var(--bg-secondary) 57%, transparent);
+    transition: background .16s, border-color .16s, box-shadow .16s;
+}
+#settings-box .settings-header .settings-searchbar:focus-within {
+    border-color: color-mix(in srgb, var(--primary-color) 55%, transparent);
+    background: var(--bg-secondary);
+    box-shadow: 0 0 0 3px var(--setting-tint);
+}
+#settings-box .settings-header .settings-searchbar input { font-size: 13px; background: none; box-shadow: none; }
+#clear-settings-search:not([hidden]) { display: inline-flex; }
+#settings-box .settings-header .icon-button { box-shadow: none; border-color: transparent; }
+body.liquid-home #settings-box > .settings-tabs {
+    scrollbar-width: thin;
+    border-color: var(--setting-line);
+    scrollbar-color: var(--setting-line) transparent;
+}
+#settings-box .settings-tabs .tab-button { gap: 9px; border-radius: 10px; }
+#settings-box .settings-tabs .tab-button-text > span { font-size: 13px; }
+#settings-box .settings-tabs .tab-button.active {
+    color: var(--primary-color);
+    background: var(--setting-card);
+    box-shadow: 0 2px 8px rgb(32 55 105 / .06), inset 0 1px 0 var(--glass-edge);
+    border-color: var(--setting-line);
+}
+#settings-box .tab-header { border: 0; padding: 0; margin-bottom: 16px; }
+#settings-box .tab-header h3, #settings-box .links-manager-heading h3 { font-size: 18px; font-weight: 650; line-height: 1.45; }
+#settings-box .tab-header p { margin-top: 3px; font-size: 12px; color: var(--text-secondary); line-height: 1.55; }
+#settings-box .settings-section, #settings-box .links-collection {
+    background: var(--setting-card);
+    border: 1px solid var(--setting-line);
+    box-shadow: 0 2px 6px rgb(25 48 90 / .025), inset 0 1px 0 var(--glass-edge);
+    border-radius: 16px;
+    min-width: 0;
+    scroll-margin: 12px;
+}
+#settings-box .section-title { background: transparent; padding: 12px 16px; border-color: var(--setting-line); }
+#settings-box .section-title[role="button"]:hover { background: var(--setting-tint); }
+#settings-box .section-title-left > span { font-size: 14px; }
+#settings-box .section-content { min-width: 0; padding: 12px 14px; }
+#settings-box .section-content .option-item {
+    min-width: 0;
+    gap: 10px;
+    padding: 10px;
+    background: color-mix(in srgb, var(--text-primary) 2.5%, transparent);
+    border-color: transparent;
+    box-shadow: none;
+}
+#settings-box .option-header { min-width: 0; }
+#settings-box .option-header span { font-size: 13px; font-weight: 500; }
+#settings-box .form-hint { font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+#settings-box .settings-jump {
+    padding: 0 3px;
+    color: var(--primary-color);
+    background: none;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+}
+#settings-box .settings-jump:hover { text-decoration: underline; }
+#settings-box .settings-highlight {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+    scroll-margin: 12px;
+}
+
+/* 搜索期间保留原面板的滚动位置与未保存输入。 */
+#settings-results {
+    grid-area: 2 / 2;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px 20px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+#settings-results:not([hidden]) + .settings-content { visibility: hidden; pointer-events: none; }
+#settings-results [role="option"] {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    cursor: pointer;
+}
+#settings-results [role="option"]:hover { background: var(--setting-card); }
+#settings-results [aria-selected="true"] { border-color: var(--primary-color); background: var(--setting-tint); }
+#settings-results i {
+    display: grid;
+    place-items: center;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--setting-card);
+    color: var(--primary-color);
+    font-size: 17px;
+}
+#settings-results strong, #settings-results small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#settings-results strong { font-size: 14px; font-weight: 550; color: var(--text-primary); }
+#settings-results small, #settings-results p { color: var(--text-secondary); font-size: 12px; }
+#settings-results p { padding: 32px 8px; text-align: center; }
+
+/* 列表只展示一条筛选栏。禁用状态和类型同时用文字表达。 */
+body.liquid-home #links-tab .links-manager-toolbar { margin-bottom: 14px; }
+#links-tab .links-manager-heading h3 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#links-tab .links-list-toolbar { background: var(--glass-card); border-color: var(--setting-line); padding: 10px 14px; }
+#links-filter-summary { flex: 1; font-size: 12px; color: var(--text-secondary); }
+#links-tab .links-list-toolbar select, #links-filter-reset {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    min-width: 0;
+    max-width: 165px;
+    height: 32px;
+    font: inherit;
+    font-size: 12px;
+    background-color: var(--setting-card);
+    padding: 0 24px 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--setting-line);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+#links-tab .links-list-toolbar select:has(option:not([value=""]):checked),
+#links-filter-reset { background-color: var(--setting-tint); color: var(--primary-color); }
+#links-filter-reset { border-color: transparent; padding: 0 8px; white-space: nowrap; }
+#links-tab .links-list-toolbar option { color: var(--text-primary); background-color: var(--bg-secondary); }
+body.liquid-home #links-tab .settings-link-item { min-height: 68px; padding: 10px 14px; border-color: var(--setting-line); }
+body.liquid-home #links-tab .settings-link-item:hover { background: var(--setting-tint); }
+#links-tab .settings-link-name { font-size: 14px; font-weight: 550; }
+#links-tab .settings-link-kind {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--setting-tint);
+    color: var(--primary-color);
+    line-height: 1.35;
+    font-size: 10px;
+    font-weight: 550;
+}
+#links-tab .settings-link-kind[data-kind="site"] { background: transparent; color: var(--text-tertiary); padding: 0; }
+#links-tab .settings-link-tag { overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+#links-tab .settings-link-addresses, #links-tab .settings-resource-copy,
+body.liquid-home #links-tab .settings-link-address, #links-tab .settings-row-category {
+    color: var(--text-secondary);
+    font-size: 12px;
+    min-width: 0;
+    line-height: 1.45;
+}
+#links-tab .settings-link-addresses > span { overflow-wrap: anywhere; }
+body.liquid-home #links-tab .link-action-btn { width: 32px; height: 32px; font-size: 16px; }
+body.liquid-home #links-tab .link-actions { gap: 3px; }
+#links-tab .settings-link-item.is-disabled { opacity: 1; }
+#links-tab .settings-link-item.is-disabled .link-info { opacity: .76; }
+#links-tab .settings-link-item.is-disabled .settings-link-kind { font-size: 0; }
+#links-tab .settings-link-item.is-disabled .settings-link-kind::after { content: "已停用"; font-size: 11px; color: var(--text-secondary); }
+#settings-box .groups-manager { padding: 14px; }
+#settings-box .categories-list { max-height: none; overflow: visible; gap: 0; }
+#settings-box .category-item {
+    gap: 8px;
+    padding: 9px 0;
+    border: none;
+    border-bottom: 1px solid var(--setting-line);
+    background: none;
+    border-radius: 0;
+}
+#settings-box .category-item:last-child { border: 0; }
+#settings-box .category-item-info, #settings-box .category-name-field { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+#settings-box .category-name-input { width: 0; flex: 1; min-width: 0; padding: 7px; font-size: 13px; color: var(--text-primary); background: none; border: 1px solid transparent; border-radius: 8px; }
+#settings-box .category-name-input:is(:hover, :focus) { border-color: var(--setting-line); background: var(--bg-secondary); }
+#settings-box .category-item-actions { flex: none; gap: 3px; }
+#settings-box .category-action-btn { flex: none; height: 32px; width: 32px; font-size: 15px; }
+#settings-box .category-action-btn:disabled { opacity: .28; cursor: default; }
+#settings-box .category-item-count { display: inline-flex; width: auto; align-items: center; gap: 2px; padding: 0 6px; color: var(--primary-color); background: var(--setting-tint); font-size: 12px; white-space: nowrap; }
+#settings-box .category-item-count i { font-size: 14px; }
+#settings-box .category-action-btn.icon-edit { background: var(--setting-tint); color: var(--primary-color); border-radius: 10px; }
+#link-modal #inherited-address { grid-column: 1 / -1; margin: 0; }
+
+@media (min-width: 720px) {
+    body.liquid-home #settings-box { grid-template-columns: clamp(166px, 16vw, 210px) minmax(0, 1fr); }
+    body.liquid-home #settings-box > .settings-tabs { padding: 8px 10px; }
+    #settings-box .settings-header .header-title { flex-basis: calc(clamp(166px, 16vw, 210px) - 30px); }
+    #settings-box .settings-tabs .tab-button { padding: 7px 12px; }
+    #settings-box .tab-group-toggle { padding: 5px 10px; }
+}
+@media (min-width: 720px) and (max-width: 920px) {
+    #links-tab .links-list-toolbar { gap: 6px; padding: 10px; }
+    #links-tab .links-list-toolbar select { max-width: 114px; }
+    #links-tab .settings-link-tag, #links-filter-reset span { display: none; }
+    body.liquid-home #links-tab .settings-link-item { padding: 10px; }
+    #settings-box .section-content .layout-options { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 719px) {
+    body.liquid-home #settings-box { width: calc(100% - 12px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); border-radius: 20px; }
+    body.liquid-home #settings-box > .settings-content { padding: 14px 10px; }
+    body.liquid-home #settings-box > .settings-tabs { gap: 6px; padding: 7px 10px; }
+    #settings-box .tab-group-toggle { font-size: 12px; }
+    #settings-box .settings-tabs .tab-button { gap: 5px; padding: 6px 10px; }
+    #settings-box .tab-header h3, #settings-box .links-manager-heading h3 { font-size: 16px; }
+    #settings-box .section-title { padding: 11px; }
+    #settings-box .section-content { padding: 9px; }
+    #settings-results { flex: 1; padding: 10px; }
+    #settings-results:not([hidden]) + .settings-content { display: none; }
+    #settings-results [role="option"] { grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; padding: 10px; }
+    #settings-results i { grid-row: span 2; }
+    #links-tab .links-list-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 9px; }
+    #links-tab .links-list-toolbar select { width: 100%; max-width: none; padding: 0 19px 0 7px; background-position: right 4px center; }
+    #links-filter-summary { display: none; }
+    #links-tab .links-list-toolbar:has(#links-filter-reset:not([hidden])) #links-filter-summary { display: block; grid-column: 1 / 3; }
+    #links-filter-reset { grid-column: 3; grid-row: 1; justify-content: center; }
+    body.liquid-home #links-tab .settings-link-item { padding: 10px; gap: 2px 5px; }
+    #links-tab .settings-link-name { font-size: 13px; }
+    #links-tab .settings-link-addresses, #links-tab .settings-resource-copy,
+    body.liquid-home #links-tab .settings-link-address, #links-tab .settings-row-category { font-size: 11px; }
+    #settings-box .groups-manager { padding: 10px; }
+    #settings-box .category-item-actions { margin-left: auto; }
+    #settings-box .category-add-row { display: flex; flex-wrap: nowrap; }
+    #settings-box .category-add-row .input-wrapper { min-width: 0; flex: 1; }
+    #settings-box #add-category-btn { flex: 0 0 40px; padding: 0; }
+}
+@media (max-width: 430px) {
+    #links-tab #catalog-scan-btn span { display: none; }
+    body.liquid-home #links-tab #catalog-scan-btn { padding: 8px; }
+    #links-tab .settings-link-title { flex-wrap: wrap; gap: 3px; }
+    body.liquid-home #links-tab .link-actions { gap: 1px; }
+}
+@media (max-width: 360px) {
+    body.liquid-home #links-tab .link-favicon { display: none; }
+    #links-tab .links-list-toolbar select { font-size: 11px; }
+}
+
+html:has(#settings-container.show), body:has(#settings-container.show) { overflow: hidden; }
+#settings-box .settings-header .header-actions { margin-left: auto; }
+#settings-sync { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; font-size: 12px; white-space: nowrap; color: var(--text-secondary); }
+#settings-sync::before { content: ""; width: 6px; height: 6px; background: #36a080; border-radius: 50%; }
+#settings-sync[data-state="saving"]::before { background: var(--primary-color); }
+#settings-sync:is([data-state="offline"], [data-state="error"])::before { background: #d68e31; }
+#settings-sync-retry { padding: 5px 8px; background: var(--setting-tint); color: var(--primary-color); border: 0; border-radius: 8px; cursor: pointer; }
+#settings-box:not(:has(#links-tab.active, #groups-tab.active, #hosts-tab.active)) :is(#settings-sync, #settings-sync-retry) { display: none; }
+#settings-box .api-base-list { grid-template-columns: minmax(0, 1fr); }
+#settings-box .api-base-url { white-space: normal; overflow-wrap: anywhere; }
+#settings-box .server-blacklist-add .input-wrapper, #settings-box #server-blacklist-input { min-width: 0; }
+#settings-box #server-blacklist-input { box-sizing: border-box; width: 100%; }
+#settings-box .server-blacklist-add button { flex: none; width: auto; }
+#settings-box .category-name-field:not(.changed) [data-action="rename"] { display: none; }
+#settings-box .category-name-field.changed [data-action="rename"] { background: var(--primary-color); color: white; }
+#settings-box .category-item-actions .category-action-btn:not(:hover) { background: transparent; color: var(--text-secondary); }
+#settings-box .category-icon-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; background: var(--setting-tint); border-radius: 12px; }
+.category-icon-picker > div { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.category-icon-picker :is(input, button) { border: 1px solid var(--setting-line); background: var(--setting-card); color: var(--text-primary); font: inherit; font-size: 12px; padding: 0 8px; height: 34px; border-radius: 8px; }
+.category-icon-picker input { min-width: 0; flex: 1; }
+.category-icon-picker button { cursor: pointer; }
+.category-icon-picker button[aria-pressed] { width: 36px; font-size: 17px; }
+.category-icon-picker button:is([aria-pressed="true"], :hover) { border-color: var(--primary-color); color: var(--primary-color); }
+body.liquid-home #link-modal .url-item .url-field { text-align: left; }
+body.liquid-home #link-modal .url-item .url-action-btn { width: 32px; height: 32px; }
+body.liquid-home #link-modal .url-item .url-action-btn:disabled { opacity: .28; }
+body.liquid-home #link-modal .url-item .url-field input { font-size: 12px; }
+@media (min-width: 720px) and (max-height: 850px) {
+    body.liquid-home #settings-box { height: min(92dvh, 840px); max-height: 92dvh; }
+    #settings-box .settings-tabs .tab-button { padding: 3px 11px; min-height: clamp(28px, 4.32dvh, 34px); }
+    #settings-box .tab-group-toggle { padding: 2px 9px; }
+    #settings-box .tab-group + .tab-group { margin-top: 1px; padding-top: 2px; }
+    #settings-box .tab-group-items { gap: 0; }
+}
+@media (max-width: 719px) {
+    body.liquid-home #settings-box { box-sizing: border-box; }
+    #settings-sync { margin: 0; font-size: 10px; gap: 4px; }
+    #settings-box:has(#settings-search-input:focus) :is(#settings-sync, #settings-sync-retry) { display: none; }
+    body.liquid-home #settings-box .settings-header { gap: 6px; padding: 8px 10px; }
+    #settings-box .settings-header .settings-searchbar input { font-size: 12px; }
+    #settings-box .settings-tabs .tab-group-items .tab-button { flex: 1 0 auto; min-width: 0; padding: 5px 8px; justify-content: center; }
+    #settings-box .settings-tabs .tab-button i { display: none; }
+    #settings-box .settings-tabs .tab-button-text > span { font-size: 12px; }
+    #settings-box .settings-tabs .tab-group-items { gap: 1px; }
+    #settings-box .category-item { flex-wrap: nowrap; gap: 3px; }
+    #settings-box .category-item-info { flex: 1; min-width: 0; gap: 3px; }
+    #settings-box .category-item-actions { gap: 0; }
+    #settings-box .category-item-actions .category-action-btn { width: 29px; }
+    #settings-box .category-item-count { padding: 0 4px; }
+    #settings-box .category-name-input { padding: 6px 3px; }
+    #settings-box .category-item:has(.changed) .category-item-actions { display: none; }
+}
+@media (max-width: 440px) {
+    #settings-box .tab-button[data-compact] .tab-button-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    #settings-box .tab-button[data-compact]::after { content: attr(data-compact); font-size: 12px; }
+}
+@media (max-width: 360px) {
+    #settings-box #settings-sync[data-state="online"] { display: none; }
+    #settings-box .category-item-count i { display: none; }
+    #settings-box .settings-tabs .tab-group-items .tab-button { padding: 5px 6px; }
+}

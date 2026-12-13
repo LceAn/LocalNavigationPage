@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.96.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.97.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-395-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-406-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 
@@ -239,15 +239,16 @@ Settings → Page Layout → Shortcut Panel → Open mode: **new tab** (default)
 
 ### Settings at a Glance
 
-Settings are grouped into five areas so a growing feature set stays navigable:
+Settings are organized into four areas.
 
 - **Navigation** — links, groups, hosts, search engines
 - **Interface** — theme & texture, page layout (including the shortcut panel, view tabs and open mode), home components, general preferences & custom CSS/JS, interactions & shortcuts
-- **Home** — clock & date, weather and site title
-- **Atmosphere** — animated weather effects, floating particles
+- **Home** — clock, date, weather, site title, animated weather effects and floating particles
 - **System** — data (stats, import/export, bookmarks, service scan), cleanup & storage, network routing, server sessions, HTTP API, about
 
-A search box inside Settings searches every tab at once, auto-switches to the first matching tab, and shows an empty state when nothing matches.
+Press `Ctrl / ⌘ + F` in Settings to find options and shortcuts. Combine words such as `NAS office` to match a name and route. Use the arrow keys to select, Enter to jump and `Esc` to return to the previous view.
+
+Filter shortcuts by group, type and enabled state. Select a group icon to change it or select the count to manage its shortcuts. The header shows sync status for shared settings.
 
 <details>
 <summary><b>Navigation & Links</b></summary>
@@ -323,7 +324,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 395 unit tests
+npm test               # 406 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

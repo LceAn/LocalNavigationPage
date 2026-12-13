@@ -22,20 +22,11 @@ document.addEventListener("DOMContentLoaded", function () {
     // 设置开关：把同 option-item 里的 <span> 文本作为 aria-label 关联到 checkbox，
     // 让读屏软件朗读开关用途（原本只念"switch"）。
     document.querySelectorAll('.option-item').forEach(item => {
-        const input = item.querySelector('input[type="checkbox"], select, input[type="text"]');
+        const input = item.querySelector('input:not([type="hidden"]), select, textarea');
         const labelSpan = item.querySelector('.option-header span');
-        if (input && labelSpan && !input.getAttribute('aria-label') && !input.id) {
+        if (input && labelSpan && !input.hasAttribute('aria-label') && !input.hasAttribute('aria-labelledby') && ![...input.labels].some(label => label.textContent.trim())) {
             input.setAttribute('aria-label', labelSpan.textContent.trim());
         }
-    });
-
-    // 主题选项原本是不可聚焦的 div，转为按钮语义并纳入 Tab 序列
-    document.querySelectorAll('.theme-option').forEach(opt => {
-        if (opt.tagName === 'BUTTON') return;
-        opt.setAttribute('role', 'button');
-        opt.setAttribute('tabindex', '0');
-        const themeName = opt.getAttribute('data-theme') || '';
-        opt.setAttribute('aria-label', '主题：' + themeName);
     });
 
     // 备份提醒：若有数据但超过 14 天未导出，温和提示一次（关闭后记 dismissTs，不再打扰）
@@ -259,182 +250,86 @@ document.addEventListener("DOMContentLoaded", function () {
 
     markActiveGroup(getActiveSettingsTabName());
 
-    const settingsSearchbar = document.querySelector('.settings-searchbar');
-    const settingsSearchInput = document.getElementById('settings-search-input');
-    const clearSettingsSearchButton = document.getElementById('clear-settings-search');
-    const settingsSearchCount = document.getElementById('settings-search-count');
     const settingsContent = document.querySelector('.settings-content');
+    const settingsFinder = initSettingsSearch({ activate: activateSettingsTab, reveal: revealSetting });
 
     function getActiveSettingsTabName() {
-        return document.querySelector('.tab-button.active')?.getAttribute('data-tab') || 'links';
+        return document.querySelector('.tab-button.active')?.dataset.tab || 'links';
     }
 
-    function ensureSettingsSearchEmptyState(tabContent) {
-        if (!tabContent) return null;
-        let empty = tabContent.querySelector(':scope > .settings-search-empty');
-        if (!empty) {
-            empty = document.createElement('div');
-            empty.className = 'settings-search-empty';
-            empty.innerHTML = '<i class="ri-search-eye-line"></i><span>没有匹配的设置项</span>';
-            tabContent.appendChild(empty);
+    function revealSetting(node) {
+        if (!node) return;
+        const section = node.closest('.settings-section');
+        if (section?.classList.contains('collapsed')) {
+            section.classList.remove('collapsed');
+            syncSectionTitleState(section);
         }
-        return empty;
-    }
-
-    function getSettingsSearchTargets(tabContent) {
-        if (!tabContent) return [];
-        return [...tabContent.querySelectorAll(':scope > .settings-section, :scope > .about-content')];
-    }
-
-    function applySettingsSearch() {
-        if (!settingsSearchInput || !settingsContent) return;
-
-        const activeTabName = getActiveSettingsTabName();
-        const linksQuery = document.getElementById('links-search');
-        if (linksQuery) {
-            const changed = linksQuery.value !== settingsSearchInput.value;
-            linksQuery.value = settingsSearchInput.value;
-            if (changed && settingsSearchInput.value.trim()) {
-                settingsLinkCategory = '';
-                document.getElementById('links-kind-filter').value = '';
-            }
-        }
-        if (activeTabName === 'links') renderLinksInSettingsIfVisible(links);
-        const query = settingsSearchInput.value.trim().toLowerCase();
-
-        if (settingsSearchbar) {
-            settingsSearchbar.style.display = 'grid';
-        }
-
-        // 先清掉所有隐藏标记与高亮标记
-        tabContents.forEach(tabContent => {
-            getSettingsSearchTargets(tabContent).forEach(target => {
-                target.classList.remove('settings-search-hidden', 'settings-search-hit');
-            });
-        });
-
-        const query2 = query;
-        if (!query2) {
-            initSectionCollapseState();
-        }
-
-        // §3.1 全局匹配：在所有标签页（非 links）里搜，找出首个命中分区所在标签页
-        const searchableTabs = [...tabContents].filter(t => t.id !== 'links-tab');
-        const matchingLinks = query2 ? getNavigationItems(links, true).filter(link => getLinkSearchText(link).includes(query2)).length : 0;
-        let firstHitTab = matchingLinks ? document.getElementById('links-tab') : null;
-        let totalHits = matchingLinks;
-        let activeTabHasHits = activeTabName === 'links' && matchingLinks > 0;
-        searchableTabs.forEach(tabContent => {
-            const targets = getSettingsSearchTargets(tabContent);
-            let tabHit = false;
-            targets.forEach(target => {
-                const matches = !query2 || target.textContent.toLowerCase().includes(query2);
-                target.classList.toggle('settings-search-hidden', !matches);
-                if (matches && query2) {
-                    target.classList.add('settings-search-hit');
-                    tabHit = true;
-                    totalHits += 1;
-                }
-            });
-            if (tabHit) {
-                if (tabContent.classList.contains('active')) activeTabHasHits = true;
-                if (!firstHitTab) firstHitTab = tabContent;
-            }
-        });
-
-        // 命中的分区若不在当前标签 → 自动切换到首个命中标签（避免用户以为"搜不到"）
-        if (query2 && firstHitTab && !activeTabHasHits) {
-            const tabName = (firstHitTab.id || '').replace('-tab', '');
-            if (tabName) {
-                // 静默切换：不触发 applySettingsSearch 二次递归
-                tabButtons.forEach(btn => { btn.classList.remove('active'); btn.setAttribute('aria-selected', 'false'); });
-                tabContents.forEach(c => c.classList.remove('active'));
-                const btn = document.querySelector(`.tab-button[data-tab="${tabName}"]`);
-                if (btn) { btn.classList.add('active'); btn.setAttribute('aria-selected', 'true'); }
-                firstHitTab.classList.add('active');
-                markActiveGroup(tabName);
-            }
-        }
-
-        // §3.1 命中分区自动展开：搜索时展开所有 .settings-search-hit 的分区，方便看到命中的项
-        if (query2) {
-            document.querySelectorAll('.settings-search-hit.settings-section').forEach(sec => {
-                sec.classList.remove('collapsed');
-                syncSectionTitleState(sec);
-            });
-        }
-
-        if (getActiveSettingsTabName() === 'links') renderLinksInSettingsIfVisible(links);
-        const activeTab = document.querySelector('.tab-content.active');
-        ensureSettingsSearchEmptyState(activeTab);
-        settingsContent.classList.toggle('has-empty-search', Boolean(query2) && totalHits === 0);
-        if (settingsSearchCount) {
-            settingsSearchCount.textContent = query2 ? `${totalHits} 项` : '';
-        }
-        if (clearSettingsSearchButton) {
-            clearSettingsSearchButton.style.display = query2 ? 'inline-flex' : 'none';
+        const focusable = node.matches('button, input, select, [tabindex]') ? node :
+            node.querySelector('.settings-link-name, input:not([type="hidden"]), select, button, [tabindex="0"]');
+        if (!focusable) node.tabIndex = -1;
+        (focusable || node).focus({ preventScroll: true });
+        node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (!node.classList.contains('tab-button')) {
+            node.classList.add('settings-highlight');
+            clearTimeout(node._highlightTimer);
+            node._highlightTimer = setTimeout(() => node.classList.remove('settings-highlight'), 1800);
         }
     }
+
+    function visitSettingsSection(id) {
+        const section = [...settingsContent.querySelectorAll('[data-section-id]')].find(el => el.dataset.sectionId === id);
+        if (!section) return;
+        activateSettingsTab(section.closest('.tab-content').id.replace(/-tab$/, ''));
+        revealSetting(section);
+    }
+    window.visitSettingsSection = visitSettingsSection;
+    document.querySelectorAll('.settings-jump').forEach(btn => {
+        btn.addEventListener('click', () => visitSettingsSection(btn.dataset.section));
+    });
 
     tabButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            const targetTab = button.getAttribute('data-tab');
-            activateSettingsTab(targetTab);
+        button.addEventListener('click', () => activateSettingsTab(button.dataset.tab));
+        button.addEventListener('keydown', event => {
+            const siblings = [...button.parentElement.querySelectorAll('.tab-button')];
+            const position = siblings.indexOf(button);
+            const next = { ArrowDown: position + 1, ArrowRight: position + 1, ArrowUp: position - 1,
+                ArrowLeft: position - 1, Home: 0, End: siblings.length - 1 }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            const target = siblings[(next + siblings.length) % siblings.length];
+            target.focus();
+            activateSettingsTab(target.dataset.tab);
         });
     });
 
-    // 激活某个设置标签页（供 tab 按钮与「关于」标题栏图标共用）
+    function refreshSettingsPage() {
+        const tab = getActiveSettingsTabName();
+        if (tab === 'links') renderLinksInSettingsIfVisible(links);
+        if (tab === 'groups') renderCategoriesList();
+        if (tab === 'hosts') window.renderHostsInSettings?.();
+        document.dispatchEvent(new CustomEvent('lnp:settings-page', { detail: { tab } }));
+    }
+
     function activateSettingsTab(targetTab) {
-        settingsSearchInput.value = '';
-        // 移除所有激活状态
-        tabButtons.forEach(btn => { btn.classList.remove('active'); btn.setAttribute('aria-selected', 'false'); });
-        tabContents.forEach(content => content.classList.remove('active'));
-
-        // 添加激活状态（about 无 tab 按钮，但 tab-content 仍存在）
-        const matchingBtn = document.querySelector(`.tab-button[data-tab="${targetTab}"]`);
-        if (matchingBtn) { matchingBtn.classList.add('active'); matchingBtn.setAttribute('aria-selected', 'true'); }
-        const targetContent = document.getElementById(`${targetTab}-tab`);
-        if (targetContent) targetContent.classList.add('active');
-
-        // 二级页面：同步一级分组高亮，折叠状态下自动展开，并让按钮滚入视野
-        const { btn: activeBtn } = markActiveGroup(targetTab);
-        if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest', inline: 'center' });
-
-        // 如果切换到链接管理标签页，重新渲染链接
-        if (targetTab === 'links') {
-            renderLinksInSettingsIfVisible(links);
-        }
-        if (targetTab === 'groups') {
-            renderCategoriesList();
-        }
-        if (targetTab === 'hosts') {
-            window.renderHostsInSettings?.();
-        }
-
-        applySettingsSearch();
-    }
-
-    window.activateSettingsTab = activateSettingsTab;
-
-    // 「关于」标题栏图标：打开关于面板（关于已从一级标签降级，由标题栏入口唤起）
-    const openAboutBtn = document.getElementById('open-about');
-    if (openAboutBtn) {
-        openAboutBtn.addEventListener('click', () => activateSettingsTab('about'));
-    }
-
-    if (settingsSearchInput) {
-        settingsSearchInput.addEventListener('input', applySettingsSearch);
-    }
-
-    if (clearSettingsSearchButton) {
-        clearSettingsSearchButton.addEventListener('click', () => {
-            settingsSearchInput.value = '';
-            settingsSearchInput.focus();
-            applySettingsSearch();
+        const button = [...tabButtons].find(btn => btn.dataset.tab === targetTab);
+        const panel = document.getElementById(targetTab + '-tab');
+        if (!button || !panel) return;
+        closeCategoryPicker(false);
+        settingsFinder.reset();
+        tabButtons.forEach(btn => {
+            btn.classList.toggle('active', btn === button);
+            btn.setAttribute('aria-selected', String(btn === button));
         });
+        tabContents.forEach(el => el.classList.toggle('active', el === panel));
+        markActiveGroup(targetTab);
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        settingsContent.scrollTop = 0;
+        if (settingsContainer.classList.contains('show')) refreshSettingsPage();
     }
+    window.activateSettingsTab = activateSettingsTab;
+    document.getElementById('open-about')?.addEventListener('click', () => activateSettingsTab('about'));
 
-    function openSettingsPanel() {
+    function openSettingsPanel(sectionId) {
         window.closeLayoutMenu?.(false);
         window.closeNetworkEnvironmentPopover?.();
         window.collapseToolbarTools?.();
@@ -442,19 +337,25 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!settingsContainer) return;
         clearTimeout(settingsContainer._closeTimer);
 
+        if (settingsContainer.classList.contains('show')) {
+            if (typeof sectionId === 'string') visitSettingsSection(sectionId);
+            return;
+        }
+        settingsFinder.reset();
+        closeCategoryPicker(false);
         // 记录触发元素，关闭后恢复焦点
         settingsContainer._lastFocused = document.activeElement;
 
         settingsContainer.style.setProperty('display', 'flex', 'important');
         requestAnimationFrame(() => {
             settingsContainer.classList.add('show');
-            renderLinksInSettingsIfVisible(links);
             updateStorageInfo();
             initSectionCollapseState();
-            applySettingsSearch();
-            // 打开后聚焦关闭按钮，便于键盘用户
-            const closeBtn = document.getElementById('close-settings');
-            closeBtn?.focus();
+            if (typeof sectionId === 'string') visitSettingsSection(sectionId);
+            else {
+                refreshSettingsPage();
+                document.getElementById('close-settings')?.focus({ preventScroll: true });
+            }
         });
         // §5.1：焦点陷阱——Tab 在面板内循环，不跑到背景元素
         document.addEventListener('keydown', trapSettingsFocus);
@@ -470,11 +371,15 @@ document.addEventListener("DOMContentLoaded", function () {
             'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );
         if (!focusables.length) return;
-        const visible = [...focusables].filter(el => el.offsetParent !== null || el === document.activeElement);
+        const visible = [...focusables].filter(el => el.tabIndex >= 0 && !el.matches(':disabled') &&
+            !el.closest('[inert]') && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
         if (!visible.length) return;
         const first = visible[0];
         const last = visible[visible.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        if (!focusRoot.contains(document.activeElement)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
             last.focus();
         } else if (!e.shiftKey && document.activeElement === last) {
@@ -492,6 +397,7 @@ document.addEventListener("DOMContentLoaded", function () {
         clearTimeout(settingsContainer._closeTimer);
         settingsContainer.classList.remove('show');
         document.removeEventListener('keydown', trapSettingsFocus);
+        document.dispatchEvent?.(new CustomEvent('lnp:settings-page', { detail: { tab: null } }));
         settingsContainer._closeTimer = setTimeout(() => {
             if (settingsContainer.classList.contains('show')) return;
             const restoreFocus = settingsContainer.contains(document.activeElement) || document.activeElement === document.body;
@@ -539,6 +445,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Esc 关闭设置面板及各弹窗（之前只有 category-panel 有 Esc 处理）
     document.addEventListener('keydown', function(e) {
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+        if (settingsContainer.classList.contains('show') && !document.querySelector('.modal-overlay.show') &&
+            (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            settingsFinder.input.focus();
+            settingsFinder.input.select();
+            return;
+        }
         if (e.key !== 'Escape') return;
         // 各编辑弹窗：按可见性依次关闭（display:flex 表示打开）
         const modals = [
@@ -555,7 +469,10 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         if (settingsContainer.classList.contains('show')) {
             e.preventDefault();
-            closeSettingsPanel();
+            if (!settingsFinder.results.hidden) {
+                settingsFinder.reset();
+                settingsFinder.input.focus();
+            } else if (!closeCategoryPicker()) closeSettingsPanel();
         }
     });
 
@@ -616,24 +533,19 @@ document.addEventListener("DOMContentLoaded", function () {
                 const action = btn.dataset.action;
                 const index = parseInt(btn.dataset.index);
                 
-                if (action === 'move-up' && index > 0) {
-                    [currentUrls[index - 1], currentUrls[index]] = [currentUrls[index], currentUrls[index - 1]];
-                    renderUrlsList();
-                } else if (action === 'move-down' && index < currentUrls.length - 1) {
-                    [currentUrls[index], currentUrls[index + 1]] = [currentUrls[index + 1], currentUrls[index]];
-                    renderUrlsList();
-                } else if (action === 'delete') {
-                    currentUrls.splice(index, 1);
-                    renderUrlsList();
-                }
+                if (action === 'delete') currentUrls.splice(index, 1);
+                else if (moveSettingsUrl(currentUrls, index, action === 'move-up' ? -1 : 1) === false) return;
+                renderUrlsList();
             });
         });
     }
     
     // 添加 URL
     function addUrl() {
-        currentUrls.push({ address: '', label: '', priority: currentUrls.length + 1 });
+        const priority = Math.max(0, ...currentUrls.map(url => Number(url.priority) || 0)) + 1;
+        currentUrls.push({ address: '', label: '', priority });
         renderUrlsList();
+        urlsList.querySelector('.url-item:last-child .url-label')?.focus();
     }
     
     // 添加 URL 按钮事件
@@ -641,8 +553,52 @@ document.addEventListener("DOMContentLoaded", function () {
         addUrlBtn.addEventListener('click', addUrl);
     }
     
+    function prepareLinkEditor(link) {
+        clearTimeout(linkModal._closeTimer);
+        const inherited = link?.model && link.serviceId != null;
+        const service = link?.kind === 'service';
+        const locked = Boolean(inherited || service);
+        const hint = document.getElementById('inherited-address');
+        hint.hidden = !locked;
+        hint.textContent = service ? '端口服务 · ' + window.ServiceMeta.serviceSummary(link)
+            : inherited ? '模型 ' + link.model + ' 的访问地址跟随所属 AI 服务。' : '';
+        const parentSelect = document.getElementById('edit-model-parent');
+        document.getElementById('model-parent-field').hidden = !inherited;
+        parentSelect.replaceChildren();
+        parentSelect.onchange = null;
+        if (inherited) {
+            const parents = getNavigationItems(links, true).filter(item =>
+                !item.model && (getNavigationItemKind(item) === 'ai' || String(item.ID) === String(link.serviceId)));
+            for (const item of parents) {
+                const host = getLinkHostName(item);
+                parentSelect.add(new Option(item.name + (host ? ' · ' + host : '') + (item.enabled === false ? '（已停用）' : ''), String(item.ID)));
+            }
+            // 登记模型时复制了服务的主机。换服务时仅跟随原有主机，保留用户手动指定的值。
+            const deviceField = document.getElementById('edit-device');
+            const hostOf = id => {
+                const owner = parents.find(item => String(item.ID) === String(id));
+                return owner ? getLinkHostName(owner) : '';
+            };
+            let previousHost = hostOf(link.serviceId);
+            parentSelect.onchange = () => {
+                const nextHost = hostOf(parentSelect.value);
+                if (deviceField.value.trim() === previousHost) deviceField.value = nextHost;
+                previousHost = nextHost;
+            };
+            parentSelect.value = String(link.serviceId);
+            if (parentSelect.selectedIndex === -1) {
+                parentSelect.add(new Option('原服务已移除 · 请选择新服务', '', true, true), 0);
+            }
+        }
+        document.getElementById('edit-addresses').hidden = locked;
+        document.getElementById('edit-kind').disabled = locked;
+        document.getElementById('edit-thumbnail').closest('.form-item').hidden = service;
+        linkModal.querySelector('.modal-body').scrollTop = 0;
+    }
+
     // 打开添加链接弹窗
     function openAddModal() {
+        prepareLinkEditor();
         window.editingLinkId = null;
         window.editingCatalogKey = null;
         document.getElementById('edit-kind').value = 'site';
@@ -680,20 +636,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // 打开编辑链接弹窗
     window.openEditModal = function(link) {
+        prepareLinkEditor(link);
         window.editingLinkId = link.ID;
         window.editingCatalogKey = link.catalogKey || null;
-        document.getElementById('edit-kind').value = link.kind || 'site';
+        const entryKind = getNavigationItemKind(link);
+        document.getElementById('edit-kind').value = entryKind;
         document.getElementById('edit-copy-value').value = link.copyValue || '';
-        document.getElementById('copy-value-field').hidden = !['mcp', 'skill'].includes(link.kind);
+        document.getElementById('copy-value-field').hidden = !['mcp', 'skill'].includes(entryKind);
         const aiKeyInput = document.getElementById('edit-ai-api-key');
         if (aiKeyInput) {
-            aiKeyInput.value = link.aiApiKey || '';
+            aiKeyInput.value = link.model ? '' : link.aiApiKey || '';
             const aiKeyField = document.getElementById('ai-api-key-field');
-            if (aiKeyField) aiKeyField.hidden = (link.kind || 'site') !== 'ai';
+            if (aiKeyField) aiKeyField.hidden = entryKind !== 'ai' || Boolean(link.model);
         }
         // 填充表单
         document.getElementById('edit-name').value = link.name;
-        document.getElementById('edit-category').value = link.category;
+        document.getElementById('edit-category').value = link.category || '未分类';
         document.getElementById('edit-tag').value = link.tag || '';
         const desc1 = document.getElementById('edit-description'); if (desc1) desc1.value = link.description || '';
         const dev1 = document.getElementById('edit-device'); if (dev1) dev1.value = getLinkHostName(link);
@@ -704,7 +662,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // 填充 URL 列表 - 支持新旧格式兼容
         if (link.urls && Array.isArray(link.urls)) {
             // 新格式：多 URL
-            currentUrls = link.urls.map(u => ({...u}));
+            currentUrls = link.urls.map(u => ({ ...u })).sort((a, b) => a.priority - b.priority);
         } else if (link.url) {
             // 旧格式：单 URL
             currentUrls = [{
@@ -731,12 +689,18 @@ document.addEventListener("DOMContentLoaded", function () {
     // 关闭弹窗
     function closeModal() {
         linkModal.classList.remove('show');
-        setTimeout(() => {
+        clearTimeout(linkModal._closeTimer);
+        linkModal._closeTimer = setTimeout(() => {
+            const editedId = window.editingLinkId;
             linkModal.style.display = 'none';
             window.editingLinkId = null;
             const previous = linkModal._lastFocused;
-            if (previous?.isConnected) previous.focus();
-            else addLinkToolbarBtn.focus();
+            const editedRow = [...document.querySelectorAll('#existing-links .settings-link-item')]
+                .find(row => row.dataset.linkId === String(editedId));
+            const target = previous?.isConnected ? previous : editedRow?.querySelector('.settings-link-name');
+            (target || addLinkToolbarBtn).focus({ preventScroll: true });
+            if (target && editedRow) editedRow.scrollIntoView({ block: 'nearest' });
+            document.getElementById('edit-ai-api-key').value = '';
         }, 250);
     }
     
@@ -768,21 +732,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // 渲染分类列表
     function renderCategoriesList() {
-        const categories = {};
-        getAllCategoryNames(getNavigationItems(links, true)).forEach(category => {
-            categories[category] = 0;
-        });
+        const entries = getNavigationItems(links, true);
+        const icons = getCustomCategoryIcons();
+        const groups = new Map(getAllCategoryNames(entries).map(category => [category, []]));
+        entries.forEach(link => groups.get(link.category || '未分类').push(link));
+        const categoryNames = sortNavGroups(groups).map(([name]) => name);
 
-        getNavigationItems(links, true).forEach(link => {
-            const category = link.category || '未分类';
-            if (!categories[category]) {
-                categories[category] = 0;
-            }
-            categories[category]++;
-        });
-        
-        const categoryNames = Object.keys(categories);
-        
         if (categoryNames.length === 0) {
             categoriesList.innerHTML = `
                 <div class="categories-empty">
@@ -793,24 +748,21 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
         
-        categoriesList.innerHTML = categoryNames.map(name => `
+        categoriesList.innerHTML = categoryNames.map((name, index) => `
             <div class="category-item" data-category="${escapeHTML(name)}">
                 <div class="category-item-info">
-                    <div class="category-item-icon">
-                        <i class="ri-folder-line"></i>
-                    </div>
+                    <button type="button" class="category-action-btn icon-edit" title="设置图标" aria-label="设置 ${escapeHTML(name)} 图标" data-action="icon" data-category="${escapeHTML(name)}">
+                        ${renderButtonIcon(icons[name], categoryIconFor(name))}
+                    </button>
                     <div class="category-name-field"><input class="category-name-input" aria-label="重命名 ${escapeHTML(name)}" value="${escapeHTML(name)}" data-category="${escapeHTML(name)}"><button class="category-action-btn" data-action="rename" data-category="${escapeHTML(name)}" title="保存分组名称" aria-label="保存分组名称"><i class="ri-check-line"></i></button></div>
-                    <span class="category-item-count">${categories[name]} 项</span>
+                    <button type="button" class="category-action-btn category-item-count" data-action="view" data-category="${escapeHTML(name)}" aria-label="查看 ${escapeHTML(name)} 的快捷方式">${groups.get(name).length} 项 <i class="ri-arrow-right-s-line"></i></button>
                 </div>
                 <div class="category-item-actions">
-                    <button class="category-action-btn move" title="上移" data-action="up" data-category="${escapeHTML(name)}">
+                    <button class="category-action-btn move" title="上移" ${index === 0 ? 'disabled' : ''} data-action="up" data-category="${escapeHTML(name)}">
                         <i class="ri-arrow-up-line"></i>
                     </button>
-                    <button class="category-action-btn move" title="下移" data-action="down" data-category="${escapeHTML(name)}">
+                    <button class="category-action-btn move" title="下移" ${index === categoryNames.length - 1 ? 'disabled' : ''} data-action="down" data-category="${escapeHTML(name)}">
                         <i class="ri-arrow-down-line"></i>
-                    </button>
-                    <button class="category-action-btn icon-edit" title="设置图标" data-action="icon" data-category="${escapeHTML(name)}">
-                        <i class="${(getCustomCategoryIcons && getCustomCategoryIcons()[name]) || categoryIconFor(name)}"></i>
                     </button>
                     <button class="category-action-btn delete" title="删除" data-action="delete" data-category="${escapeHTML(name)}">
                         <i class="ri-delete-bin-line"></i>
@@ -819,9 +771,11 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         `).join('');
         
+        bindIconFallback(categoriesList, 'ri-folder-line');
         categoriesList.querySelectorAll('.category-name-input').forEach(input => {
+            input.addEventListener('input', () => input.closest('.category-name-field').classList.toggle('changed', input.value.trim() !== input.dataset.category));
             input.addEventListener('keydown', event => {
-                if (event.key === 'Enter') editCategory(input.dataset.category, input.value);
+                if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) editCategory(input.dataset.category, input.value);
             });
         });
         // 绑定分类项的事件
@@ -830,26 +784,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 e.stopPropagation();
                 const action = btn.dataset.action;
                 const category = btn.dataset.category;
-                if (action === 'rename') {
+                if (action === 'view') {
+                    resetLinksFilters();
+                    settingsLinkCategory = category;
+                    activateSettingsTab('links');
+                    document.getElementById('links-group-filter').focus();
+                } else if (action === 'rename') {
                     editCategory(category, btn.closest('.category-item').querySelector('.category-name-input').value);
                 } else if (action === 'delete') {
                     deleteCategory(category);
                 } else if (action === 'icon') {
-                    const current = getCustomCategoryIcons()[category] || categoryIconFor(category);
-                    const input = prompt('图标类名（ri- 开头，或 iconify:集合:名称；留空恢复自动）：', current);
-                    if (input === null) return; // 取消
-                    const val = input.trim();
-                    if (val.startsWith('iconify:')) {
-                        // iconify 格式:存为 iconify: 前缀,渲染时特殊处理
-                        const map = getCustomCategoryIcons();
-                        map[category] = val;
-                        setSetting('customCategoryIcons', map);
-                    } else {
-                        setCategoryIcon(category, val);
-                    }
-                    renderCategoriesList();
-                    renderLinksByCategory(links);
-                    showMessage(val ? '分组图标已更新' : '已恢复自动图标');
+                    toggleCategoryPicker(btn, category);
                 } else if (action === 'up' || action === 'down') {
                     moveCategory(category, action === 'up' ? -1 : 1);
                 }
@@ -857,6 +802,60 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
     
+    function closeCategoryPicker(restore = true) {
+        const picker = categoriesList.querySelector('.category-icon-picker');
+        if (!picker) return false;
+        const trigger = picker.previousElementSibling.querySelector('.icon-edit');
+        trigger.setAttribute('aria-expanded', 'false');
+        picker.remove();
+        if (restore) trigger.focus({ preventScroll: true });
+        return true;
+    }
+
+    function toggleCategoryPicker(trigger, category) {
+        const open = trigger.getAttribute('aria-expanded') === 'true';
+        closeCategoryPicker(false);
+        if (open) return;
+        const choices = [
+            ['folder', '文件夹'], ['star', '收藏'], ['home-4', '家里'], ['building', '公司'],
+            ['cloud', '云服务'], ['server', '服务器'], ['wifi', '网络'], ['database-2', '数据'],
+            ['robot', 'AI'], ['code-s-slash', '开发'], ['tools', '工具'], ['shield-check', '安全'],
+            ['book-open', '学习'], ['music', '音乐'], ['film', '影音'], ['gamepad', '游戏']
+        ];
+        const picker = document.createElement('form');
+        picker.className = 'category-icon-picker';
+        picker.setAttribute('aria-label', '选择分组图标');
+        const current = getCustomCategoryIcons()[category] || '';
+        picker.innerHTML = `<div>${choices.map(([icon, label]) =>
+            `<button type="button" data-value="ri-${icon}-line" title="${label}" aria-label="${label}" aria-pressed="${current === 'ri-' + icon + '-line'}"><i class="ri-${icon}-line"></i></button>`
+        ).join('')}</div>
+            <input aria-label="自定义图标" placeholder="ri- 或 iconify:集合:名称" maxlength="90" autocomplete="off">
+            <button type="submit">应用</button><button type="button" data-value="">自动</button>`;
+        const input = picker.querySelector('input');
+        input.value = current;
+        function apply(value) {
+            if (value && !/^(ri-[a-z0-9-]+|iconify:[a-z0-9-]+:[a-z0-9-]+)$/.test(value)) {
+                input.focus();
+                showMessage('请输入 ri- 图标类名或 iconify:集合:名称', 'error');
+                return;
+            }
+            if (value.startsWith('iconify:')) {
+                setSetting('customCategoryIcons', { ...getCustomCategoryIcons(), [category]: value });
+            } else setCategoryIcon(category, value);
+            trigger.innerHTML = renderButtonIcon(value, categoryIconFor(category));
+            bindIconFallback(trigger, 'ri-folder-line');
+            closeCategoryPicker();
+            renderLinksByCategory(links);
+            showMessage(value ? '分组图标已更新' : '已恢复自动图标');
+        }
+        picker.addEventListener('submit', event => { event.preventDefault(); apply(input.value.trim()); });
+        picker.querySelectorAll('[data-value]').forEach(btn => btn.addEventListener('click', () => apply(btn.dataset.value)));
+        trigger.setAttribute('aria-expanded', 'true');
+        trigger.closest('.category-item').after(picker);
+        picker.querySelector('button').focus({ preventScroll: true });
+        picker.scrollIntoView({ block: 'nearest' });
+    }
+
     // 手动排序:上移/下移分组,写入 customCategoryOrder 并即时生效
     function getCustomCategoryOrder() {
         const saved = getSetting('customCategoryOrder', []);
@@ -865,9 +864,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function moveCategory(name, delta) {
         // 基于当前展示顺序建立完整序列(未记录的分组保持名称序附在后面)
-        const current = getAllCategoryNames(getNavigationItems(links, true));
-        const saved = getCustomCategoryOrder();
-        const known = [...new Set([...saved.filter(c => current.includes(c)), ...current])];
+        const known = [...categoriesList.querySelectorAll('.category-item')].map(row => row.dataset.category);
         const idx = known.indexOf(name);
         const target = idx + delta;
         if (idx === -1 || target < 0 || target >= known.length) return;
@@ -907,8 +904,18 @@ document.addEventListener("DOMContentLoaded", function () {
     
     // 编辑分类（重命名）
     function editCategory(oldName, newName) {
-        if (newName && newName.trim() && newName !== oldName) {
-            const trimmedName = newName.trim();
+        const trimmedName = newName.trim();
+        if (trimmedName && trimmedName !== oldName) {
+            if (getAllCategoryNames(getNavigationItems(links, true)).includes(trimmedName)) {
+                showMessage('已有同名分组，请换一个名称', 'warning');
+                return;
+            }
+            const tileOrder = { ...getSetting('customTileOrder', {}) };
+            if (Object.hasOwn(tileOrder, oldName)) {
+                const order = tileOrder[oldName];
+                delete tileOrder[oldName];
+                setSetting('customTileOrder', { ...tileOrder, [trimmedName]: order });
+            }
             const customCategories = getCustomCategories()
                 .map(category => category === oldName ? trimmedName : category);
 
@@ -971,8 +978,8 @@ document.addEventListener("DOMContentLoaded", function () {
     
     // 回车添加分类
     if (newCategoryNameInput) {
-        newCategoryNameInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
+        newCategoryNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 addCategory(newCategoryNameInput.value);
             }
         });
@@ -992,8 +999,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     saveButton.addEventListener('click', () => {
         const kind = document.getElementById('edit-kind').value;
-        const copyValue = document.getElementById('edit-copy-value').value.trim();
-        const resource = ['mcp', 'skill'].includes(kind) && copyValue;
+        const copyValue = ['mcp', 'skill'].includes(kind) ? document.getElementById('edit-copy-value').value.trim() : '';
+        const original = links.find(item => item.ID === window.editingLinkId);
+        const inherited = usesManagedAddress(original);
+        if (document.getElementById('edit-kind').disabled && !inherited) {
+            showMessage('此入口已变化，请关闭后重新编辑', 'warning');
+            return;
+        }
         const name = document.getElementById('edit-name').value.trim();
         const category = document.getElementById('edit-category').value.trim();
         const tag = document.getElementById('edit-tag').value.trim();
@@ -1011,13 +1023,18 @@ document.addEventListener("DOMContentLoaded", function () {
             }))
             .filter(url => url.address);
         
-        if (!name || (validUrls.length === 0 && !resource)) {
-            showMessage('请填写名称，以及网页地址或命令路径', 'error');
+        if (!name || (!validUrls.length && !copyValue && !inherited)) {
+            const target = !name ? 'edit-name' : ['mcp', 'skill'].includes(kind) ? 'edit-copy-value' : null;
+            if (target) document.getElementById(target).focus();
+            else (urlsList.querySelector('.url-address') || addUrlBtn).focus();
+            showMessage(!name ? '请填写名称' : target ? '请填写网址或命令路径' : '请填写访问地址', 'error');
             return;
         }
 
-        if (validUrls.some(url => !isSafeUrl(url.address))) {
-            showMessage('链接地址格式无效', 'error');
+        const invalid = currentUrls.findIndex(url => url.address?.trim() && !isSafeUrl(url.address.trim()));
+        if (!inherited && invalid >= 0) {
+            urlsList.querySelectorAll('.url-address')[invalid]?.focus();
+            showMessage('第 ' + (invalid + 1) + ' 条访问地址格式无效', 'error');
             return;
         }
 
@@ -1027,6 +1044,18 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         const editingLinkId = window.editingLinkId;
+        const parentId = document.getElementById('edit-model-parent').value;
+        const changeParent = original?.model && parentId && parentId !== String(original.serviceId);
+        const parent = changeParent && getNavigationItems(links, true).find(item =>
+            !item.model && getNavigationItemKind(item) === 'ai' && String(item.ID) === parentId);
+        if (changeParent && !parent) {
+            showMessage('服务列表已变化，请重新选择', 'warning');
+            return;
+        }
+        if (changeParent && links.some(item => item.model === original.model && String(item.serviceId) === parentId)) {
+            showMessage('此服务已登记同名模型', 'warning');
+            return;
+        }
         let savedLinkId = editingLinkId;
         // 主机：选择已有名称或输入新名称都走 ensureHostRecord；留空表示不归属任何主机
         const host = device ? ensureHostRecord(device) : null;
@@ -1039,9 +1068,12 @@ document.addEventListener("DOMContentLoaded", function () {
             if (linkIndex !== -1) {
                 links[linkIndex].name = name;
                 links[linkIndex].kind = kind;
-                links[linkIndex].copyValue = copyValue;
-                links[linkIndex].urls = validUrls;
-                delete links[linkIndex].url;
+                if (parent) links[linkIndex].serviceId = parent.ID;
+                if (!inherited) {
+                    links[linkIndex].copyValue = copyValue;
+                    links[linkIndex].urls = validUrls;
+                    delete links[linkIndex].url;
+                }
                 links[linkIndex].category = category || '未分类';
                 links[linkIndex].tag = tag;
                 links[linkIndex].remarks = remarks;
@@ -1049,10 +1081,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (host) links[linkIndex].hostId = host.id;
                 else delete links[linkIndex].hostId;
                 delete links[linkIndex].device;
-                links[linkIndex].thumbnail = thumbnail || (firstUrl ? defaultThumbnailFor(firstUrl) : '');
-                const aiApiKey = (document.getElementById('edit-ai-api-key')?.value || '').trim();
-                if (kind === 'ai' && aiApiKey) links[linkIndex].aiApiKey = aiApiKey;
-                else delete links[linkIndex].aiApiKey;
+                if (!inherited || kind !== 'service') links[linkIndex].thumbnail = thumbnail || (firstUrl ? defaultThumbnailFor(firstUrl) : '');
+                if (!original.model) {
+                    const aiApiKey = (document.getElementById('edit-ai-api-key')?.value || '').trim();
+                    if (kind === 'ai' && aiApiKey) links[linkIndex].aiApiKey = aiApiKey;
+                    else delete links[linkIndex].aiApiKey;
+                }
             }
             showMessage('已更新链接');
         } else {
@@ -1088,7 +1122,13 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         persistLinks();
-        // 关闭弹窗
+        // 新增条目若被已有筛选隐藏，则恢复全部列表并定位到新条目。
+        if (editingLinkId == null) {
+            const saved = links.find(link => link.ID === savedLinkId);
+            if (saved && !linkMatchesSettingsFilters(saved, getLinksFilterState())) resetLinksFilters();
+            linkModal._lastFocused = null;
+        }
+        window.editingLinkId = savedLinkId;
         closeModal();
         // 重新渲染
         renderLinksByCategory(links);
@@ -1218,10 +1258,6 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
     window.updateStorageInfo = updateStorageInfo;
-
-    document.getElementById('links-kind-filter').addEventListener('change', () => {
-        renderLinksInSettingsIfVisible(links);
-    });
 
     // 导出/导入数据功能
     const exportDataBtn = document.getElementById('export-data');
@@ -1585,7 +1621,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.96.1';
+    const currentVersion = '1.97.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -1685,13 +1721,12 @@ document.addEventListener("DOMContentLoaded", function () {
     const savedTheme = getSetting('theme', 'light');
 
     themeOptions.forEach(option => {
-        if (option.dataset.theme === savedTheme) {
-            option.classList.add('selected');
-        }
+        option.classList.toggle('selected', option.dataset.theme === savedTheme);
         // §5.3：自定义可点 div 补 ARIA + 可聚焦，便于屏幕阅读器与键盘
         option.setAttribute('role', 'button');
         option.setAttribute('tabindex', '0');
-        option.setAttribute('aria-pressed', option.classList.contains('selected') ? 'true' : 'false');
+        option.setAttribute('aria-label', option.textContent.trim());
+        option.setAttribute('aria-pressed', String(option.dataset.theme === savedTheme));
         option.addEventListener('click', () => applyThemeOption(option));
         // 键盘可达：Enter / Space 触发与点击相同的效果
         option.addEventListener('keydown', event => {
@@ -1703,8 +1738,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     function applyThemeOption(option) {
-            themeOptions.forEach(o => o.classList.remove('selected'));
-            option.classList.add('selected');
+            themeOptions.forEach(item => {
+                item.classList.toggle('selected', item === option);
+                item.setAttribute('aria-pressed', String(item === option));
+            });
             const theme = option.dataset.theme;
             setSetting('theme', theme);
 
@@ -2167,12 +2204,14 @@ document.addEventListener("DOMContentLoaded", function () {
             searchModeSel.value = getSetting('shortcutSearchMode', 'merged') === 'separate' ? 'separate' : 'merged';
             searchModeSel.addEventListener('change', () => {
                 setSetting('shortcutSearchMode', searchModeSel.value);
+                if (enterSel) enterSel.disabled = searchModeSel.value === 'separate';
                 window.applyUnifiedSearchMode?.();
-                showMessage(searchModeSel.value === 'merged' ? '快捷方式搜索已并入主搜索框' : '已恢复面板内独立搜索框');
+                showMessage(searchModeSel.value === 'merged' ? '已与首页同步关键词' : '已独立保存关键词');
             });
         }
         const enterSel = document.getElementById('shortcut-search-enter');
         if (enterSel) {
+            enterSel.disabled = searchModeSel?.value === 'separate';
             enterSel.value = getSetting('shortcutSearchEnter', 'open-first') === 'web' ? 'web' : 'open-first';
             enterSel.addEventListener('change', () => {
                 setSetting('shortcutSearchEnter', enterSel.value);
@@ -2362,6 +2401,7 @@ document.addEventListener("DOMContentLoaded", function () {
             sortSel.value = getSetting('groupSortMode', 'name');
             sortSel.addEventListener('change', () => {
                 setSetting('groupSortMode', sortSel.value);
+                renderCategoriesList();
                 renderLinksByCategory(links);
                 showMessage('分组排序已更新');
             });
@@ -3088,20 +3128,10 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
     
-    // 在设置打开时初始化折叠状态
-    const openSettingsBtnOrig = document.getElementById('open-settings');
-    if (openSettingsBtnOrig) {
-        openSettingsBtnOrig.addEventListener('click', function() {
-            setTimeout(() => {
-                initSectionCollapseState();
-            }, 100);
-        });
-    }
-
     const searchInput = document.getElementById('search-input');
     if (searchInput) {
-        searchInput.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+        function searchWeb(value) {
+            searchInput.value = value;
             // 前缀搜索："/b 关键词" 用 b 开头的引擎搜索（匹配引擎名前缀或自定义 prefix 字段）
             const raw = searchInput.value.trim();
             const prefixMatch = raw.match(/^\/(\S+)\s+(.+)$/);
@@ -3114,7 +3144,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     ?? engines.find(en => (en.prefix || '').toLowerCase() === prefix)
                     ?? engines.find(en => hostOf(en.url).startsWith(prefix));
                 if (hit) {
-                    searchInput.value = term;
                     performSearch(hit, term);
                     return;
                 }
@@ -3125,6 +3154,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 recordSearchTerm(pfx ? pfx[2] : rawTrim);
             }
             performSearch(getDefaultSearchEngine());
+        }
+        window.searchWebFromNavigation = searchWeb;
+        searchInput.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+            searchWeb(searchInput.value);
         });
     }
 

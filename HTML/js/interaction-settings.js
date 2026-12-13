@@ -138,12 +138,8 @@
     // 执行动作
     // ================================
     function focusSearchBox() {
-        // 合并模式下主搜索框就是快捷方式筛选框，聚焦即可，不要收起面板。
-        if (document.body.classList.contains('navigation-open') &&
-            getSetting('shortcutSearchMode', 'merged') === 'separate') {
-            window.closeNavigation?.();
-        }
-        const input = document.getElementById('search-input');
+        const open = document.body.classList.contains('navigation-open');
+        const input = document.getElementById(open ? 'navigation-search' : 'search-input');
         input?.focus({ preventScroll: false });
         input?.select?.();
     }
@@ -187,7 +183,8 @@
     // 键盘分发（替代 main.js 里的硬编码）
     // ================================
     document.addEventListener('keydown', event => {
-        if (event.defaultPrevented || recording) return;
+        if (event.defaultPrevented || recording || event.isComposing || event.keyCode === 229) return;
+        if (document.getElementById('settings-container')?.classList.contains('show')) return;
         const combo = comboFromEvent(event);
         if (!combo) return;
         const map = getShortcutMap();

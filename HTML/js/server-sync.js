@@ -54,7 +54,17 @@ function mergeNavigationConfig(base, local, remote) {
         const element = document.getElementById('server-sync-status');
         element.textContent = text;
         element.dataset.state = state;
-        document.getElementById('server-retry').hidden = !['error', 'offline'].includes(state);
+        const retry = state === 'error' || state === 'offline';
+        document.getElementById('server-retry').hidden = !retry;
+        const badge = document.getElementById('settings-sync');
+        if (badge) {
+            badge.hidden = false;
+            badge.dataset.state = state;
+            badge.title = '快捷方式和分组 · ' + text;
+            badge.textContent = ({ online: '已同步', saving: '保存中', offline: '仅本机', error: '草稿待同步' })[state] || text;
+        }
+        const button = document.getElementById('settings-sync-retry');
+        if (button) button.hidden = !retry;
     }
     function defaultSharedSetting(key) {
         if (key === 'networkEnvironments') return getDefaultNetworkEnvironments();
@@ -230,7 +240,9 @@ function mergeNavigationConfig(base, local, remote) {
         }
     };
     document.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('server-retry').addEventListener('click', () => dirty ? flush() : window.refreshNavigationFromServer());
+        const retry = () => dirty ? flush() : window.refreshNavigationFromServer();
+        document.getElementById('server-retry').addEventListener('click', retry);
+        document.getElementById('settings-sync-retry')?.addEventListener('click', retry);
         document.getElementById('server-pull').addEventListener('click', () => window.refreshNavigationFromServer(true));
         document.getElementById('server-recover').addEventListener('click', () => {
             const recovery = getSetting('navigationRecovery', null);

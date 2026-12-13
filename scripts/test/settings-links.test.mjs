@@ -136,3 +136,52 @@ test('撤销期间新增入口占用旧 ID 时，恢复条目使用新 ID', () =
   assert.equal(new Set(api.links.map(link => link.ID)).size, 2);
   assert.equal(api.links[0].name, website.name);
 });
+
+test('组合筛选区分端口服务、旧版 MCP 和停用状态，不把凭据作为关键词', () => {
+  const { api } = settingsApi();
+  const service = { name: '数据库', kind: 'service', category: '家里', protocol: 'tcp', port: 3306, enabled: false, aiApiKey: 'example-secret' };
+  const criteria = { status: 'disabled', category: '家里', kind: 'service', searchTerm: '家里   TCP 3306' };
+  assert.equal(api.linkMatchesSettingsFilters(service, criteria), true);
+  for (const change of [{ status: 'enabled' }, { kind: 'site' }, { searchTerm: 'example-secret' }, { category: '公司' }]) {
+    assert.equal(api.linkMatchesSettingsFilters(service, { ...criteria, ...change }), false);
+  }
+  assert.equal(api.linkMatchesSettingsFilters({ ...resource, kind: '' }, { kind: 'mcp', status: 'enabled' }), true);
+  assert.equal(api.linkMatchesSettingsFilters(website, { searchTerm: 'NAS taiLSCALE 公司' }), true);
+});
+
+test('AI 模型继承地址，无需强行补网站 URL，AI 分类同时包含服务和模型', () => {
+  const { api } = settingsApi();
+  const model = { ID: 9, kind: 'ai', name: '本地模型', model: 'small-4', serviceId: 0 };
+  assert.equal(api.usesManagedAddress(model), true);
+  assert.equal(api.usesManagedAddress({ kind: 'service', port: 8080 }), true);
+  assert.equal(api.usesManagedAddress({ ...model, serviceId: null }), false);
+  assert.equal(api.usesManagedAddress(website), false);
+  assert.equal(api.linkMatchesSettingsFilters(model, { kind: 'model', searchTerm: 'SMALL-4' }), true);
+  assert.equal(api.linkMatchesSettingsFilters(model, { kind: 'ai' }), true);
+  assert.equal(api.linkMatchesSettingsFilters({ kind: 'ai' }, { kind: 'model' }), false);
+});
+
+test('线路移动后保存的优先级与显示一致，越界移动无副作用', () => {
+  const { api } = settingsApi();
+  const urls = structuredClone(website.urls);
+  urls[0].priority = 10;
+  urls[1].priority = 20;
+  assert.equal(api.moveSettingsUrl(urls, 0, -1), false);
+  assert.deepEqual(urls.map(url => url.priority), [10, 20]);
+  assert.equal(api.moveSettingsUrl(urls, 1, -1), true);
+  assert.deepEqual(urls.map(url => url.priority), [1, 2]);
+  assert.deepEqual(Array.from(api.getLinkUrls({ urls }), url => url.label), ['Tailscale', '公司']);
+  assert.equal(api.moveSettingsUrl(urls, 0, 1), true);
+  assert.deepEqual(urls, website.urls);
+});
+
+test('仅确认删除最后一条已保存入口时允许空配置，撤销即收回标志', () => {
+  const { api } = settingsApi([website], [resource]);
+  api.deleteSettingsLink(resource);
+  assert.equal(api.allowEmptyNavigationSave, undefined);
+  api.deleteSettingsLink(website);
+  assert.equal(api.allowEmptyNavigationSave, true);
+  api.undoSettingsLinkDelete();
+  assert.equal(api.allowEmptyNavigationSave, false);
+  assert.equal(api.links.length, 1);
+});

@@ -605,6 +605,11 @@ async function handleApi(req, res, pathname, body) {
   }
   // ---- 服务管理（设置 → 服务）：监听地址 / 在线会话 / IP 黑名单 ----
   if (req.method === 'GET' && pathname === '/api/server/status') {
+    // 服务管理只需核对 PID，跳过网卡、历史访问地址和宿主机信息的采集。
+    if (new URL(req.url, 'http://localhost').searchParams.get('identity') === '1') {
+      json(res, 200, { pid: process.pid });
+      return true;
+    }
     const snapshot = isContainer ? hostSnapshot() : { updatedAt: '' };
     json(res, 200, {
       version: await packageVersion(),

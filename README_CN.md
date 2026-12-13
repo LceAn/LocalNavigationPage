@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.96.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.97.0-blue)]()
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
-[![Tests](https://img.shields.io/badge/Tests-395-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-406-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 
 **AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills、以及对外的端口服务，全部收进一个导航页；监控面板还能直接嵌在页面里。
@@ -237,15 +237,16 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 ### 设置一览
 
-设置分五个区，功能变多也不至于迷路：
+设置分为四个区，常用入口如下
 
 - **导航** — 快捷方式、分组、主机、搜索引擎
 - **界面** — 主题与质感、页面布局（快捷方式面板、视图标签、打开方式）、首页组件、通用与代码、交互与快捷键
-- **首页** — 时间与日期、天气与站点
-- **氛围** — 天气特效、漂浮物
+- **首页** — 时间与日期、天气显示、站点信息、全屏天气特效、漂浮物
 - **系统** — 数据（统计 / 导入导出 / 书签 / 服务收集）、清空与存储、网络与选路、服务、API、关于
 
-设置里的搜索框会一次搜索所有标签页，自动跳到第一个命中页，没有结果时给出空状态。
+在设置中按 `Ctrl / ⌘ + F` 搜索选项或快捷方式。输入 `NAS 公司` 可以同时匹配名称和线路。上下键选择，回车定位，`Esc` 退出查找并返回原页。
+
+快捷方式可按分组、类型和启用状态组合筛选。点分组图标可以换图，点数量可以查看组内入口。标题栏显示共享配置的同步状态。
 
 <details>
 <summary><b>导航与链接</b></summary>
@@ -322,7 +323,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 395 项单元测试
+npm test               # 406 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描(含 AI/MCP 发现)

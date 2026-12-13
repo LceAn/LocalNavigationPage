@@ -81,6 +81,10 @@ test('getLinkUrls: 模型条目继承所属服务地址，父服务缺失时不�
   // 父服务被删除：退化为无地址，不抛错
   const orphan = api.getLinkUrls({ ID: 9, name: 'orphan', kind: 'ai', model: 'x', serviceId: 999 });
   assert.equal(orphan.length, 0);
+  const a = { ID: 11, kind: 'ai', model: 'one', serviceId: 12 };
+  const b = { ID: 12, kind: 'ai', model: 'two', serviceId: 11 };
+  api.getNavigationItems = () => [a, b];
+  assert.equal(api.getLinkUrls(a).length, 0, '错误的模型循环引用应返回空地址');
 });
 
 test('getSafeLinkUrls: 模型条目拿到父服务的可用地址', () => {

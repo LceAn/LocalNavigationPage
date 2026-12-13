@@ -374,14 +374,15 @@ function serviceIdentity(config) {
     const tryHost = index => {
       const host = probeHosts(config)[index];
       if (host === undefined) return finish(null);
-      const request = httpGet({ host, port: config.port, path: '/api/server/status', timeout: 1000 }, response => {
+      // Windows 核对进程命令行时可能超过 HTTP 空闲时间，不复用上一次检查的连接。
+      const request = httpGet({ host, port: config.port, path: '/api/server/status?identity=1', agent: false, timeout: 1000 }, response => {
         let body = '';
         response.setEncoding('utf8');
         response.on('data', chunk => { body += chunk; if (body.length > 16384) request.destroy(); });
         response.on('end', () => {
           let parsed = null;
           try { parsed = JSON.parse(body); } catch { /* 不是本服务的应答 */ }
-          if (parsed && Number.isInteger(parsed.pid)) finish(parsed);
+          if (response.statusCode === 200 && Number.isSafeInteger(parsed?.pid) && parsed.pid > 0) finish(parsed);
           else tryHost(index + 1);
         });
         response.on('error', () => tryHost(index + 1));
@@ -440,7 +441,7 @@ function processAlive(pid) {
 // （/api/server/status）。登录自启拉起的进程没有 PID 文件，靠后者认领；PID 文件过期时也靠它纠正。
 // running 只在「进程存在，且命令行确实是本项目目录下的 serve.mjs」时为 true：
 // PID 被别的 node 进程复用时不会被误判，更不会被误杀。
-async function isRunning(config) {
+async function isRunning(config, identity) {
   const manager = serviceManager();
   if (manager === 'systemd') {
     const state = run('systemctl', ['--user', 'is-active', APP_NAME]).stdout.trim();
@@ -452,7 +453,7 @@ async function isRunning(config) {
     return state.pid > 0 ? { running: true, pid: state.pid } : { running: false, state: state.loaded ? 'loaded' : 'unloaded' };
   }
   const recorded = readPidFile();
-  const reported = config ? (await serviceIdentity(config))?.pid : undefined;
+  const reported = (identity === undefined && config ? await serviceIdentity(config) : identity)?.pid;
   // 两边一致就不必再查进程命令行（Windows 上那要拉起一次 PowerShell）
   if (recorded && reported === recorded) return { running: true, pid: recorded };
 
@@ -793,8 +794,9 @@ async function cmdUninstall(config) {
 // ================= 状态 / 日志 / 信息 =================
 async function cmdStatus(config) {
   const { logs } = servicePaths();
-  const status = await isRunning(config);
+  // 同一次状态查询使用同一个进程快照，避免 PID 纠正前后两次请求结果不同。
   const identity = await serviceIdentity(config);
+  const status = await isRunning(config, identity);
   const responsive = status.running && identity?.pid === status.pid;
   let state;
   if (status.running) state = responsive ? '✅ 运行中' : '⚠️ 进程在，但端口无响应';

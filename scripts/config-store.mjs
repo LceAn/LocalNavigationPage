@@ -42,7 +42,12 @@ export function validateSharedConfig(body, current) {
     }
     ids.add(link.ID);
     const urls = Array.isArray(link.urls) ? link.urls.map(item => item?.address) : link.url ? [link.url] : [];
-    const resource = (['mcp', 'skill'].includes(link.kind) && String(link.copyValue || '').trim())
+    // 模型只存服务引用。服务可能来自外部目录或暂时已移除，允许保留引用并在设置里重新关联。
+    const serviceId = link.serviceId;
+    const inherited = link.kind === 'ai' && typeof link.model === 'string' && link.model.trim()
+      && ((Number.isSafeInteger(serviceId) && serviceId > 0) || (typeof serviceId === 'string' && serviceId.trim()))
+      && String(serviceId).trim() !== String(link.ID);
+    const resource = inherited || (['mcp', 'skill'].includes(link.kind) && String(link.copyValue || '').trim())
       // 端口服务（MySQL / SSH …）没有网页地址，端口就是它的标识
       || (link.kind === 'service' && Number.isInteger(link.port) && link.port > 0 && link.port <= 65535);
     if ((!urls.length && !resource) || urls.some(address => {

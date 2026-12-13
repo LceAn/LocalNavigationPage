@@ -24,7 +24,7 @@
         if (!Number.isFinite(ms)) return '';
         if (ms < 15 * 1000) return '刚刚';
         if (ms < 60 * 1000) return Math.round(ms / 1000) + ' 秒前';
-        if (ms < 60 * 60 * 1000) return Math.round(ms / 60 * 1000) + ' 分钟前';
+        if (ms < 60 * 60 * 1000) return Math.round(ms / 60000) + ' 分钟前';
         return Math.round(ms / 3600 / 1000) + ' 小时前';
     }
 
@@ -182,12 +182,12 @@
         if (loading) return;
         loading = true;
         try {
-            const response = await fetch('api/server/sessions');
-            if (response.status === 404) { offline('当前为静态部署：会话与黑名单需要 npm run serve 启动导航服务'); return; }
             const [sessionsRes, statusRes] = await Promise.all([
-                response,
-                fetch('api/server/status').then(r => r.ok ? r.json() : null).catch(() => null)
+                fetch('api/server/sessions', { cache: 'no-store' }),
+                fetch('api/server/status', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
             ]);
+            if (sessionsRes.status === 404) { offline('静态页面无会话信息，请连接导航服务'); return; }
+            if (!sessionsRes.ok) throw new Error('HTTP ' + sessionsRes.status);
             const payload = await sessionsRes.json();
             if (statusRes) renderListening(statusRes);
             renderSessions(payload);
@@ -227,17 +227,18 @@
     });
 
     // 仅当设置面板打开且服务 tab 激活时轮询，切走即停
-    const settingsPanel = document.getElementById('settings-box');
+    const settingsPanel = document.getElementById('settings-container');
     function syncPolling() {
-        const active = settingsPanel?.classList.contains('active') || document.getElementById('settings-box')?.style.display !== 'none';
-        const tabActive = tabButton.classList.contains('active');
-        const shouldRun = tabActive && !document.hidden;
-        if (shouldRun && !timer) { refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 10000); }
-        else if (!shouldRun && timer) { clearInterval(timer); timer = null; }
+        const active = settingsPanel?.classList.contains('show') && tabButton.classList.contains('active');
+        if (active && !document.hidden) {
+            if (timer !== null) return;
+            refresh();
+            timer = setInterval(refresh, 10000);
+        } else if (timer !== null) {
+            clearInterval(timer);
+            timer = null;
+        }
     }
-    tabButton.addEventListener('click', syncPolling);
-    document.addEventListener('click', event => {
-        if (event.target.closest('.tab-button')) setTimeout(syncPolling, 50);
-    });
+    document.addEventListener('lnp:settings-page', syncPolling);
     document.addEventListener('visibilitychange', syncPolling);
 })();

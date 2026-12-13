@@ -1,12 +1,4 @@
-/* unified-search.js — 快捷方式筛选并入首页主搜索框（经典脚本，零依赖）
- *
- * 面板打开时不再出现第二个搜索框：顶部的 #search-input 直接承担筛选，
- * 输入即时过滤卡片；原本 #navigation-search 的逻辑仍保留，供「独立搜索框」模式使用。
- *
- * 回车行为做成可配置：默认打开首个匹配结果（筛选的闭环），
- * 也可设为仍走网页搜索；Shift+回车 / 点引擎按钮 / Ctrl|Alt|Meta+回车 始终走网页搜索。
- * 拦截发生在 document 的 capture 阶段，先于 main.js 绑在 input 上的回车监听器。
- */
+/* 搜索联动。抽屉打开时首页工具栏会隐藏，两个输入框按偏好共享或独立保存关键词。 */
 (function (global) {
     'use strict';
 
@@ -93,12 +85,15 @@
         var open = lnpIsNavigationOpen();
         doc.body.classList.toggle('unified-search', mode === 'merged' && open);
         doc.body.classList.toggle('nav-search-separate', mode === 'separate');
-        // 只在「合并模式且面板打开」时隐藏面板内的独立搜索框；关闭面板后恢复它的可见性，
-        // 这样切换到「独立搜索框」模式时不用额外刷新。
-        // 抽屉打开时首页工具栏已整条收起：抽屉内的查找框必须始终可见（v1.96.1）
+        // 两种模式都保留可见的抽屉输入框。
         var find = doc.querySelector('.navigation-find');
         if (find) find.hidden = false;
         var input = doc.getElementById('search-input');
+        var drawerInput = doc.getElementById('navigation-search');
+        if (drawerInput) {
+            drawerInput.placeholder = lnpUnifiedSearchPlaceholder({ open, mode, enterAction: lnpShortcutEnterAction(), isZh: lnpIsZh() })
+                || (lnpIsZh() ? '查找快捷方式' : 'Find shortcuts');
+        }
         if (open) {
             if (mode === 'merged') lnpApplyMainSearchValue(input?.value);
             else lnpSetNavigationQuery(doc.getElementById('navigation-search')?.value || '');
@@ -140,7 +135,19 @@
     function lnpOnMainKeydown(event) {
         if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
         var target = event.target;
-        if (!target || target.id !== 'search-input' || !target.value.trim()) return;
+        if (!target || !['search-input', 'navigation-search'].includes(target.id) || !target.value.trim()) return;
+        if (target.id === 'navigation-search') {
+            if (!lnpIsNavigationOpen()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const merged = lnpShortcutSearchMode() === 'merged';
+            if (merged && (lnpShortcutEnterAction() === 'web' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) {
+                global.searchWebFromNavigation?.(target.value);
+            } else if (!lnpOpenFirstMatch()) {
+                global.showMessage?.('没有匹配的快捷方式');
+            }
+            return;
+        }
         var card = lnpFindFirstMatch();
         if (!lnpShouldInterceptEnter({
             open: lnpIsNavigationOpen(),
@@ -175,6 +182,10 @@
             if (!input.dataset.lnpBasePlaceholder) input.dataset.lnpBasePlaceholder = input.getAttribute('placeholder') || '';
             input.addEventListener('input', lnpOnMainInput);
         }
+        const drawerInput = doc.getElementById('navigation-search');
+        drawerInput?.addEventListener('input', () => {
+            if (input && lnpShortcutSearchMode() === 'merged') input.value = drawerInput.value;
+        });
         // capture 阶段拦截：先于 main.js 在 input 上注册的回车监听器
         doc.addEventListener('keydown', lnpOnMainKeydown, true);
         lnpApplyUnifiedSearchMode();

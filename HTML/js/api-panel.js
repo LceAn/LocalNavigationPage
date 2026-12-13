@@ -4,9 +4,9 @@
  * 不需要访问导航页所在机器的文件系统。
  */
 (function () {
-    const tabButton = document.querySelector('.tab-button[data-tab="api"]');
+    const retryButton = document.getElementById('api-retry');
     const tokenValue = document.getElementById('api-token-value');
-    if (!tabButton || !tokenValue) return;
+    if (!tokenValue) return;
 
     const tokenMeta = document.getElementById('api-token-meta');
     const baseList = document.getElementById('api-base-list');
@@ -18,18 +18,15 @@
 
     let info = null;
     let revealed = false;
-    let loading = false;
+    let request = null;
+    let rotating = false;
+    const copyExample = document.getElementById('api-example-copy');
 
     function element(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
         if (text != null) node.textContent = text;
         return node;
-    }
-
-    function mask(token) {
-        if (!token) return '••••••••••••';
-        return token.length > 10 ? token.slice(0, 4) + '••••••••' + token.slice(-4) : '••••••••';
     }
 
     function legacyCopy(text) {
@@ -66,10 +63,14 @@
 
     function renderToken() {
         const token = info?.token || '';
-        tokenValue.textContent = revealed ? token : mask(token);
+        tokenValue.textContent = revealed ? token : '••••••••••••';
         tokenValue.dataset.revealed = revealed ? '1' : '0';
         const label = revealButton?.querySelector('span');
         if (label) label.textContent = revealed ? '隐藏' : '显示';
+        revealButton.disabled = copyButton.disabled = !token;
+        rotateButton.disabled = !token || info?.tokenSource === 'env' || rotating;
+        revealButton.setAttribute('aria-pressed', String(revealed));
+        if (!token) return;
         if (tokenMeta) {
             const source = info?.tokenSource === 'env'
                 ? '来自环境变量 LNP_API_TOKEN（改部署配置才能换）'
@@ -117,7 +118,7 @@
     function renderExample() {
         if (!example) return;
         const base = bases()[0] || 'http://127.0.0.1:8080';
-        const token = info?.token ? 'Bearer ' + info.token : 'Bearer <token>';
+        const token = 'Bearer <token>';
         example.textContent = [
             '# 1. 准备服务清单 services.json',
             '#    { "links": [ { "name": "Uptime Kuma", "url": "http://127.0.0.1:3001", "category": "监控", "tag": "Docker", "thumbnail": "" } ] }',
@@ -136,31 +137,45 @@
 
     function applyInfo(data) {
         info = data;
+        copyExample.disabled = false;
+        retryButton.hidden = true;
         renderToken();
         renderBases();
         renderEndpoints();
         renderExample();
     }
 
+    function reset(message = '') {
+        request?.abort();
+        request = null;
+        info = null;
+        revealed = false;
+        renderToken();
+        tokenMeta.textContent = message;
+        baseList.replaceChildren();
+        endpointList.replaceChildren();
+        example.textContent = '';
+        copyExample.disabled = true;
+        retryButton.hidden = true;
+    }
+
     async function load() {
-        if (loading) return;
-        loading = true;
+        reset('正在读取服务信息…');
+        const current = new AbortController();
+        request = current;
         try {
-            const response = await fetch('api/server/api-info', { cache: 'no-store' });
-            if (response.status === 404) {
-                applyInfo({ token: '', tokenSource: '', baseUrls: [], endpoints: [] });
-                window.showMessage?.('当前为静态部署：API 需要 npm run serve 或 Docker 实例', 'warning');
-                return;
-            }
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            applyInfo(await response.json());
+            const response = await fetch('api/server/api-info', { cache: 'no-store', signal: current.signal });
+            if (!response.ok) throw new Error(response.status === 404 ? '静态页面没有 API，请连接导航服务' : '读取失败 · HTTP ' + response.status);
+            const data = await response.json();
+            if (request === current) applyInfo(data);
         } catch (error) {
-            window.showMessage?.(error.message || '读取 API 信息失败', 'error');
-        } finally {
-            loading = false;
+            if (request !== current) return;
+            reset(error.message || '读取 API 信息失败');
+            retryButton.hidden = false;
         }
     }
 
+    retryButton.addEventListener('click', load);
     revealButton?.addEventListener('click', () => {
         revealed = !revealed;
         renderToken();
@@ -172,18 +187,20 @@
     });
 
     rotateButton?.addEventListener('click', async () => {
-        if (!window.confirm('重置后旧令牌立即失效，已配置的 AI / 脚本需要换新令牌。继续？')) return;
+        if (!info || rotating || !window.confirm('重置后旧令牌立即失效，已配置的 AI / 脚本需要换新令牌。继续？')) return;
+        rotating = true;
+        rotateButton.disabled = true;
         try {
             const response = await fetch('api/server/api-token/rotate', { method: 'POST' });
             const result = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(result.error || 'HTTP ' + response.status);
-            info = { ...info, token: result.token, createdAt: result.createdAt, tokenSource: 'file' };
-            revealed = true;
-            renderToken();
-            renderExample();
+            if (request) await load();
             window.showMessage?.('令牌已重置');
         } catch (error) {
             window.showMessage?.(error.message || '重置失败', 'error');
+        } finally {
+            rotating = false;
+            renderToken();
         }
     });
 
@@ -192,9 +209,18 @@
     });
 
     document.getElementById('api-open-ai')?.addEventListener('click', () => {
-        document.querySelector('.tab-button[data-tab="data"]')?.click();
-        setTimeout(() => document.querySelector('#scan-mode [data-mode="ai"]')?.click(), 120);
+        window.visitSettingsSection('data.scan');
+        document.querySelector('#scan-mode [data-mode="ai"]')?.click();
     });
 
-    tabButton.addEventListener('click', load);
+    document.addEventListener('lnp:settings-page', event => {
+        if (event.detail.tab !== 'server') reset();
+        else if (!request) load();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden || !revealed) return;
+        revealed = false;
+        renderToken();
+    });
+    reset();
 })();

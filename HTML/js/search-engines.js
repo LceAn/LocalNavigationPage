@@ -593,8 +593,8 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', () => closeSearchEngineMenu());
 
-function performSearch(engine) {
-    const searchTerm = document.getElementById('search-input')?.value.trim();
+function performSearch(engine, value = document.getElementById('search-input')?.value) {
+    const searchTerm = value?.trim();
     if (!searchTerm || !engine) return;
 
     const searchURL = engine.url.replace('%s', encodeURIComponent(searchTerm));

@@ -95,7 +95,8 @@ test('共享配置保留多地址，拒绝陈旧版本、无效输入与跨源�
       { address: 'http://100.90.1.2:3000', label: '内网穿透', priority: 2 },
       { address: 'https://example.com', label: '公网', priority: 3 }
     ];
-    const config = { links: [{ ID: 1, name: 'AI 服务', category: 'AI', urls }], settings: { customCategories: ['AI', '空分类'], networkEnvironments: [{id:'home',name:'家里',route:'local',probeUrl:'http://127.0.0.1:8080'}] } };
+    const model = { ID: 2, kind: 'ai', model: 'demo-model', name: '本地模型', serviceId: 1 };
+    const config = { links: [{ ID: 1, name: 'AI 服务', category: 'AI', urls }, model], settings: { customCategories: ['AI', '空分类'], networkEnvironments: [{id:'home',name:'家里',route:'local',probeUrl:'http://127.0.0.1:8080'}] } };
     const put = (revision, body = config, extra = {}) => {
       const { noToken, ...headers } = extra;
       return fetch(base + '/api/config', {
@@ -107,6 +108,10 @@ test('共享配置保留多地址，拒绝陈旧版本、无效输入与跨源�
     assert.deepEqual(results.map(response => response.status).sort(), [200, 409]);
     const saved = await (await fetch(base + '/api/config')).json();
     assert.deepEqual(saved.links[0].urls, urls);
+    assert.deepEqual(saved.links[1], model, '无网址的模型应保留与服务的关联');
+    for (const invalid of [{ model: '' }, { serviceId: '' }, { serviceId: 2 }, { serviceId: {} }, { kind: 'site' }]) {
+      assert.equal((await put(saved.revision, { links: [{ ...model, ...invalid }] })).status, 400);
+    }
     assert.deepEqual(saved.settings.customCategories, ['AI', '空分类']);
     assert.equal((await put(saved.revision, { links: [{ ID: 1, name: 'bad', url: 'javascript:alert(1)' }] })).status, 400);
     assert.equal((await put(saved.revision, config, { Origin: 'https://other.example', noToken: true })).status, 401);
@@ -122,6 +127,7 @@ test('共享配置保留多地址，拒绝陈旧版本、无效输入与跨源�
     await start();
     const restored = await (await fetch(base + '/api/config')).json();
     assert.equal(restored.links[0].name, '更新 AI');
+    assert.deepEqual(restored.links[1], model);
     assert.deepEqual(restored.settings.networkEnvironments, config.settings.networkEnvironments);
     assert.deepEqual(restored.settings.customCategories, ['AI', '空分类']);
     assert.deepEqual(JSON.parse(await readFile(join(directory, 'links.json'), 'utf8')).links, restored.links);
@@ -215,6 +221,8 @@ test('/api/server：监听地址与会话自我标记、踢下线保护当前连
     assert.ok(status.uptimeMs >= 0);
     // scripts/manage.mjs 靠这两个字段核对「端口上是不是我启动的那个进程」
     assert.equal(status.pid, child.pid);
+    const identity = await (await fetch(base + '/api/server/status?identity=1')).json();
+    assert.deepEqual(identity, { pid: child.pid }, '管理命令只读取本次进程 PID');
     assert.match(status.version, /^\d+\.\d+\.\d+$/, '镜像里没有 package.json 时也不能让接口 500');
     // 会话：自己发请求 → 出现在列表且 self 标记
     const sessions = await (await fetch(base + '/api/server/sessions')).json();
