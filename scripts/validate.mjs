@@ -117,7 +117,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version || '')) {
       }
     }
   }
-  for (const file of ['README.md', 'README_CN.md']) {
+  for (const file of ['README.md', 'README.zh-CN.md']) {
     for (const match of read(file).matchAll(/Version-(\d+(?:\.\d+)+)-/g)) {
       if (match[1] !== version) errors.push(`${file}: 版本徽章 Version-${match[1]} 未同步到 ${version}`);
     }
@@ -138,8 +138,8 @@ const testCount = readdirSync(testDirectory)
   .reduce((sum, file) => sum + [...readFileSync(join(testDirectory, file), 'utf8').matchAll(/^test\s*\(/gm)].length, 0);
 if (testCount === 0) errors.push('scripts/test/*.test.mjs: 没有发现任何 test() 用例');
 const hardcodedCounts = [
-  ...['README.md', 'README_CN.md'].flatMap(file => [...read(file).matchAll(/Tests-(\d+)/g)].map(match => [file, match[1]])),
-  ...['README.md', 'README_CN.md', 'HTML/index.html'].flatMap(file => [...read(file).matchAll(/(\d+)\s*(?:项单元测试|unit tests)/g)].map(match => [file, match[1]]))
+  ...['README.md', 'README.zh-CN.md'].flatMap(file => [...read(file).matchAll(/Tests-(\d+)/g)].map(match => [file, match[1]])),
+  ...['README.md', 'README.zh-CN.md', 'HTML/index.html'].flatMap(file => [...read(file).matchAll(/(\d+)\s*(?:项单元测试|unit tests)/g)].map(match => [file, match[1]]))
 ];
 for (const [file, count] of hardcodedCounts) {
   if (Number(count) !== testCount) errors.push(`${file}: 写死的测试数量 ${count} 与实际的 ${testCount} 不一致`);

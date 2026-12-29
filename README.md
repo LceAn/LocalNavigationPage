@@ -1,14 +1,17 @@
 # Local Navigation Page
 
 [![Version](https://img.shields.io/badge/Version-1.97.0-blue)]()
-[![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-406-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
+[![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
 
 **Your AI-powered home base for the local network.** Zero dependencies, zero build steps. Websites, AI models, MCP servers, Skills, and raw port services — all in one navigation page, with dashboards you can embed inline.
 
-[中文文档](README_CN.md) | [Documentation](docs/) | [API & MCP](docs/API.md)
+English · [简体中文](README.zh-CN.md)
+
+[Documentation](docs/) · [API & MCP](docs/API.md)
 
 ---
 
@@ -20,17 +23,17 @@ The AI era changed what a homepage needs to be. You don't just have websites any
 
 | Feature | Homepage / Homarr / Dashy | Local Navigation Page |
 |---------|:---:|:---:|
-| **AI Model Dashboard** — discover Ollama / LM Studio / vLLM models, view specs, copy SDK configs | – | ✅ |
-| **MCP & Skills Catalog** — browse MCP servers and Skills as tiles, click to view details | – | ✅ |
-| **Smart Multi-Route** — LAN / WAN / tunnel addresses per link, auto-failover when primary is down | – | ✅ automatic |
-| **Local Service Scanner** — `npm run scan` discovers everything on the machine | – | ✅ with Docker integration |
-| **Port Service Inventory** — MySQL / SSH / Redis and friends, live TCP status, credential references (no passwords stored) | – | ✅ |
-| **Custom View Tabs** — hide, reorder, or embed a dashboard (Uptime Kuma…) inline | – | ✅ |
-| **Open Mode** — every link opens in a new tab or the current one, your call | – | ✅ |
-| **REST API + MCP Server** — manage links programmatically or via AI assistant | – | ✅ |
-| **Multi-Device Sync** — server-based config sharing across browsers | – | ✅ |
-| **Zero Dependencies** — no npm install, no build step, single Node process | – | ✅ |
-| **Fully Offline** — fonts, icons, and PWA cache all self-hosted | – | partial |
+| **AI Model Dashboard** — discover Ollama / LM Studio / vLLM models, view specs, copy SDK configs | – | Yes |
+| **MCP & Skills Catalog** — browse MCP servers and Skills as tiles, click to view details | – | Yes |
+| **Smart Multi-Route** — LAN / WAN / tunnel addresses per link, auto-failover when primary is down | – | Yes, automatic |
+| **Local Service Scanner** — `npm run scan` discovers everything on the machine | – | Yes, with Docker integration |
+| **Port Service Inventory** — MySQL / SSH / Redis and friends, live TCP status, credential references (no passwords stored) | – | Yes |
+| **Custom View Tabs** — hide, reorder, or embed a dashboard (Uptime Kuma…) inline | – | Yes |
+| **Open Mode** — every link opens in a new tab or the current one, your call | – | Yes |
+| **REST API + MCP Server** — manage links programmatically or via AI assistant | – | Yes |
+| **Multi-Device Sync** — server-based config sharing across browsers | – | Yes |
+| **Zero Dependencies** — no npm install, no build step, single Node process | – | Yes |
+| **Fully Offline** — fonts, icons, and PWA cache all self-hosted | – | Partial |
 
 ## Quick Start
 
@@ -268,7 +271,7 @@ Filter shortcuts by group, type and enabled state. Select a group icon to change
 <details>
 <summary><b>Search</b></summary>
 
-- Multi-engine, fully customizable with prefix routing (`/g term` → Google)
+- Multi-engine: Baidu, Google and Bing are built in; fully customizable with prefix routing (`/g term` → Google)
 - Engine buttons: show all, current-only (click to expand), or hidden (Enter uses the default engine)
 - Launcher searches links, categories, tags, URLs, and search history
 
@@ -341,8 +344,8 @@ npm run mcp            # MCP server (stdio JSON-RPC)
 | [Schema](docs/SCHEMA.md) | Data format reference |
 | [Deploy](docs/DEPLOY.md) | Auth, HTTPS, deployment hardening |
 | [Security](SECURITY.md) | Private data policy |
-| [中文文档](README_CN.md) | Chinese README |
+| [简体中文](README.zh-CN.md) | Chinese README |
 
 ## License
 
-[Apache License 2.0](LICENSE)
+Apache License 2.0 — see [LICENSE](LICENSE).

@@ -485,7 +485,7 @@ services:
 ## 📚 相关文档
 
 - [配置保存 UX 设计](docs/CONFIG_SAVE_UX.md) - 详细的用户引导流程设计
-- [README.md](README.md) - 项目主文档
+- [README.md](../README.md) - 项目主文档
 - [LICENSE](LICENSE) - Apache-2.0 许可证
 
 ---

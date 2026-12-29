@@ -1,13 +1,17 @@
 # 本地导航页 Local Navigation Page
 
 [![Version](https://img.shields.io/badge/Version-1.97.0-blue)]()
-[![License](https://img.shields.io/badge/License-Apache--2.0-green)]()
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-406-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
+[![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
+[![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
 
-**AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills、以及对外的端口服务，全部收进一个导航页；监控面板还能直接嵌在页面里。
+**AI 时代的局域网主页。** 零依赖、零构建——网站、AI 模型、MCP 服务器、Skills，以及对外的端口服务，全部收进一个导航页；监控面板还能直接嵌在页面里。
 
-[English](README.md) | [文档目录](docs/) | [API 与 MCP](docs/API.md)
+[English](README.md) · 简体中文
+
+[文档目录](docs/) · [API 与 MCP](docs/API.md)
 
 ---
 
@@ -19,16 +23,16 @@ AI 时代改变了"主页"的定义。你不再只有网站——本机跑着 Ol
 
 | 功能 | Homepage / Homarr / Dashy | 本项目 |
 |------|:---:|:---:|
-| **AI 模型看板** — 自动发现 Ollama / LM Studio / vLLM 模型,查看规格,复制 SDK 配置 | – | ✅ |
-| **MCP & Skills 目录** — MCP 服务器和 Skills 作为磁贴展示,点击查看详情 | – | ✅ |
-| **智能多线路** — 每条链接可配局域网/公网/隧道地址,主线路断开自动切换 | – | ✅ 全自动 |
-| **本地服务扫描** — `npm run scan` 一条命令发现机器上所有服务 | – | ✅ 含 Docker 集成 |
-| **端口服务盘点** — MySQL / SSH / Redis 等非网页服务，实时 TCP 状态，凭据只存引用不存密码 | – | ✅ |
-| **自定义视图标签** — 隐藏、排序，或把监控面板（Uptime Kuma…）直接嵌进面板 | – | ✅ |
-| **打开方式** — 每条链接可选新标签页或当前页面 | – | ✅ |
-| **REST API + MCP Server** — 通过 API 或 AI 助手管理链接 | – | ✅ |
-| **多端同步** — 基于服务器的配置共享 | – | ✅ |
-| **零依赖** — 无 npm install、无构建步骤 | – | ✅ |
+| **AI 模型看板** — 自动发现 Ollama / LM Studio / vLLM 模型，查看规格，复制 SDK 配置 | – | 支持 |
+| **MCP & Skills 目录** — MCP 服务器和 Skills 作为磁贴展示，点击查看详情 | – | 支持 |
+| **智能多线路** — 每条链接可配局域网 / 公网 / 隧道地址，主线路断开自动切换 | – | 支持，全自动 |
+| **本地服务扫描** — `npm run scan` 一条命令发现机器上所有服务 | – | 支持，含 Docker 集成 |
+| **端口服务盘点** — MySQL / SSH / Redis 等非网页服务，实时 TCP 状态，凭据只存引用不存密码 | – | 支持 |
+| **自定义视图标签** — 隐藏、排序，或把监控面板（Uptime Kuma…）直接嵌进面板 | – | 支持 |
+| **打开方式** — 每条链接可选新标签页或当前页面 | – | 支持 |
+| **REST API + MCP Server** — 通过 API 或 AI 助手管理链接 | – | 支持 |
+| **多端同步** — 基于服务器的配置共享 | – | 支持 |
+| **零依赖** — 无 npm install、无构建步骤，单个 Node 进程 | – | 支持 |
 | **完全离线** — 字体、图标、PWA 缓存全部本地化 | – | 部分 |
 
 ## 快速开始
@@ -41,7 +45,7 @@ npm run serve
 
 打开 `http://127.0.0.1:8080` 即可。
 
-**首次部署?一键扫描本机所有服务:**
+**首次部署？一键扫描本机所有服务：**
 
 ```bash
 npm run scan -- --deep        # 发现网页/端口服务 + AI 模型 + MCP 端点
@@ -50,12 +54,12 @@ npm run scan -- --merge       # 合并进导航页
 
 ### 一键安装（免 Docker）
 
-**Linux / macOS:**
+**Linux / macOS：**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.sh | bash
 ```
 
-**Windows（PowerShell 5.1 及以上）:**
+**Windows（PowerShell 5.1 及以上）：**
 ```powershell
 # install.ps1 以带 BOM 的 UTF-8 保存（Windows PowerShell 5.1 需要它），irm 会保留这个标记，所以先去掉
 iex ((irm https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/install.ps1).TrimStart([char]0xFEFF))
@@ -147,26 +151,26 @@ curl -sS -X POST "http://10.0.0.142:8080/api/links/import" \
 
 ### AI 模型看板
 
-指向本地 AI 服务,自动发现正在运行的模型:
+指向本地 AI 服务，自动发现正在运行的模型：
 
-- **Ollama** — 列出所有已拉取的模型(大小/家族/参数量/量化等级)
-- **OpenAI 兼容** (LM Studio / vLLM / One API / OpenRouter) — 枚举 `/v1/models`
-- 点击任意模型查看完整规格,一键复制 OpenAI SDK 配置(`base_url` + `model`)或 `curl` 测试命令
+- **Ollama** — 列出所有已拉取的模型（大小 / 家族 / 参数量 / 量化等级）
+- **OpenAI 兼容**（LM Studio / vLLM / One API / OpenRouter）— 枚举 `/v1/models`
+- 点击任意模型查看完整规格，一键复制 OpenAI SDK 配置（`base_url` + `model`）或 `curl` 测试命令
 
 ### MCP & Skills 一等公民
 
-MCP 服务器和 Skills 不是普通书签,而是结构化的目录条目:
+MCP 服务器和 Skills 不是普通书签，而是结构化的目录条目：
 
 - **统一磁贴** — MCP、Skills、网站并排展示在导航抽屉中
 - **类型筛选** — 一键筛选 网站 / 端口服务 / AI / MCP / Skills（标签可自行配置）
 - **详情视图** — 点击 MCP 服务器查看工具列表、连接信息、配置
-- **自动发现** — `npm run catalog` 扫描 MCP 配置与 Skills 目录
+- **自动发现** — `npm run catalog` 扫描 MCP 配置与 Skills 目录；网页端「重新收集」通过 `POST /api/catalog/scan` 触发同样的扫描
 - **Skills 仓库托管** — 填一个 GitHub 仓库（设置 → 数据 → Skills 仓库），导航服务器自动拉取到 `/skills/…`，每个 `SKILL.md` 生成一张技能卡；其他设备拿到的就是可访问的导航地址，不再依赖某台电脑上的本地路径，私有仓库可填 Token
-- **统一搜索** — 启动器(`Ctrl+K`)跨所有类型同时搜索
+- **统一搜索** — 启动器（`Ctrl+K`）跨所有类型同时搜索
 
 ### 智能多线路
 
-每条链接可配置多个地址,自动路由:
+每条链接可配置多个地址，自动路由：
 
 ```json
 {
@@ -178,18 +182,19 @@ MCP 服务器和 Skills 不是普通书签,而是结构化的目录条目:
 }
 ```
 
-主地址不可达时,智能选路自动切换到最快的可用线路。彩色徽标(绿 = 内网,蓝 = 公网,紫 = 隧道)标识当前路由。
+主地址不可达时，智能选路自动切换到最快的可用线路。彩色徽标（绿 = 内网，蓝 = 公网，紫 = 隧道）标识当前路由。
 
 ### REST API + MCP Server
 
 ```bash
+# REST API（内置于 npm run serve）
 curl http://127.0.0.1:8080/api/links
 curl -X POST http://127.0.0.1:8080/api/links \
   -H "Content-Type: application/json" \
   -d '{"name":"Grafana","url":"http://192.168.1.100:3000","category":"监控"}'
 ```
 
-或直接接入 AI 助手:
+或直接接入 AI 助手：
 
 ```json
 {
@@ -202,9 +207,9 @@ curl -X POST http://127.0.0.1:8080/api/links \
 }
 ```
 
-然后说:*"添加一个 Kibana 链接,端口 5601,分组是监控"*——完成了。
+然后说：*"添加一个 Kibana 链接，端口 5601，分组是监控"*——完成了。
 
-详见 [docs/API.md](docs/API.md)。
+详见 [docs/API.md](docs/API.md) 的完整参考。
 
 ## Homelab，不只是书签
 
@@ -225,7 +230,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 快捷方式面板顶部的标签（全部 / 网站与服务 / 端口服务 / AI / MCP / Skills）可在 **设置 → 页面布局 → 视图标签** 里管理：
 
-- 任意内置标签可隐藏、上移/下移；「全部」固定显示，永远回得去
+- 任意内置标签可隐藏、上移 / 下移；「全部」固定显示，永远回得去
 - 可添加嵌入页面（名称 + http/https 地址，最多 8 个）：顶部多一个标签，点击后**在面板内**用 iframe 显示，不跳转、不新开窗口；切走即销毁，不会在后台偷偷加载
 - 目标站点若设置 `X-Frame-Options` 或 CSP `frame-ancestors` 会显示拒绝页；Uptime Kuma 需要设置 `UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN=1` 并重启，界面提示里已写明
 
@@ -237,7 +242,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 ### 设置一览
 
-设置分为四个区，常用入口如下
+设置分为四个区，常用入口如下：
 
 - **导航** — 快捷方式、分组、主机、搜索引擎
 - **界面** — 主题与质感、页面布局（快捷方式面板、视图标签、打开方式）、首页组件、通用与代码、交互与快捷键
@@ -251,7 +256,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 <details>
 <summary><b>导航与链接</b></summary>
 
-- 紧凑网格磁贴（图标 + 名称 + 标签），悬浮显示完整信息
+- 紧凑网格磁贴（图标 + 名称 + 标签）
 - 固定高度卡片：描述超出时悬停滚动，而不是把卡片撑大；右侧线路竖栏最多显示三条，按实测延迟排序
 - 服务自身 Logo 通过同源代理获取（白名单限制，不能抓任意地址），没有图标时回退首字母
 - 每张卡片显示主机标识（服务跑在哪台机器），设置里有主机视图
@@ -266,9 +271,8 @@ curl -X POST http://127.0.0.1:8080/api/links \
 <details>
 <summary><b>搜索</b></summary>
 
-- 多引擎(百度/Google/必应开箱即用,完全自定义)
-- 引擎按钮三种形态:全部显示 / 只显示当前(点击展开)/ 隐藏(回车用默认)
-- `/前缀 关键词` 直达(`/g 词` → Google)
+- 多引擎：内置百度、Google、必应，完全可自定义，支持 `/前缀 关键词` 直达（`/g 词` → Google）
+- 引擎按钮三种形态：全部显示 / 只显示当前（点击展开）/ 隐藏（回车用默认）
 - 启动器跨链接、分组、标签、URL、搜索历史统一搜索
 
 </details>
@@ -276,13 +280,13 @@ curl -X POST http://127.0.0.1:8080/api/links \
 <details>
 <summary><b>外观</b></summary>
 
-- 日/夜模式，8 组预设主题色，自定义 CSS & JS
-- 6 种时钟布局、6 种搜索框布局 + 5 种外观（玻璃/纯色/描边/下划线/方角）、3 档密度
+- 日 / 夜模式，8 组预设主题色，自定义 CSS & JS
+- 6 种时钟布局、6 种搜索框布局 + 5 种外观（玻璃 / 纯色 / 描边 / 下划线 / 方角）、3 档密度
 - 快捷方式面板：用缩略图选择器在卡片网格 / 紧凑列表 / 图标磁贴之间切换，可搭配玻璃 / 纯色 / 无框三种材质
-- 视图标签可隐藏、排序、嵌入页面；每条链接可选打开方式（新标签页 / 当前页面）
-- 天气动画（雨/雪/云，强度与实际天气匹配）；昼夜感知——晴朗夜晚自动换成月亮与星空
+- 视图标签可隐藏、排序、嵌入页面；每条链接可选打开方式（新标签页 / 当前页面），见下文「Homelab，不只是书签」
+- 天气动画（雨 / 雪 / 云，强度与实际天气匹配）；昼夜感知——晴朗夜晚自动换成月亮与星空
 - PWA 可安装，完全离线（字体与图标全本地化）
-- 空白区域手势：默认单击展开/收起快捷方式，单击与双击动作均可配置
+- 空白区域手势：默认单击展开 / 收起快捷方式，单击与双击动作均可配置
 
 </details>
 
@@ -291,8 +295,8 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 - 浏览器本地存储（无需服务器）
 - 可选多端同步（`npm run serve`）——链接、主机注册表与共享设置，按 revision 检查冲突
-- 导入/导出完整备份；导入前自动下载当前配置
-- 书签 HTML 导入/导出（Chrome/Firefox/Edge 兼容）
+- 导入 / 导出完整备份；导入前自动下载当前配置
+- 书签 HTML 导入 / 导出（Chrome / Firefox / Edge 兼容）
 - 分类清理（链接 / 分组 / 搜索引擎 / 自定义按钮）与存储占用查看
 
 </details>
@@ -326,9 +330,9 @@ docs/                       # API、数据格式、部署、更新日志、打�
 npm test               # 406 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
-npm run scan -- --deep # 服务扫描(含 AI/MCP 发现)
+npm run scan -- --deep # 服务扫描（含 AI/MCP 发现）
 npm run catalog        # MCP/Skills 目录扫描
-npm run mcp            # MCP 服务器(stdio JSON-RPC)
+npm run mcp            # MCP 服务器（stdio JSON-RPC）
 ```
 
 ## 文档
@@ -342,6 +346,6 @@ npm run mcp            # MCP 服务器(stdio JSON-RPC)
 | [安全策略](SECURITY.md) | 私有数据保护 |
 | [English](README.md) | 英文文档 |
 
-## 许可
+## 许可证
 
-[Apache License 2.0](LICENSE)
+Apache License 2.0 — 详见 [LICENSE](LICENSE)。

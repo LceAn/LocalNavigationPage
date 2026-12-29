@@ -1037,14 +1037,14 @@ AI 收集原来靠「直接改 links.json」，需要宿主机路径、文件权
 - 菜单支持方向键上下移动、Esc 关闭、点外部关闭；展开按钮带 `aria-haspopup` / `aria-expanded`，选项为 `menuitemradio`
 
 - 新增「搜索框样式」下拉与「引擎按钮显示」下拉，切换即时生效并落到 `searchBoxStyle` / `searchEngineDisplay`
-- README / README_CN 同步补充能力说明
+- README / README.zh-CN 同步补充能力说明
 - 版本号 1.45.0
 
 ## [1.44.0] - 2026-11-18
 
 ### 📝 README 重写(中英双语)
 
-- 英文成为主 README(README.md),中文版为 README_CN.md,互链切换
+- 英文成为主 README(README.md),中文版为 README.zh-CN.md,互链切换
 - 重点突出 AI 时代核心能力:AI 模型看板 / MCP&Skills 目录 / 智能多线路 /
   本地服务扫描 / REST API + MCP Server / 多端同步
 - 新增与 Homepage/Homarr/Dashy 的功能对比表(8 项差异化能力)
