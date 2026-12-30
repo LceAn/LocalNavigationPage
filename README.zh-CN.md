@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.97.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.98.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-413-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-419-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -242,6 +242,10 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 ## 核心功能
 
+### 编辑首页
+
+点击图标网格的铅笔，或在首页空白处右键选择“编辑首页布局”。直接点组件修改，也可以用底栏恢复已隐藏的组件。**设置 → 界面 → 首页组件** 提供相同选项。整体排列支持经典居中、左对齐、搜索在上和左右分栏。主动选择整页预设时，悬浮时钟和搜索框回到页面内，分栏在窄屏上自动上下排列。布局偏好保存在当前浏览器里。
+
 ### 设置一览
 
 设置分为四个区，常用入口如下：
@@ -329,7 +333,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 413 项单元测试
+npm test               # 419 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描（含 AI/MCP 发现）

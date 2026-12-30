@@ -1,237 +1,374 @@
-/* widget-editor.js — 首页小组件的就地编辑（v1.95）
- *
- * 参考 iOS 桌面小组件的编辑方式：点时钟 / 日期 / 天气，直接在它下面弹出一块
- * 玻璃面板，改样式、布局、单位、显示项，改完立刻生效，不用再钻进设置里翻。
- *
- * 实现取巧：面板里的控件并不直接写设置，而是操作设置页里那批真实控件
- * （select / checkbox / input）并派发 change 事件，复用它们已有的保存与重渲染逻辑，
- * 避免两套状态不同步。
- */
+/* 首页和设置共用一套组件说明。已有选项交给原控件保存，新布局只保存枚举值。 */
 (function (global) {
     'use strict';
 
-    let panel = null;
-    let currentAnchor = null;
-
+    const OPTIONS = {
+        homeFlow: { center: '经典居中', left: '左对齐', first: '搜索在上', split: '左右分栏' },
+        homeGap: { regular: '标准', close: '紧凑', airy: '舒展' },
+        infoFlow: { row: '横排', stack: '时钟在上', column: '纵排' },
+        titleLook: { simple: '简洁', accent: '渐变', plaque: '玻璃铭牌' },
+        titlePlace: { top: '信息条上方', bottom: '信息条下方' },
+        dateLook: { simple: '简洁', pill: '胶囊', calendar: '日历签' },
+        weatherLook: { simple: '简洁', pill: '胶囊', card: '气象卡' },
+        searchWidth: { regular: '标准', narrow: '精简', wide: '宽屏' },
+        gridLook: { square: '圆角', round: '圆形', row: '横向卡片' }
+    };
     const CONFIG = {
+        layout: {
+            title: '布局', icon: 'layout-4',
+            groups: [['整体排列', 'homeFlow'], ['组件间距', 'homeGap'], ['信息条', 'infoFlow']],
+            toggles: [['显示信息条', 'show-home-info']]
+        },
+        title: {
+            title: '标题', icon: 'heading', target: '.page-header h1',
+            text: ['标题文字', 'site-title-input', '我的导航'],
+            groups: [['外观', 'titleLook'], ['位置', 'titlePlace']],
+            toggles: [['显示标题', 'show-home-title']]
+        },
         clock: {
-            title: '时钟',
-            groups: [
-                { label: '样式', select: 'clock-style-select' },
-                { label: '布局', select: 'clock-layout-select' }
-            ],
-            toggles: [
-                ['显示时间', 'show-time-toggle'],
-                ['显示日期', 'show-date-toggle'],
-                ['显示秒', 'show-seconds-toggle']
-            ]
+            title: '时钟', icon: 'time', target: '#current-time',
+            groups: [['样式', 'clock-style-select'], ['位置', 'clock-layout-select'], ['信息条', 'infoFlow']],
+            toggles: [['显示时间', 'show-time-toggle'], ['显示秒数', 'show-seconds-toggle'], ['24 小时制', '24hour-toggle']]
+        },
+        date: {
+            title: '日期', icon: 'calendar', target: '#current-date',
+            groups: [['外观', 'dateLook'], ['日期格式', 'date-format-select'], ['信息条', 'infoFlow']],
+            toggles: [['显示日期', 'show-date-toggle']]
         },
         weather: {
-            title: '天气',
-            groups: [
-                { label: '单位', select: 'weather-unit-select' }
-            ],
-            toggles: [
-                ['显示天气', 'show-weather-toggle']
-            ],
-            text: [['城市名称', 'weather-city-input', '例如 shanghai']]
+            title: '天气', icon: 'cloud', target: '#weather-info',
+            text: ['城市', 'weather-city-input', '例如 Shanghai'],
+            groups: [['外观', 'weatherLook'], ['温度单位', 'weather-unit-select'], ['信息条', 'infoFlow']],
+            toggles: [['显示天气', 'show-weather-toggle'], ['全屏天气特效', 'weather-effects-toggle']]
+        },
+        search: {
+            title: '搜索', icon: 'search', target: '.home-header .search-container',
+            groups: [['位置', 'search-layout-select'], ['居中宽度', 'searchWidth'], ['外观', 'search-box-style']],
+            toggles: [['显示搜索框', 'show-home-search']]
+        },
+        grid: {
+            title: '图标', icon: 'apps-2', target: '#home-icon-grid',
+            groups: [['外观', 'gridLook'], ['尺寸', 'home-icon-grid-size'], ['列数', 'home-icon-grid-columns'],
+                ['排序', 'home-icon-grid-sort'], ['数量', 'home-icon-grid-limit']],
+            toggles: [['显示图标网格', 'show-home-icon-grid'], ['显示名称', 'home-icon-grid-show-name']]
+        },
+        panel: {
+            title: '快捷面板', icon: 'dashboard',
+            groups: [['布局', 'shortcut-panel-layout'], ['密度', 'home-density-select'], ['背景', 'shortcut-panel-surface']],
+            toggles: [['显示最近使用', 'show-recent-links']]
         }
     };
 
-    function ensurePanel() {
-        if (panel) return panel;
-        panel = document.createElement('div');
-        panel.id = 'widget-editor';
-        panel.className = 'widget-editor';
-        panel.hidden = true;
-        panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-label', '小组件设置');
-        document.body.append(panel);
-        return panel;
+    const infoParts = ['show-time-toggle', 'show-date-toggle', 'show-weather-toggle'];
+    const byId = id => document.getElementById(id);
+    const storageKey = 'homeWidgetLayout';
+    let layout, panel, dock, studio, anchor, active;
+    let selected = 'layout';
+    const editing = () => document.body.classList.contains('home-editing');
+
+    function normalizeLayout(values) {
+        const next = {};
+        for (const [key, options] of Object.entries(OPTIONS)) {
+            const value = values?.[key];
+            next[key] = Object.keys(options).includes(value) ? value : Object.keys(options)[0];
+        }
+        return next;
+    }
+
+    function applyLayout(values) {
+        layout = normalizeLayout(values);
+        Object.assign(document.body.dataset, layout);
+    }
+
+    function write(id, value, event = 'change') {
+        const input = byId(id);
+        const prop = input.type === 'checkbox' ? 'checked' : 'value';
+        if (input[prop] === value) return;
+        input[prop] = value;
+        input.dispatchEvent(new Event(event, { bubbles: true }));
+    }
+
+    function choose(key, value) {
+        if (!OPTIONS[key]) return write(key, value);
+        if (key === 'gridLook' && value === 'row') write('home-icon-grid-show-name', true);
+        // 只在主动选择整页预设时把悬浮组件放回文档流，加载旧偏好时保持原位置。
+        if (key === 'homeFlow') {
+            write('clock-layout-select', 'default');
+            write('search-layout-select', 'default');
+        }
+        applyLayout({ ...layout, [key]: value });
+        setSetting(storageKey, layout);
+        sync();
+    }
+
+    function element(tag, className, text) {
+        const el = document.createElement(tag);
+        el.className = className;
+        if (text) el.textContent = text;
+        return el;
+    }
+
+    function button(className, text, icon, action) {
+        const el = element('button', className, text);
+        el.type = 'button';
+        if (icon) {
+            const glyph = element('i', 'ri-' + icon + (icon === 'heading' ? '' : '-line'));
+            glyph.setAttribute('aria-hidden', 'true');
+            el.prepend(glyph);
+        }
+        el.addEventListener('click', action);
+        return el;
+    }
+
+    function group(label, key) {
+        const block = element('div', 'widget-editor-group');
+        const chips = element('div', 'widget-chips');
+        chips.setAttribute('role', 'group');
+        chips.setAttribute('aria-label', label);
+        const options = OPTIONS[key] ? Object.entries(OPTIONS[key])
+            : Array.from(byId(key).options, opt => [opt.value, opt.textContent]);
+        for (const [value, name] of options) {
+            const chip = button('widget-chip', name, null, () => choose(key, value));
+            chip.dataset.option = key;
+            chip.value = value;
+            if (key === 'homeFlow') {
+                chips.classList.add('widget-previews');
+                const drawing = element('span', 'widget-diagram');
+                drawing.setAttribute('aria-hidden', 'true');
+                drawing.append(element('b', 'diagram-time'), element('b', 'diagram-search'), element('b', 'diagram-grid'));
+                chip.prepend(drawing);
+            }
+            chips.append(chip);
+        }
+        block.append(element('span', 'widget-editor-label', label), chips);
+        return block;
+    }
+
+    function toggleRow(label, id) {
+        const row = element('label', 'widget-toggle-row');
+        const wrap = element('span', 'toggle-switch');
+        const clone = document.createElement('input');
+        clone.type = 'checkbox';
+        clone.dataset.mirror = id;
+        clone.addEventListener('change', () => {
+            const checked = clone.checked;
+            if (checked && infoParts.includes(id)) {
+                write('show-home-info', true);
+            }
+            write(id, checked);
+            sync();
+        });
+        wrap.append(clone, element('span', 'toggle-slider'));
+        row.append(element('span', '', label), wrap);
+        return row;
+    }
+
+    function textRow(label, id, placeholder) {
+        const row = element('label', 'widget-text-row');
+        const field = document.createElement('input');
+        field.type = 'text';
+        field.dataset.mirror = id;
+        field.placeholder = placeholder;
+        const event = id === 'site-title-input' ? 'input' : 'change';
+        field.addEventListener(event, () => {
+            if (event === 'input') write('show-home-title', true);
+            write(id, field.value, event);
+        });
+        field.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); field.blur(); }
+        });
+        row.append(element('span', '', label), field);
+        return row;
+    }
+
+    function sync() {
+        for (const root of [studio, panel]) {
+            if (!root || root.hidden) continue;
+            root.querySelectorAll('[data-option]').forEach(chip => {
+                const key = chip.dataset.option;
+                if (key === 'home-icon-grid-columns') chip.disabled = layout.gridLook === 'row' && byId('home-icon-grid-show-name').checked;
+                const current = OPTIONS[key] ? layout[key] : byId(key).value;
+                const pressed = chip.value === current;
+                chip.classList.toggle('is-active', pressed);
+                chip.setAttribute('aria-pressed', String(pressed));
+            });
+            root.querySelectorAll('[data-mirror]').forEach(clone => {
+                const id = clone.dataset.mirror;
+                const source = byId(id);
+                if (clone.type === 'checkbox') {
+                    const part = infoParts.includes(id);
+                    clone.checked = source.checked && (!part || byId('show-home-info').checked);
+                } else if (clone !== document.activeElement) clone.value = source.value;
+            });
+        }
+    }
+
+    function fill(root, kind) {
+        const config = CONFIG[kind];
+        if (config.text) root.append(textRow(...config.text));
+        if (kind === 'grid') {
+            root.append(element('p', 'widget-tip', '拖动图标可手动排序。横向卡片按可用宽度排列，需开启显示名称。'));
+        } else if (kind === 'layout') {
+            root.append(element('p', 'widget-tip', '选择整体排列会将悬浮的时钟和搜索框放回页面。窄屏时左右分栏自动上下排列。'));
+        }
+        for (const [label, key] of config.groups) root.append(group(label, key));
+        const toggles = element('div', 'widget-editor-toggles');
+        for (const toggle of config.toggles) toggles.append(toggleRow(...toggle));
+        root.append(toggles);
+        sync();
+    }
+
+    function mark(root, kind) {
+        root.querySelectorAll('[data-widget]').forEach(el => {
+            el.setAttribute('aria-pressed', String(el.dataset.widget === kind));
+        });
     }
 
     function close() {
         if (!panel) return;
+        if (panel.contains(document.activeElement)) document.activeElement.blur();
         panel.hidden = true;
-        currentAnchor?.classList.remove('is-widget-editing');
-        currentAnchor = null;
+        anchor?.classList.remove('is-widget-editing');
+        anchor = active = null;
+        mark(dock, null);
     }
 
-    function buildHead(title) {
-        const head = document.createElement('div');
-        head.className = 'widget-editor-head';
-        const strong = document.createElement('strong');
-        strong.textContent = title;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'widget-editor-close';
-        button.setAttribute('aria-label', '关闭');
-        const icon = document.createElement('i');
-        icon.className = 'ri-close-line';
-        icon.setAttribute('aria-hidden', 'true');
-        button.append(icon);
-        button.addEventListener('click', close);
-        head.append(strong, button);
-        return head;
+    function position() {
+        if (panel.hidden || editing() || !anchor) return;
+        const rect = anchor.getBoundingClientRect();
+        const { offsetWidth: width, offsetHeight: height } = panel;
+        const top = rect.bottom + height + 20 > innerHeight ? rect.top - height - 10 : rect.bottom + 10;
+        panel.style.left = Math.max(10, Math.min(rect.left + (rect.width - width) / 2, innerWidth - width - 10)) + 'px';
+        panel.style.top = Math.max(10, Math.min(top, innerHeight - height - 10)) + 'px';
     }
 
-    function buildGroup(labelText, node) {
-        if (!node) return null;
-        const group = document.createElement('div');
-        group.className = 'widget-editor-group';
-        const label = document.createElement('span');
-        label.className = 'widget-editor-label';
-        label.textContent = labelText;
-        group.append(label, node);
-        return group;
-    }
-
-    // 从设置页的真实 select 生成一排 chips
-    function chipsFromSelect(selectId) {
-        const select = document.getElementById(selectId);
-        if (!select) return null;
-        const wrap = document.createElement('div');
-        wrap.className = 'widget-chips';
-        [...select.options].forEach(option => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'widget-chip' + (option.value === select.value ? ' is-active' : '');
-            chip.textContent = option.textContent;
-            chip.addEventListener('click', () => {
-                select.value = option.value;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-                wrap.querySelectorAll('.widget-chip').forEach(el => el.classList.toggle('is-active', el === chip));
-            });
-            wrap.append(chip);
-        });
-        return wrap;
-    }
-
-    function toggleRow(labelText, inputId) {
-        const input = document.getElementById(inputId);
-        if (!input) return null;
-        const row = document.createElement('label');
-        row.className = 'widget-toggle-row';
-        const text = document.createElement('span');
-        text.textContent = labelText;
-        const switchWrap = document.createElement('span');
-        switchWrap.className = 'toggle-switch';
-        const clone = document.createElement('input');
-        clone.type = 'checkbox';
-        clone.checked = input.checked;
-        clone.addEventListener('change', () => {
-            input.checked = clone.checked;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        const slider = document.createElement('span');
-        slider.className = 'toggle-slider';
-        switchWrap.append(clone, slider);
-        row.append(text, switchWrap);
-        return row;
-    }
-
-    function textRow(labelText, inputId, placeholder) {
-        const input = document.getElementById(inputId);
-        if (!input) return null;
-        const row = document.createElement('label');
-        row.className = 'widget-text-row';
-        const text = document.createElement('span');
-        text.textContent = labelText;
-        const field = document.createElement('input');
-        field.type = 'text';
-        field.value = input.value;
-        field.placeholder = placeholder || '';
-        field.addEventListener('change', () => {
-            input.value = field.value;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        row.append(text, field);
-        return row;
-    }
-
-    function position(target) {
-        const rect = target.getBoundingClientRect();
-        panel.style.visibility = 'hidden';
-        panel.hidden = false;
-        const box = panel.getBoundingClientRect();
-        const left = Math.min(Math.max(10, rect.left + rect.width / 2 - box.width / 2), window.innerWidth - box.width - 10);
-        const below = rect.bottom + 10;
-        const above = rect.top - box.height - 10;
-        // 搜索框是首页的视觉中心，面板不要压住它：至少落在搜索框下沿之外
-        const searchBox = document.querySelector('.search-container');
-        const floor = searchBox ? searchBox.getBoundingClientRect().bottom + 12 : 0;
-        let top = below + box.height <= window.innerHeight - 10 ? below : Math.max(10, above);
-        if (floor && top < floor) top = floor;
-        top = Math.min(top, Math.max(10, window.innerHeight - box.height - 10));
-        panel.style.left = left + 'px';
-        panel.style.top = top + 'px';
-        panel.style.visibility = '';
-    }
-
-    function open(kind, target) {
+    function open(kind) {
+        if (kind === active) return close();
+        close();
+        active = kind;
         const config = CONFIG[kind];
-        if (!config) return;
-        const box = ensurePanel();
-        if (currentAnchor === target && !box.hidden) { close(); return; }
-        currentAnchor?.classList.remove('is-widget-editing');
-        currentAnchor = target;
-        target.classList.add('is-widget-editing');
-        box.replaceChildren();
-        box.append(buildHead(config.title));
-        (config.groups || []).forEach(group => {
-            const node = buildGroup(group.label, chipsFromSelect(group.select));
-            if (node) box.append(node);
-        });
-        if (config.text) {
-            config.text.forEach(([label, id, placeholder]) => {
-                const node = textRow(label, id, placeholder);
-                if (node) box.append(node);
-            });
+        anchor = config.target ? document.querySelector(config.target) : null;
+        anchor?.classList.add('is-widget-editing');
+        mark(dock, kind);
+        const head = element('div', 'widget-editor-head');
+        const dismiss = button('widget-editor-close', '', 'close', close);
+        dismiss.setAttribute('aria-label', '关闭组件设置');
+        head.append(element('strong', '', config.title), dismiss);
+        panel.setAttribute('aria-label', config.title + '设置');
+        panel.replaceChildren(head);
+        panel.style.removeProperty('left');
+        panel.style.removeProperty('top');
+        panel.hidden = false;
+        fill(panel, kind);
+        panel.scrollTop = 0;
+        position();
+    }
+
+    function toolbar(action) {
+        const bar = element('div', 'widget-tabs');
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', '选择首页组件');
+        for (const [kind, config] of Object.entries(CONFIG)) {
+            const tab = button('widget-tab', config.title, config.icon, () => action(kind));
+            tab.dataset.widget = kind;
+            tab.dataset.keywords = [config.title, ...config.groups.map(([name]) => name),
+                ...config.toggles.map(([name]) => name), ...(kind === 'grid' ? ['常用图标', '图标网格', '图标大小', '手动排序'] : [])].join('|');
+            tab.title = config.title;
+            tab.setAttribute('aria-label', config.title);
+            tab.setAttribute('aria-pressed', 'false');
+            bar.append(tab);
         }
-        if (config.toggles) {
-            const wrap = document.createElement('div');
-            wrap.className = 'widget-editor-toggles';
-            config.toggles.forEach(([label, id]) => {
-                const row = toggleRow(label, id);
-                if (row) wrap.append(row);
-            });
-            if (wrap.childElementCount) box.append(wrap);
-        }
-        position(target);
+        return bar;
+    }
+
+    function setEditing(value) {
+        close();
+        dock.hidden = !value;
+        document.querySelector('.home-header .search-container').inert = value;
+        if (value) dock.querySelector('button').focus({ preventScroll: true });
+        else byId('home-grid-edit')?.focus({ preventScroll: true });
     }
 
     function bind() {
-        const clock = document.getElementById('current-time');
-        const date = document.getElementById('current-date');
-        const weather = document.getElementById('weather-info');
-        [clock, date].forEach(el => {
-            if (!el) return;
-            el.classList.add('is-widget-editable');
-            el.addEventListener('click', event => {
-                event.stopPropagation();
-                open('clock', clock);
-            });
+        const reload = () => applyLayout(getSetting(storageKey, {}));
+        reload();
+        dock = element('div', 'widget-dock');
+        dock.hidden = true;
+        const done = button('widget-done', '完成', 'check', () => global.setHomeEditing(false));
+        done.setAttribute('aria-label', '完成编辑');
+        dock.append(toolbar(open), done);
+        panel = element('div', 'widget-editor');
+        panel.id = 'widget-editor';
+        panel.setAttribute('role', 'dialog');
+        panel.hidden = true;
+        document.body.append(dock, panel);
+
+        studio = byId('widget-studio');
+        const body = element('div', 'widget-studio-body');
+        function select(kind) {
+            selected = kind;
+            mark(studio, selected);
+            body.replaceChildren();
+            fill(body, selected);
+        }
+        studio.append(toolbar(select), body);
+        select(selected);
+        byId('edit-home-now').addEventListener('click', () => {
+            global.closeSettingsPanel();
+            if (document.body.classList.contains('navigation-open')) global.closeNavigation();
+            global.setHomeEditing(true);
+            if (selected !== 'layout') open(selected);
         });
-        if (weather) {
-            weather.classList.add('is-widget-editable');
-            weather.addEventListener('click', event => {
+
+        for (const kind of ['clock', 'date', 'weather', 'title', 'search', 'grid']) {
+            const target = document.querySelector(CONFIG[kind].target);
+            if (['clock', 'date', 'weather'].includes(kind)) target.classList.add('is-widget-editable');
+            // 搜索内容在编辑时 inert，外壳接收点击。图标本身仍由拖放、添加和移除处理。
+            const hit = kind === 'search' ? target.parentElement : target;
+            hit.addEventListener('click', event => {
+                if (!editing() && !target.classList.contains('is-widget-editable')) return;
+                if (kind === 'grid' && event.target !== target) return;
                 event.stopPropagation();
-                open('weather', weather);
+                event.preventDefault();
+                open(kind);
             });
         }
         document.addEventListener('pointerdown', event => {
-            if (!panel || panel.hidden) return;
-            if (panel.contains(event.target)) return;
-            if (currentAnchor?.contains(event.target)) return;
+            if (panel.hidden || panel.contains(event.target) || dock.contains(event.target)) return;
+            if (anchor?.contains(event.target) || (active === 'search' && anchor.parentElement.contains(event.target))) return;
             close();
         });
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && panel && !panel.hidden) close();
+            if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+            if (!panel.hidden) close();
+            else if (editing() && !byId('home-grid-add-panel')) global.setHomeEditing(false);
+            else if (editing()) document.querySelector('.home-grid-add-close')?.click();
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+        }, true);
+        document.addEventListener('lnp:settings-page', event => {
+            if (!event.detail.tab) return;
+            global.setHomeEditing(false);
+            close();
+            sync();
         });
-        window.addEventListener('resize', close);
-        document.addEventListener('scroll', close, true);
+        document.addEventListener('change', event => {
+            if (event.target.id && event.target.closest('#settings-box')) sync();
+        });
+        document.addEventListener('input', event => {
+            if (event.target.id === 'site-title-input') sync();
+        });
+        global.addEventListener('storage', event => {
+            if (event.key === 'lnp:settings' || !event.key) { reload(); sync(); }
+        });
+        global.addEventListener('navigation-config-applied', () => { reload(); sync(); });
+        global.addEventListener('resize', position);
+        global.addEventListener('scroll', position, { passive: true });
+        requestAnimationFrame(sync);
     }
 
+    global.homeWidgetEditor = { setEditing, openGrid: () => open('grid') };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
     else bind();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -53,6 +53,7 @@ function getNavigationItemKind(item) {
 }
 
 function openNavigation(kind = '') {
+    window.setHomeEditing?.(false);
     navigationKind = kind;
     // 视图标签可能被隐藏/改写顺序，打开面板时把激活项归位到对应内置标签（或全部）
     window.resetViewTabState?.(kind);

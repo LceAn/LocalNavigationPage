@@ -3353,7 +3353,7 @@ body.animations-off .minimal-wave { opacity: .72; }
 .dark-mode .home-icon-name { text-shadow: none; color: var(--text-secondary); }
 /* 极简模式只看时钟，网格收起 */
 body.minimal-mode .home-icon-grid,
-body.home-search-hidden .home-icon-grid { display: none; }
+.home-icon-grid[hidden] { display: none; }
 
 /* 图标网格的首字母底色：与卡片缩略图同一套色板，没有 favicon 也不至于一片白 */
 .home-icon-tile.tile-hue-268 { background: linear-gradient(135deg, oklch(78% 0.11 268), oklch(66% 0.14 290)); color: oklch(36% 0.12 268); }

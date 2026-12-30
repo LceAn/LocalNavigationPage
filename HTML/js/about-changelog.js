@@ -1,6 +1,16 @@
 /* about-changelog.js — 关于页的更新记录（由 scripts/build-about-changelog.mjs 从 docs/CHANGELOG.md 生成，不要手改） */
 window.ABOUT_CHANGELOG = [
     {
+        "version": "1.98.0",
+        "date": "2026-12-30",
+        "title": "首页组件布局与快捷访问卡片",
+        "items": [
+            "首页铅笔和空白处右键菜单进入同一编辑模式。可直接选择标题、时间、日期、天气或搜索框，也能从底栏恢复隐藏的组件。",
+            "设置 → 界面 → 首页组件提供四种整体排列、三种信息条布局和独立的组件样式。图标网格可以单独显示，支持圆形图标和横向卡片。",
+            "线路菜单独立固定在卡片左上角。Logo 垂直居中，设备名随标题排列，窄屏上的多条线路放在底部横向滚动。列表和磁贴也统一了操作区位置。"
+        ]
+    },
+    {
         "version": "1.97.1",
         "date": "2026-12-30",
         "title": "跨设备选路与离线恢复",
@@ -87,21 +97,6 @@ window.ABOUT_CHANGELOG = [
             "设置 → 首页组件 → 首页图标网格：可关闭，或切换 8 / 12 / 16 / 24 / 全部",
             "图标复用卡片的 favicon 链路（自定义图片 → 服务自身 logo → 首字母兜底）",
             "极简模式下自动收起；抽屉里的完整卡片视图不受影响"
-        ]
-    },
-    {
-        "version": "1.92.0",
-        "date": "2026-12-09",
-        "title": "npm run release 一键发版",
-        "items": [
-            "新增 npm run release：校验 → 测试 → validate → 打 tag → 推送 → 建 GitHub Release 一次完成",
-            "前置检查：必须在 main、工作区干净、tag 不存在（防止半途状态）",
-            "Release 正文自动从 docs/CHANGELOG.md 生成，标题统一 vX.Y.Z · 主题（去 emoji）",
-            "--since vX.Y.Z 汇总跨多个版本的发布说明（这次 1.78 → 1.91 就是这种场景）",
-            "--dry-run 只预览不推送；--skip-tests 跳过测试只跑 validate",
-            "token 优先读 GH_TOKEN / GITHUB_TOKEN，否则从 git credential fill 取",
-            "推送失败自动重试 3 次（用 HTTP/1.1 绕过偶发 TLS 握手问题）",
-            "新增 6 项测试，总 395 项"
         ]
     }
 ];

@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.97.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.98.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-413-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-419-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -242,6 +242,10 @@ Settings → Page Layout → Shortcut Panel → Open mode: **new tab** (default)
 
 ## Core Features
 
+### Edit the Home Page
+
+Use the pencil on the icon grid, right-click a blank area, or go to **Settings → Interface → Home widgets**. Select a visible widget or use the edit bar to restore a hidden one. Choose a centered, left-aligned, search-first or split layout. Choosing a preset returns floating clocks and search bars to the page. Split layouts stack on small screens. These display preferences are saved in the current browser.
+
 ### Settings at a Glance
 
 Settings are organized into four areas.
@@ -329,7 +333,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 413 unit tests
+npm test               # 419 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

@@ -50,6 +50,9 @@ function initSettingsSearch({ activate, reveal }) {
                 const fields = [...section.querySelectorAll('.option-header span, .data-action-btn span, label[for], .option-item [aria-label], .theme-option')]
                     .map(el => ({ name: (el.getAttribute('aria-label') || el.textContent).trim(), target: el.closest('.option-item, .data-action-btn') || el }))
                     .filter(field => field.name && field.name.length < 56);
+                for (const tabButton of section.querySelectorAll('.widget-tab[data-keywords]')) {
+                    for (const name of tabButton.dataset.keywords.split('|')) fields.push({ name, target: tabButton });
+                }
                 index.push({ title, path: label, icon, tab, section, fields, text: aliases[section.dataset.sectionId] || '' });
             }
         }
@@ -124,6 +127,7 @@ function initSettingsSearch({ activate, reveal }) {
             reveal(row || document.getElementById('links-group-filter'));
         } else {
             activate(hit.tab);
+            if (hit.field?.target.dataset?.widget) hit.field.target.click();
             reveal(hit.field?.target || hit.section || document.getElementById('tab-' + hit.tab));
         }
     }

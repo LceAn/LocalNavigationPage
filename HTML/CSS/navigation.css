@@ -197,7 +197,7 @@ body.dark-mode #navigation-view .nav-category-count { background: rgb(var(--prim
     #navigation-view .nav-category-header { padding-bottom: 8px; margin-bottom: 9px; }
     #navigation-view .nav-category-title { font-size: 12.5px; }
 }
-#navigation-view .navigation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+#navigation-view .navigation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 322px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 #navigation-view .navigation-grid > li { position: relative; min-width: 0; list-style: none; }
 #navigation-view .link-card {
     display: flex;
@@ -265,14 +265,9 @@ body.home-density-compact #navigation-view .catalog-resource { min-height: 80px;
 body.home-density-ultra #navigation-view .catalog-resource { min-height: 72px; }
 body.home-density-spacious #navigation-view .catalog-resource { min-height: 112px; }
 body.home-density-compact #navigation-view { --shortcut-height: 94px; --shortcut-main-height: 54px; --shortcut-card-padding: 10px 12px 6px; --shortcut-routes-padding: 2px 10px 8px; --shortcut-pad-left: 12px; --shortcut-pad-bottom: 5px; }
-body.home-density-compact #navigation-view .thumb-col { gap: 3px; }
 body.home-density-compact #navigation-view .thumb-col .link-card-thumbnail { width: 32px; height: 32px; flex-basis: 32px; }
-body.home-density-compact #navigation-view .thumb-col .device-chip { padding: 2px 5px; font-size: 9px; }
 body.home-density-ultra #navigation-view { --shortcut-height: 84px; --shortcut-main-height: 48px; --shortcut-card-padding: 8px 10px 4px; --shortcut-routes-padding: 1px 8px 6px; --shortcut-pad-left: 10px; --shortcut-pad-bottom: 4px; }
-body.home-density-ultra #navigation-view .thumb-col { gap: 2px; }
 body.home-density-ultra #navigation-view .thumb-col .link-card-thumbnail { width: 30px; height: 30px; flex-basis: 30px; }
-body.home-density-ultra #navigation-view .route-settings-button { height: 15px; font-size: 12px; }
-body.home-density-ultra #navigation-view .thumb-col .device-chip { padding: 2px 5px; font-size: 9px; }
 body.home-density-spacious #navigation-view { --shortcut-height: 148px; --shortcut-main-height: 98px; --shortcut-card-padding: 20px 18px 12px; --shortcut-routes-padding: 5px 16px 16px; --shortcut-pad-left: 18px; --shortcut-pad-bottom: 10px; }
 @media (max-width: 768px) {
     .liquid-home > .container { padding: 34svh 16px 80px; }
@@ -280,12 +275,12 @@ body.home-density-spacious #navigation-view { --shortcut-height: 148px; --shortc
     #navigation-view { margin-top: 24px; }
     .navigation-shell { padding: 20px 16px; border-radius: 24px; }
     .navigation-toolbar { gap: 10px; }
-    .navigation-find { flex-basis: 100%; }
+    .navigation-find { flex: 1; min-width: 0; }
     .navigation-select { flex: 1; gap: 6px; }
     .navigation-select select { width: 100%; max-width: none; min-width: 0; }
-    #navigation-view .view-tabs { gap: 2px; flex-wrap: nowrap; overflow-x: auto; margin: 16px 0; }
+    #navigation-view .view-tabs { gap: 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 12px 0; padding-bottom: 10px; }
     #navigation-view .view-tab { min-width: 0; padding: 7px 10px; white-space: nowrap; flex: 0 0 auto; font-size: 11px; }
-    #navigation-view .navigation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    #navigation-view .navigation-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 9px; }
     #navigation-view .link-card { min-height: 104px; padding: 18px 11px; gap: 9px; border-radius: 15px; }
     #navigation-view .link-card-thumbnail { width: 30px; height: 30px; flex-basis: 30px; font-size: 17px; border-radius: 10px; }
     #navigation-view .link-card-title { font-size: 12px; }
@@ -943,13 +938,13 @@ body.liquid-home.navigation-open .search-button.icon-failed .search-button-text 
    主体在左，链路竖栏在右（默认可见 3 个、可上下滚动）。 */
 #navigation-view .shortcut-card { --desc-h: 32px; --shortcut-pad-left: 14px; --shortcut-pad-bottom: 7px; position: relative; display: flex; flex-direction: row; align-items: stretch; height: var(--shortcut-height, 112px); box-sizing: border-box; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--glass-card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 14px -10px rgb(40 73 122 / .2); transition: transform .2s, background .2s, box-shadow .2s; }
 #navigation-view .shortcut-card:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--glass-card) 80%, white 8%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 12px 20px -16px rgb(35 70 125 / .45); }
-#navigation-view .shortcut-card > .link-card { position: relative; align-items: flex-start; flex: 1 1 auto; min-width: 0; height: 100%; min-height: 0; padding: var(--shortcut-card-padding, 14px 14px 8px); border: 0; background: transparent; border-radius: inherit; box-shadow: none; }
+#navigation-view .shortcut-card > .link-card { position: relative; align-items: center; flex: 1 1 auto; min-width: 0; height: 100%; min-height: 0; padding: 8px 12px 8px 17px; border: 0; background: transparent; border-radius: inherit; box-shadow: none; }
 #navigation-view .shortcut-card > .link-card:hover { transform: none; background: transparent; box-shadow: none; }
 #navigation-view .shortcut-card .link-card-thumbnail { overflow: hidden; }
 #navigation-view .shortcut-card .link-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 一句话说明：固定高度裁剪 + 底部渐隐；放不下的文字在悬停时缓慢滚动展示 */
 #navigation-view .link-card-desc {
-    height: var(--desc-h);
+    max-height: var(--desc-h);
     margin: 3px 0 0;
     color: var(--text-tertiary);
     font-size: 11px;
@@ -972,19 +967,18 @@ body.panel-layout-list #navigation-view .link-card-desc { height: 15px; --desc-h
 body.panel-layout-tiles #navigation-view .link-card-desc { display: none; }
 body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
 
-/* 左列：⋯（左上角）+ 图标 + 主机标识；整列贴卡片顶部，让 ⋯ 落在真正的左上角 */
-#navigation-view .thumb-col { flex: 0 0 auto; align-self: flex-start; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+/* 左栏的图标与文字分别居中，设备徽章只占文字列。 */
+#navigation-view .thumb-col { flex: none; display: flex; align-items: center; justify-content: center; }
 #navigation-view .thumb-col .link-card-thumbnail { width: 40px; height: 40px; flex-basis: 40px; }
-/* 主机标识：从最左侧（logo 正下方）开始，沿卡片底部横向铺开；
-   绝对定位让它不受 40px 图标列宽度限制，也不再挤在名称/描述下面 */
-#navigation-view .thumb-col .device-chip {
-    position: absolute;
-    left: var(--shortcut-pad-left, 14px);
-    bottom: var(--shortcut-pad-bottom, 7px);
-    width: max-content;
-    max-width: calc(100% - var(--shortcut-pad-left, 14px) - 12px);
-    margin: 0;
-}
+#navigation-view .shortcut-card .link-card-content { display: flex; flex-direction: column; align-items: stretch; }
+#navigation-view .shortcut-card .device-chip { margin-top: 6px; align-self: flex-start; max-width: 100%; }
+body:is(.home-density-compact,.home-density-ultra) #navigation-view .shortcut-card { --desc-h: 16px; }
+body:is(.home-density-compact,.home-density-ultra) #navigation-view .shortcut-card .device-chip { padding: 2px 6px; margin-top: 4px; }
+body.panel-layout-cards #navigation-view .navigation-grid > li > .link-card { min-height: var(--shortcut-height, 112px); }
+body.panel-layout-cards #navigation-view .link-card-title { font-size: 14px; font-weight: 600; }
+body.panel-layout-cards #navigation-view .route-scroll { justify-content: safe center; }
+body.panel-layout-cards #navigation-view .route-chip { padding-block: 2px; }
+body.panel-layout-cards #navigation-view .link-card:has(.link-card-open, .ai-board-button) { padding-right: 40px; }
 
 /* 链路竖栏：右侧一列只放线路按钮，默认露出约 3 个，可上下滚动挑选；
    探测延迟最低的线路自动排到最上面。 */
@@ -1039,8 +1033,25 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
 .url-state[data-state="checking"] { background: #7c9cce; animation: route-checking 1s ease-in-out infinite; }
 .url-state[data-state="off"], .url-state[data-state="unsupported"] { background: transparent; border: 1px solid #9daabd; }
 @keyframes route-checking { 50% { opacity: .35; } }
-/* 「更多」按钮：卡片左上角（图标列顶部），整列宽的热区不容易点偏 */
-#navigation-view .route-settings-button { position: static; align-self: stretch; flex: 0 0 auto; display: grid; place-items: center; width: auto; min-width: 24px; height: 24px; padding: 0 2px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font-size: 16px; cursor: pointer; opacity: .72; }
+/* 菜单以整个卡片为定位容器，不参与图标和标题的排版。 */
+#navigation-view .route-settings-button {
+    position: absolute;
+    inset: 2px auto auto 2px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 23px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: .76;
+}
 #navigation-view .route-settings-button:hover, #navigation-view .route-settings-button[aria-expanded="true"] { opacity: 1; color: var(--primary-color); background: var(--primary-light); }
 
 /* AI 卡片右上角的模型看板按钮：贴主体内容右上角；探测到模型后带数量徽标 */
@@ -1073,13 +1084,14 @@ body.liquid-home .route-popover .icon-button { width: 25px; height: 25px; font-s
 .route-popover-footer button:hover { background: var(--primary-light); }
 .route-popover-footer button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 768px) {
-    #navigation-view .shortcut-card { height: 112px; border-radius: 15px; --shortcut-pad-left: 11px; --shortcut-pad-bottom: 7px; }
-    #navigation-view .shortcut-card > .link-card { padding: 12px 11px 8px; gap: 9px; }
+    #navigation-view .shortcut-card { flex-direction: column; height: calc(var(--shortcut-height, 112px) + 28px); border-radius: 15px; }
+    #navigation-view .shortcut-card > .link-card { padding: 6px 12px 6px 17px; gap: 12px; }
     /* 窄屏放不下右栏：链路改回底部单行横滑，仍保持固定高度 */
-    #navigation-view .route-chips { flex-direction: row; align-items: center; width: auto; gap: 4px; padding: var(--shortcut-routes-padding, 3px 9px 9px); border-left: 0; border-top: 1px solid var(--glass-line); }
+    #navigation-view .route-chips { flex-direction: row; align-items: center; width: auto; gap: 4px; padding: 6px 10px; border-left: 0; border-top: 1px solid var(--glass-line); }
     #navigation-view .route-scroll { flex-direction: row; overflow-y: hidden; overflow-x: auto; scrollbar-width: none; }
     #navigation-view .route-scroll::-webkit-scrollbar { height: 3px; }
-    #navigation-view .route-chip { padding: 4px 5px; font-size: 9px; min-height: 0; flex: 0 0 auto; }
+    body.panel-layout-cards #navigation-view .route-scroll { justify-content: flex-start; }
+    #navigation-view .route-chip { padding: 4px 7px; font-size: 10px; min-height: 26px; flex: 0 0 auto; }
     /* 窄屏底部一行放不下换行，恢复单行截断（悬浮可看全名） */
     #navigation-view .route-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #navigation-view .ai-board-button { top: 4px; right: 4px; width: 30px; height: 30px; font-size: 17px; }
@@ -1735,7 +1747,7 @@ body.panel-layout-list #navigation-view .navigation-grid {
 body.panel-layout-list #navigation-view .shortcut-card {
     flex-direction: row;
     align-items: center;
-    height: auto;
+    height: 62px;
     padding: 3px 6px 3px 3px;
     border-radius: 13px;
 }
@@ -1773,15 +1785,13 @@ body.panel-layout-list #navigation-view .route-scroll { flex-direction: row; ove
 /* 列表里只留默认线路，其余地址收进 ⋯ 菜单，避免一行塞三四个徽章被截断 */
 body.panel-layout-list #navigation-view .route-chips .route-chip:not(.is-default) { display: none; }
 body.panel-layout-list #navigation-view .route-chip { padding: 4px 7px; font-size: 9.5px; min-height: 0; flex: 0 0 auto; }
-/* 列表行矮：左列横排（⋯ + 图标），主机标识收进 ⋯ 菜单不占行高 */
-body.panel-layout-list #navigation-view .thumb-col { flex-direction: row; align-items: center; gap: 8px; }
-body.panel-layout-list #navigation-view .route-settings-button {
-    align-self: center;
-    width: 28px;
-    height: 28px;
-    font-size: 16px;
-}
-body.panel-layout-list #navigation-view .thumb-col .device-chip { display: none; }
+body.panel-layout-list #navigation-view .shortcut-card > .link-card { padding: 8px 10px 8px 29px; }
+body.panel-layout-list #navigation-view .thumb-col .link-card-thumbnail { width: 30px; height: 30px; flex-basis: 30px; }
+body.panel-layout-list #navigation-view .link-card-content .device-chip { display: none; }
+body.panel-layout-list #navigation-view .link-card:has(.ai-board-button, .link-card-open) { padding-right: 65px; }
+body.panel-layout-list #navigation-view .shortcut-card .link-card-open,
+body.panel-layout-list #navigation-view .ai-board-button { top: 50%; transform: translateY(-50%); width: 25px; height: 25px; }
+body.panel-layout-list #navigation-view .link-card:has(.ai-board-button) .link-card-open { right: 35px; }
 body.panel-layout-list #navigation-view .navigation-grid > li > .link-card {
     min-height: 50px;
     padding: 9px 12px;
@@ -1799,33 +1809,21 @@ body.panel-layout-tiles #navigation-view .shortcut-card {
     min-height: 0;
     border-radius: 16px;
 }
-body.panel-layout-tiles #navigation-view .route-chips { flex-direction: row; justify-content: center; width: auto; padding: 0 10px 10px; border-left: 0; }
-body.panel-layout-tiles #navigation-view .route-scroll { flex-direction: row; justify-content: center; overflow: hidden; }
-body.panel-layout-tiles #navigation-view .route-chips .route-chip { display: none; }
-body.panel-layout-tiles #navigation-view .route-settings-button {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 26px;
-    height: 26px;
-    font-size: 15px;
-    opacity: .55;
-}
-/* 磁贴里主机标识回到文档流，居中显示在图标下方 */
-body.panel-layout-tiles #navigation-view .thumb-col .device-chip {
-    position: static;
-    width: auto;
-    max-width: 100%;
-    margin-top: 4px;
-}
+body.panel-layout-tiles #navigation-view .route-chips { display: none; }
+body.panel-layout-tiles #navigation-view .shortcut-card .device-chip { align-self: center; }
+body.panel-layout-tiles #navigation-view .shortcut-card { height: 100%; }
+body.panel-layout-tiles #navigation-view .link-card-title { min-height: 31px; }
+body.panel-layout-tiles #navigation-view .link-card-open,
+body.panel-layout-tiles #navigation-view .ai-board-button { top: 3px; right: 3px; width: 23px; height: 23px; border-radius: 8px; }
+body.panel-layout-tiles #navigation-view .link-card:has(.ai-board-button) .link-card-open { top: 31px; }
 body.panel-layout-tiles #navigation-view .shortcut-card > .link-card {
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
     text-align: center;
     gap: 8px;
-    min-height: 108px;
-    padding: 16px 8px 13px;
+    min-height: 149px;
+    padding: 23px 8px 13px;
 }
 body.panel-layout-tiles #navigation-view .link-card-thumbnail {
     width: 42px;
@@ -1886,13 +1884,13 @@ body.liquid-home.panel-surface-plain .navigation-shell {
 
 @media (max-width: 480px) {
     body.panel-layout-tiles #navigation-view .navigation-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr));
         gap: 8px;
     }
     body.panel-layout-tiles #navigation-view .shortcut-card > .link-card,
     body.panel-layout-tiles #navigation-view .navigation-grid > li > .link-card {
-        min-height: 96px;
-        padding: 12px 6px 10px;
+        min-height: 149px;
+        padding: 24px 6px 10px;
     }
 }
 
@@ -2036,7 +2034,7 @@ body.minimal-mode[data-min-bg="aurora"]::before {
 /* 触摸设备：卡片上的详情/菜单按钮再放大一档，手指也能稳点中 */
 @media (pointer: coarse) {
     #navigation-view .ai-board-button { width: 34px; height: 34px; font-size: 19px; }
-    #navigation-view .route-settings-button { min-width: 30px; height: 30px; font-size: 18px; }
+    #navigation-view .route-settings-button { width: 27px; height: 25px; font-size: 18px; }
 }
 
 /* 视图标签上的数量：不单独占一行统计条（v1.79） */
@@ -2182,13 +2180,11 @@ body.minimal-mode[data-min-bg="aurora"]::before {
     transition: max-width .18s ease, opacity .15s ease;
 }
 #navigation-view .link-card-open:hover {
-    width: 62px;
-    gap: 3px;
     opacity: 1;
     background: color-mix(in srgb, var(--primary-color) 14%, transparent);
     border-color: color-mix(in srgb, var(--primary-color) 42%, transparent);
 }
-#navigation-view .link-card-open:hover span { max-width: 34px; opacity: 1; }
+body.panel-layout-cards #navigation-view .link-card:not(:has(.ai-board-button)) .link-card-open { top: 6px; }
 #navigation-view .link-card:hover .link-card-open { opacity: 1; }
 
 /* 长列表滚动优化（v1.90）：视口外的卡片跳过渲染与合成，

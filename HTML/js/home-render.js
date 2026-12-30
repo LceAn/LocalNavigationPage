@@ -479,7 +479,7 @@ function createHomeLinkElement(link, preferredType = '') {
     if (Array.isArray(link.members) && link.members.length > 1) {
         linkCard.dataset.memberIds = link.members.map(member => member.ID).join(',');
     }
-    // 左列：⋯ 按钮（左上角）+ 服务图标 + 主机标识；右侧竖栏只放线路按钮
+    // 图标列只负责 Logo，始终在主体中垂直居中。
     const thumbCol = document.createElement('div');
     thumbCol.className = 'thumb-col';
     const thumbnail = document.createElement('div');
@@ -615,8 +615,7 @@ function createHomeLinkElement(link, preferredType = '') {
     routeScroll.className = 'route-scroll';
     routeScroll.setAttribute('aria-label', `${link.name} 的访问地址`);
 
-    // 「更多」按钮放在卡片左上角（图标列顶部）：主机标识回到左侧，
-    // 线路竖栏整列让给地址按钮，右上角也不再有任何元素压着线路列表
+    // 线路菜单相对整张卡片定位，独立于链接的点击区。
     if (safeUrls.length) {
         shell.classList.add('has-route-options');
         const options = document.createElement('button');
@@ -639,7 +638,7 @@ function createHomeLinkElement(link, preferredType = '') {
             event.stopPropagation();
             openRoutePopover(link, options);
         });
-        thumbCol.prepend(options);
+        shell.prepend(options);
     }
 
     // AI 入口：主体右上角的「模型看板」按钮（点击卡片本体仍打开聊天界面）
@@ -707,7 +706,7 @@ function createHomeLinkElement(link, preferredType = '') {
         routeScroll.append(chip);
     });
     routes.append(routeScroll);
-    // 主机：显示在卡片最左侧、logo 下方，沿底部横向铺开，不再挤在名称/描述下面。
+    // 主机标识和标题、说明共用文本列。
     // 显示主机表里的名称（可改），悬浮提示里带上自动登记的主机名。
     // 多设备合并时显示「N 台设备」，悬浮列出设备名，右键可切换设备打开。
     const members = Array.isArray(link.members) && link.members.length > 1 ? link.members : null;
@@ -733,7 +732,7 @@ function createHomeLinkElement(link, preferredType = '') {
         name.className = 'device-chip-name';
         name.textContent = (names.length || members.length) + ' 台设备';
         device.append(icon, name, multiDot);
-        thumbCol.append(device);
+        content.append(device);
     } else if (hostName) {
         const device = document.createElement('span');
         device.className = 'device-chip';
@@ -752,7 +751,7 @@ function createHomeLinkElement(link, preferredType = '') {
         name.className = 'device-chip-name';
         name.textContent = hostName;
         device.append(icon, name, dot);
-        thumbCol.append(device);
+        content.append(device);
     }
     shell.append(routes);
     listItem.append(shell);

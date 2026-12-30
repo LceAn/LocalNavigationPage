@@ -40,6 +40,7 @@
 
     function save(patch) {
         if (typeof saveHomeFeatureSettings === 'function') saveHomeFeatureSettings(patch);
+        syncControls();
     }
 
     function visitCounts() {
@@ -358,7 +359,11 @@
             button.append(label);
             button.addEventListener('click', event => {
                 // 编辑态下点图标不跳转，避免误触
-                if (editing) { event.preventDefault(); return; }
+                if (editing) {
+                    event.preventDefault();
+                    global.homeWidgetEditor?.openGrid();
+                    return;
+                }
                 openItem(item, button);
             });
             button.addEventListener('contextmenu', event => {
@@ -408,21 +413,23 @@
         const label = document.createElement('span');
         label.textContent = editing ? '完成' : '';
         button.append(icon, label);
-        button.title = editing ? '完成编辑' : '编辑图标（拖拽排序 / 移除 / 添加）';
+        button.title = editing ? '完成编辑' : '编辑首页（组件与图标）';
         button.setAttribute('aria-label', button.title);
         button.classList.toggle('is-done', editing);
-        button.onclick = () => {
-            editing = !editing;
-            if (!editing) closeAddPanel();
-            render();
-        };
+        button.onclick = () => setEditing(!editing);
+    }
+
+    function setEditing(value) {
+        if (editing === Boolean(value)) return;
+        editing = Boolean(value);
+        document.body.classList.toggle('home-editing', editing);
+        if (!editing) closeAddPanel();
+        render();
+        global.homeWidgetEditor?.setEditing(editing);
     }
 
     function enterEdit() {
-        if (editing) return;
-        editing = true;
-        render();
-        ensureToolbar();
+        setEditing(true);
     }
 
     function bindSettings() {
@@ -482,12 +489,17 @@
         // 首页空白处右键：接管浏览器菜单，给网格自己的操作
         document.addEventListener('contextmenu', event => {
             if (document.body.classList.contains('navigation-open')) return;
-            if (event.target.closest('input, textarea, select, .link-card, .home-icon, .home-context-menu, .ctx-menu, #navigation-view, #settings-container, .resource-dialog, .widget-editor, dialog')) return;
+            if (event.target.closest('input, textarea, select, .link-card, .home-icon, .home-context-menu, .ctx-menu, #navigation-view, #settings-container, .resource-dialog, .widget-editor, .widget-dock, dialog')) return;
             event.preventDefault();
             const items = getNavigationItems();
             global.showContextMenu?.([
-                { label: '添加图标', icon: 'ri-add-line', onClick: () => { enterEdit(); openAddPanel(items, readSettings()); } },
-                { label: '编辑图标网格', icon: 'ri-edit-line', onClick: enterEdit },
+                { label: '添加图标', icon: 'ri-add-line', onClick: () => {
+                    if (!readSettings().show) save({ showIconGrid: true });
+                    enterEdit();
+                    render();
+                    openAddPanel(items, readSettings());
+                } },
+                { label: '编辑首页布局', icon: 'ri-edit-line', onClick: enterEdit },
                 { separator: true },
                 { label: '打开设置', icon: 'ri-settings-3-line', onClick: () => document.getElementById('open-settings')?.click() },
                 { label: '刷新页面', icon: 'ri-refresh-line', onClick: () => global.location.reload() }
@@ -496,6 +508,7 @@
     }
 
     global.renderHomeIconGrid = render;
+    global.setHomeEditing = setEditing;
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
