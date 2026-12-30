@@ -14,32 +14,77 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.98.0">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.98.0">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.98.0">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.99.0">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.99.0">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.99.0">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/settings-panel.css?v=1.98.0">
-    <link rel="stylesheet" href="CSS/home-customization.css?v=1.98.0">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/settings-panel.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/home-customization.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/home-scene.css?v=1.99.0">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
     <link rel="preconnect" href="https://www.google.com">
     <link rel="dns-prefetch" href="https://www.google.com">
-    <meta name="theme-color" content="#5D5FEF">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F172A">
-    <link rel="manifest" href="manifest.webmanifest?v=1.98.0">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235D5FEF'/%3E%3Cstop offset='1' stop-color='%23FF7D51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 68V32h8l16 24V32h8v36h-8L38 44v24z' fill='white'/%3E%3C/svg%3E">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101d32">
+    <meta name="theme-color" content="#e5f1ff">
+    <link rel="manifest" href="manifest.webmanifest?v=1.99.0">
+    <link rel="icon" type="image/svg+xml" href="assets/compass.svg">
+    <link rel="apple-touch-icon" href="assets/compass.svg">
 </head>
 
 <body class="liquid-home">
+    <!-- 背景只有矢量曲面，颜色跟随界面模式；保持中央的文字区通透。 -->
+    <svg class="tide-landscape" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="tide-silk" x2="0.2" y2="1">
+                <stop stop-color="var(--tide-shine)" stop-opacity=".92"/>
+                <stop offset=".12" stop-color="var(--tide-ice)" stop-opacity=".72"/>
+                <stop offset=".65" stop-color="var(--tide-blue)" stop-opacity=".54"/>
+                <stop offset="1" stop-color="var(--tide-sea)" stop-opacity=".36"/>
+            </linearGradient>
+            <linearGradient id="tide-surf" x1="0" y1=".35" x2=".94" y2=".61">
+                <stop stop-color="var(--tide-deep)" stop-opacity=".66"/>
+                <stop offset=".26" stop-color="var(--tide-blue)" stop-opacity=".28"/>
+                <stop offset=".53" stop-color="var(--tide-ice)" stop-opacity=".25"/>
+                <stop offset=".8" stop-color="var(--tide-shine)" stop-opacity=".86"/>
+                <stop offset="1" stop-color="var(--tide-sea)" stop-opacity=".75"/>
+            </linearGradient>
+            <linearGradient id="tide-fold" x1=".85" y1="0" x2=".35" y2="1">
+                <stop stop-color="var(--tide-shine)"/>
+                <stop offset=".2" stop-color="var(--tide-sea)" stop-opacity=".43"/>
+                <stop offset=".65" stop-color="var(--tide-blue)" stop-opacity=".65"/>
+                <stop offset="1" stop-color="var(--tide-deep)" stop-opacity=".9"/>
+            </linearGradient>
+            <linearGradient id="tide-light" x1="0" y1=".1" x2="1" y2=".9">
+                <stop stop-color="var(--tide-shine)" stop-opacity=".04"/>
+                <stop offset=".34" stop-color="var(--tide-shine)" stop-opacity=".87"/>
+                <stop offset=".66" stop-color="var(--tide-shine)" stop-opacity=".14"/>
+                <stop offset="1" stop-color="var(--tide-shine)" stop-opacity=".95"/>
+            </linearGradient>
+            <radialGradient id="tide-halo" cx=".4" cy=".5" r=".52">
+                <stop stop-color="var(--tide-shine)" stop-opacity=".92"/>
+                <stop offset="1" stop-color="var(--tide-shine)" stop-opacity="0"/>
+            </radialGradient>
+        </defs>
+        <g stroke="url(#tide-light)" stroke-width="1.4">
+            <path fill="url(#tide-silk)" opacity=".43" d="M-60 240C240 215 236 688 722 708S1407 334 1670 275V1100H-60Z"/>
+            <path fill="url(#tide-surf)" opacity=".65" d="M-60 397C222 432 357 842 1008 772S1448 367 1680 246V1100H-60Z"/>
+            <path fill="url(#tide-silk)" opacity=".88" d="M-60 465C344 688 388 916 979 807S1400 499 1660 263V1100H-60Z"/>
+            <path fill="url(#tide-fold)" opacity=".75" d="M-80 1017C338 735 720 964 1131 756S1438 477 1660 420V1100H-80Z"/>
+            <path fill="url(#tide-surf)" d="M-60 523C302 652 410 989 1131 820S1439 658 1670 580V1100H-60Z"/>
+            <path fill="url(#tide-silk)" d="M-60 720C250 638 495 963 975 916S1389 681 1660 685V1100H-60Z"/>
+            <path fill="url(#tide-fold)" opacity=".62" d="M-60 763C269 536 517 1117 1072 932S1476 750 1660 777V1100H-60Z"/>
+        </g>
+        <ellipse cx="692" cy="588" rx="850" ry="390" fill="url(#tide-halo)" opacity=".62"/>
+    </svg>
     <div id="weather-atmosphere" data-weather="none" data-cold="false" data-daypart="day" aria-hidden="true">
         <div class="weather-night"></div>
         <div class="weather-stars"></div>
@@ -177,7 +222,7 @@
                 <span class="datetime-chip" id="current-time">00:00</span>
                 <span class="datetime-chip" id="current-date">2024年1月1日</span>
                 <span class="datetime-chip" id="weather-info">
-                    <i class="ri-cloud-line"></i>
+                    <i id="weather-glyph" class="ri-cloud-line" aria-hidden="true"></i>
                     <span id="weather-text">加载中…</span>
                 </span>
                 <span class="datetime-chip" id="weather-locations" style="display: none;">
@@ -191,8 +236,8 @@
         <div class="search-container-wrapper">
             <!-- 搜索框和按钮 -->
             <div class="search-container">
-                <span class="search-mode-badge" aria-hidden="true">筛选快捷方式</span>
-                <input type="text" id="search-input" placeholder="输入搜索词，/引擎名 可指定引擎" aria-label="网页搜索" autocomplete="off">
+                <i class="ri-search-line search-leading" aria-hidden="true"></i>
+                <input type="text" id="search-input" placeholder="搜索网页，或用 / 切换引擎" aria-label="网页搜索" autocomplete="off">
                 <div class="search-buttons">
                     <button class="search-button" data-engine="百度">百度</button>
                     <button class="search-button" data-engine="Google">谷歌</button>
@@ -201,6 +246,10 @@
             </div>
         </div>
 
+        <label class="navigation-find">
+            <i class="ri-search-line" aria-hidden="true"></i>
+            <input id="navigation-search" type="search" placeholder="查找快捷方式" aria-label="查找快捷方式" autocomplete="off" aria-controls="link-container">
+        </label>
     </div>
 
     <!-- 首页图标网格（v1.93）：常用入口直接铺在首页，不用每次都开抽屉 -->
@@ -212,13 +261,21 @@
     <section id="navigation-view" aria-label="快捷方式" hidden>
         <div class="navigation-shell">
             <div class="navigation-toolbar">
-                <label class="navigation-find"><i class="ri-search-line" aria-hidden="true"></i><input id="navigation-search" type="search" placeholder="查找快捷方式" aria-label="查找快捷方式" autocomplete="off"></label>
-                <label class="navigation-select">默认线路<select id="network-mode"><option value="auto">自动 · 最低延迟</option><option value="local">局域网优先</option><option value="tunnel">内网穿透优先</option><option value="remote">公网优先</option></select></label>
-                <button id="navigation-open-settings" class="navigation-icon-button" type="button" title="设置" aria-label="设置">
-                    <i class="ri-settings-3-line" aria-hidden="true"></i>
-                </button>
+                <div id="view-tabs" class="view-tabs" role="group" aria-label="筛选类型"></div>
+                <div class="navigation-options">
+                    <span id="navigation-devices" class="view-tab-devices" title="按已登记的主机统计" hidden></span>
+                    <label class="navigation-select">
+                        <i class="ri-route-line" aria-hidden="true"></i>
+                        <select id="network-mode" aria-label="默认线路" title="默认线路">
+                            <option value="auto">自动 · 最低延迟</option>
+                            <option value="local">局域网优先</option>
+                            <option value="tunnel">内网穿透优先</option>
+                            <option value="remote">公网优先</option>
+                        </select>
+                        <i class="ri-arrow-down-s-line" aria-hidden="true"></i>
+                    </label>
+                </div>
             </div>
-            <div id="view-tabs" class="view-tabs"></div>
             <div id="recent-links" class="recent-links" hidden></div>
             <div id="link-container" tabindex="-1"></div>
             <footer class="navigation-footer">
@@ -641,25 +698,17 @@
                         <div class="section-content">
                         <div class="theme-selector">
                             <div class="theme-option" data-theme="light">
-                                <div class="theme-preview light-preview">
-                                    <div class="preview-header"></div>
-                                    <div class="preview-content"></div>
-                                </div>
+                                <div class="theme-preview light-preview" aria-hidden="true"><span class="preview-time"></span><span class="preview-search"></span><span class="preview-icons"></span></div>
                                 <span class="theme-name">浅色模式</span>
                                 <i class="ri-check-line theme-check"></i>
                             </div>
                             <div class="theme-option" data-theme="dark">
-                                <div class="theme-preview dark-preview">
-                                    <div class="preview-header"></div>
-                                    <div class="preview-content"></div>
-                                </div>
+                                <div class="theme-preview dark-preview" aria-hidden="true"><span class="preview-time"></span><span class="preview-search"></span><span class="preview-icons"></span></div>
                                 <span class="theme-name">深色模式</span>
                                 <i class="ri-check-line theme-check"></i>
                             </div>
                             <div class="theme-option" data-theme="auto">
-                                <div class="theme-preview auto-preview">
-                                    <div class="preview-icon"><i class="ri-macbook-line"></i></div>
-                                </div>
+                                <div class="theme-preview auto-preview" aria-hidden="true"><i class="ri-contrast-2-line"></i></div>
                                 <span class="theme-name">跟随系统</span>
                                 <i class="ri-check-line theme-check"></i>
                             </div>
@@ -683,7 +732,8 @@
                                         <i class="ri-landscape-line"></i>
                                         <span>背景风格</span>
                                     </div>
-                                    <select id="home-background-style" class="format-select">
+                                    <select id="home-background-style" class="format-select" aria-label="背景风格">
+                                        <option value="tide">晴海</option>
                                         <option value="clean">清爽纯色</option>
                                         <option value="soft">柔和渐变</option>
                                         <option value="mesh">流体网格</option>
@@ -747,9 +797,9 @@
                             <div class="option-item">
                                 <div class="option-header">
                                     <i class="ri-drop-line"></i>
-                                    <span>选择主色（日/夜模式自动适配明度）</span>
+                                    <span>界面强调色</span>
                                 </div>
-                                <div class="theme-swatches" id="theme-swatches"></div>
+                                <div class="theme-swatches" id="theme-swatches" role="group" aria-label="界面强调色"></div>
                             </div>
                         </div>
                     </div>
@@ -845,7 +895,7 @@
                             </div>
                             <button type="button" id="refresh-link-icons" class="btn-secondary">重新获取服务图标</button>
                         </div>
-                        <p class="form-hint">「服务自身优先」由本机服务端直接读取目标服务声明的 favicon，内网 / Tailscale 服务也能显示自己的 Logo，不经第三方；仅当服务不提供图标时才回退到在线服务或首字母。Google S2 不可达时可切 DuckDuckGo。</p>
+                        <p class="form-hint">「服务自身优先」由服务器读取网站图标，适用于局域网和 Tailscale。自动模式下，缺少图标时会按用途匹配本地图标，再用首字母补充。</p>
                         <div class="option-item">
                             <div class="option-header">
                                 <i class="ri-translate-2"></i>
@@ -2575,7 +2625,7 @@
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.98.0</span></span>
+                                <span class="about-version">v<span id="current-version">1.99.0</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
@@ -2650,7 +2700,7 @@
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>419 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>435 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2712,46 +2762,46 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.98.0" defer></script>
-<script src="js/hosts.js?v=1.98.0" defer></script>
-<script src="js/service-meta.js?v=1.98.0" defer></script>
-<script src="js/links-data.js?v=1.98.0" defer></script>
-<script src="js/device-merge.js?v=1.98.0" defer></script>
-<script src="js/view-tabs.js?v=1.98.0" defer></script>
-<script src="js/link-icons.js?v=1.98.0" defer></script>
-<script src="js/ai-models.js?v=1.98.0" defer></script>
-<script src="js/scan-panel.js?v=1.98.0" defer></script>
-<script src="js/server-panel.js?v=1.98.0" defer></script>
-<script src="js/api-panel.js?v=1.98.0" defer></script>
-<script src="js/network-environments.js?v=1.98.0" defer></script>
-<script src="js/navigation.js?v=1.98.0" defer></script>
-<script src="js/nav-overview.js?v=1.98.0" defer></script>
-<script src="js/host-status.js?v=1.98.0" defer></script>
-<script src="js/home-grid.js?v=1.98.0" defer></script>
-<script src="js/widget-editor.js?v=1.98.0" defer></script>
-<script src="js/context-menu.js?v=1.98.0" defer></script>
-<script src="js/about-changelog.js?v=1.98.0" defer></script>
-<script src="js/unified-search.js?v=1.98.0" defer></script>
-<script src="js/server-sync.js?v=1.98.0" defer></script>
-<script src="js/catalog.js?v=1.98.0" defer></script>
-<script src="js/resource-details.js?v=1.98.0" defer></script>
-<script src="js/home-render.js?v=1.98.0" defer></script>
-<script src="js/settings-links.js?v=1.98.0" defer></script>
-<script src="js/settings-search.js?v=1.98.0" defer></script>
-<script src="js/hosts-settings.js?v=1.98.0" defer></script>
-<script src="js/weather-effects.js?v=1.98.0" defer></script>
-<script src="js/display.js?v=1.98.0" defer></script>
-<script src="js/search-engines.js?v=1.98.0" defer></script>
-<script src="js/launcher.js?v=1.98.0" defer></script>
-<script src="js/skills-repo.js?v=1.98.0" defer></script>
-<script src="js/main.js?v=1.98.0" defer></script>
-<script src="js/address-pick.js?v=1.98.0" defer></script>
-<script src="js/ai-collect-prompt.js?v=1.98.0" defer></script>
-<script src="js/ai-collect.js?v=1.98.0" defer></script>
-<script src="js/interaction-settings.js?v=1.98.0" defer></script>
-<script src="js/ambient-particles.js?v=1.98.0" defer></script>
-<script src="js/atmosphere-settings.js?v=1.98.0" defer></script>
-<script src="js/toolbar.js?v=1.98.0" defer></script>
-<script src="js/darkMode.js?v=1.98.0" defer></script>
+<script src="js/storage.js?v=1.99.0" defer></script>
+<script src="js/hosts.js?v=1.99.0" defer></script>
+<script src="js/service-meta.js?v=1.99.0" defer></script>
+<script src="js/links-data.js?v=1.99.0" defer></script>
+<script src="js/device-merge.js?v=1.99.0" defer></script>
+<script src="js/view-tabs.js?v=1.99.0" defer></script>
+<script src="js/link-icons.js?v=1.99.0" defer></script>
+<script src="js/ai-models.js?v=1.99.0" defer></script>
+<script src="js/scan-panel.js?v=1.99.0" defer></script>
+<script src="js/server-panel.js?v=1.99.0" defer></script>
+<script src="js/api-panel.js?v=1.99.0" defer></script>
+<script src="js/network-environments.js?v=1.99.0" defer></script>
+<script src="js/navigation.js?v=1.99.0" defer></script>
+<script src="js/nav-overview.js?v=1.99.0" defer></script>
+<script src="js/host-status.js?v=1.99.0" defer></script>
+<script src="js/home-grid.js?v=1.99.0" defer></script>
+<script src="js/widget-editor.js?v=1.99.0" defer></script>
+<script src="js/context-menu.js?v=1.99.0" defer></script>
+<script src="js/about-changelog.js?v=1.99.0" defer></script>
+<script src="js/unified-search.js?v=1.99.0" defer></script>
+<script src="js/server-sync.js?v=1.99.0" defer></script>
+<script src="js/catalog.js?v=1.99.0" defer></script>
+<script src="js/resource-details.js?v=1.99.0" defer></script>
+<script src="js/home-render.js?v=1.99.0" defer></script>
+<script src="js/settings-links.js?v=1.99.0" defer></script>
+<script src="js/settings-search.js?v=1.99.0" defer></script>
+<script src="js/hosts-settings.js?v=1.99.0" defer></script>
+<script src="js/weather-effects.js?v=1.99.0" defer></script>
+<script src="js/display.js?v=1.99.0" defer></script>
+<script src="js/search-engines.js?v=1.99.0" defer></script>
+<script src="js/launcher.js?v=1.99.0" defer></script>
+<script src="js/skills-repo.js?v=1.99.0" defer></script>
+<script src="js/main.js?v=1.99.0" defer></script>
+<script src="js/address-pick.js?v=1.99.0" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.99.0" defer></script>
+<script src="js/ai-collect.js?v=1.99.0" defer></script>
+<script src="js/interaction-settings.js?v=1.99.0" defer></script>
+<script src="js/ambient-particles.js?v=1.99.0" defer></script>
+<script src="js/atmosphere-settings.js?v=1.99.0" defer></script>
+<script src="js/toolbar.js?v=1.99.0" defer></script>
+<script src="js/darkMode.js?v=1.99.0" defer></script>
 </body>
 </html>

@@ -1,21 +1,5 @@
-/* 液态玻璃界面。搜索框沿用 search_input.css 的结构和尺寸。 */
-body.liquid-home {
-    --text-primary: #25334e;
-    --text-secondary: #4e607c;
-    --text-tertiary: #687b96;
-    --glass-surface: rgb(255 255 255 / .34);
-    --glass-card: rgb(255 255 255 / .4);
-    --glass-edge: rgb(255 255 255 / .78);
-    --glass-line: rgb(59 82 123 / .1);
-    --glass-shadow: 0 24px 70px -28px rgb(55 80 128 / .3), inset 0 1px 0 rgb(255 255 255 / .9), inset 0 -1px 0 rgb(255 255 255 / .25);
-    background:
-        radial-gradient(ellipse at 80% 0%, #d9d0f6 0, transparent 48%),
-        radial-gradient(ellipse at 4% 58%, #b6d9f0 0, transparent 55%),
-        radial-gradient(ellipse at 94% 100%, #c6e9dc 0, transparent 54%),
-        linear-gradient(125deg, #edf4fc, #e7e9f8 48%, #eaf6f0);
-    background-attachment: fixed;
-    min-height: 100svh;
-}
+/* 背景、前景和材质变量统一由 home-scene.css 定义。 */
+body.liquid-home { min-height: 100svh; }
 body.liquid-home::before {
     content: '';
     position: fixed;
@@ -27,22 +11,6 @@ body.liquid-home::before {
     filter: blur(2px);
     opacity: .8;
     transform: rotate(-9deg);
-}
-body.liquid-home.dark-mode {
-    --text-primary: #e5edf9;
-    --text-secondary: #becde2;
-    --text-tertiary: #91a8c6;
-    --glass-surface: rgb(22 35 59 / .6);
-    --glass-card: rgb(45 62 91 / .34);
-    --glass-edge: rgb(205 226 255 / .16);
-    --glass-line: rgb(190 213 246 / .12);
-    --glass-shadow: 0 24px 70px -28px rgb(0 0 0 / .7), inset 0 1px 0 rgb(225 239 255 / .16), inset 0 -1px 0 rgb(225 239 255 / .04);
-    background:
-        radial-gradient(ellipse at 80% 0%, #333252 0, transparent 50%),
-        radial-gradient(ellipse at 0% 60%, #183650 0, transparent 58%),
-        radial-gradient(ellipse at 95% 100%, #193b3e 0, transparent 50%),
-        #111c30;
-    background-attachment: fixed;
 }
 body.liquid-home.dark-mode::before { opacity: .1; }
 body.liquid-home > .container {
@@ -122,7 +90,13 @@ body.liquid-home .navigation-dock:focus-visible { background: var(--glass-surfac
     from { opacity: 0; transform: translateY(22px) scale(.985); }
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.navigation-shell { border-radius: 30px; padding: 30px; min-height: 260px; box-sizing: border-box; }
+.navigation-shell { border-radius: 28px; padding: clamp(18px, 1.7vw, 26px); min-height: 260px; box-sizing: border-box; }
+body.liquid-home.home-glass-enabled.panel-surface-glass .navigation-shell {
+    background: color-mix(in srgb, var(--glass-surface) 62%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 1px 0 var(--glass-edge);
+}
 .navigation-footer button {
     padding: 8px 13px;
     border: 1px solid var(--glass-edge);
@@ -133,20 +107,122 @@ body.liquid-home .navigation-dock:focus-visible { background: var(--glass-surfac
     font-size: 12px;
     cursor: pointer;
 }
-.navigation-toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.navigation-find { display: flex; align-items: center; flex: 1; min-width: 180px; gap: 10px; padding: 0 13px; border: 1px solid var(--glass-line); border-radius: 13px; background: rgb(255 255 255 / .16); }
-.navigation-find input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: 11px 0; font: inherit; color: var(--text-primary); font-size: 12px; }
-.navigation-find i { color: var(--text-tertiary); }
-.navigation-find:focus-within { outline: 2px solid rgb(var(--primary-rgb) / .3); outline-offset: 2px; }
-.navigation-select { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--text-tertiary); white-space: nowrap; }
-.navigation-select select { max-width: 170px; padding: 10px 9px; border: 1px solid var(--glass-line); border-radius: 11px; background: rgb(255 255 255 / .24); font: inherit; color: var(--text-primary); }
+/* 分类横向滚动，右侧线路选择始终可用。 */
+#navigation-view .navigation-toolbar {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    margin-bottom: 20px;
+}
+#navigation-view .view-tabs {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
+    padding: 2px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    border: 0;
+}
+#navigation-view .view-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 14px;
+    gap: 6px;
+    border: 0;
+    border-radius: 20px;
+    line-height: 1.25;
+    font-size: 13px;
+    font-weight: 580;
+    white-space: nowrap;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-secondary);
+    transition: color .18s, background .18s;
+}
+#navigation-view .view-tab:focus-visible { outline-offset: -2px; }
+#navigation-view .view-tab:hover { background: var(--tone-neutral); color: var(--text-primary); transform: none; }
+#navigation-view .view-tab.active {
+    background: var(--tone-fill);
+    color: #fff;
+    outline-color: var(--glass-edge);
+}
+#navigation-view .view-tab-count {
+    font-size: 11px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-tertiary);
+}
+#navigation-view .view-tab.active .view-tab-count { color: rgb(255 255 255 / .87); }
+.navigation-options, .navigation-select { flex: none; display: flex; align-items: center; }
+.navigation-options { gap: 16px; }
+.view-tab-devices { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+.navigation-select {
+    position: relative;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 530;
+}
+.navigation-select i { position: absolute; left: 14px; pointer-events: none; font-size: 16px; }
+.navigation-select i:last-child { right: 10px; left: auto; }
+.navigation-select select {
+    appearance: none;
+    cursor: pointer;
+    max-width: 205px;
+    min-height: 38px;
+    padding: 6px 30px 6px 37px;
+    text-overflow: ellipsis;
+    border: 1px solid var(--glass-line);
+    border-radius: 22px;
+    background: var(--control-fill);
+    font: inherit;
+    color: var(--text-primary);
+}
+.navigation-select:hover { color: var(--tone-active); }
 .navigation-select option { background: var(--bg-secondary); color: var(--text-primary); }
-#navigation-view .view-tabs { display: flex; justify-content: flex-start; align-items: center; gap: 5px; margin: 20px 0; padding: 0 0 18px; border-bottom: 1px solid var(--glass-line); flex-wrap: wrap; }
-/* 「默认线路」下拉固定在标签行最右端（合并搜索时由 JS 从 toolbar 移入这里） */
-#navigation-view .view-tabs .navigation-select { margin-left: auto; }
-#navigation-view .view-tabs .navigation-select select { padding: 6px 9px; max-width: 160px; }
-#navigation-view .view-tab { background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--text-secondary); border-radius: 11px; font-size: 12px; padding: 7px 14px; font-weight: 500; }
-#navigation-view .view-tab.active { background: rgb(255 255 255 / .45); border-color: var(--glass-edge); color: var(--text-primary); box-shadow: 0 2px 7px rgb(42 71 113 / .04); }
+#navigation-view .home-empty {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 14px;
+    min-height: min(42svh, 360px);
+    font-size: 15px;
+    color: var(--text-secondary);
+}
+#navigation-view .home-empty i { font-size: 34px; font-weight: 400; color: var(--text-tertiary); }
+#navigation-view .home-empty button {
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 580;
+    border: 0;
+    border-radius: 20px;
+    color: var(--tone-active);
+    background: rgb(var(--primary-rgb) / .10);
+    cursor: pointer;
+}
+#navigation-view .home-empty button:hover { background: rgb(var(--primary-rgb) / .16); }
+@media (max-width: 960px) {
+    .view-tab-devices { display: none; }
+    #navigation-view .navigation-toolbar { gap: 10px; margin-bottom: 14px; }
+}
+@media (max-width: 760px) {
+    #navigation-view .view-tabs { gap: 0; }
+    #navigation-view .view-tab { padding-inline: 11px; gap: 4px; }
+    .navigation-select i:last-child { display: none; }
+    .navigation-select i:first-child { left: 50%; transform: translateX(-50%); font-size: 19px; }
+    .navigation-select select { width: 40px; height: 40px; padding: 0; color: transparent; }
+    .navigation-select:has(select option:checked:not([value="auto"])) { color: var(--tone-active); }
+}
+
 #navigation-view #link-container { max-width: none; display: block; margin: 0; padding: 0; width: 100%; }
 
 /* ---- 分组：标题 + 数量 + 折叠 ---- */
@@ -158,9 +234,8 @@ body.liquid-home .navigation-dock:focus-visible { background: var(--glass-surfac
     gap: 8px;
     width: 100%;
     margin: 0 0 11px;
-    padding: 0 2px 9px;
+    padding: 0 4px 2px;
     border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--text-tertiary) 20%, transparent);
     background: none;
     color: var(--text-primary);
     font: inherit;
@@ -173,15 +248,15 @@ body.liquid-home .navigation-dock:focus-visible { background: var(--glass-surfac
     outline-offset: 2px;
     border-radius: 6px;
 }
-#navigation-view .nav-category-icon { flex: none; color: var(--primary-color); font-size: 15px; }
-#navigation-view .nav-category-title { font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+#navigation-view .nav-category-icon { flex: none; color: var(--tone-active); font-size: 17px; }
+#navigation-view .nav-category-title { font-size: 15px; font-weight: 650; letter-spacing: .01em; }
 #navigation-view .nav-category-count {
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
-    color: var(--text-tertiary);
-    font-size: 10px;
-    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 12px;
+    background: var(--tone-neutral);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 550;
 }
 #navigation-view .nav-category-toggle {
     margin-left: auto;
@@ -194,8 +269,8 @@ body.liquid-home .navigation-dock:focus-visible { background: var(--glass-surfac
 body.dark-mode #navigation-view .nav-category-count { background: rgb(var(--primary-rgb) / .16); }
 @media (max-width: 719px) {
     #navigation-view .nav-category { margin-bottom: 18px; }
-    #navigation-view .nav-category-header { padding-bottom: 8px; margin-bottom: 9px; }
-    #navigation-view .nav-category-title { font-size: 12.5px; }
+    #navigation-view .nav-category-header { padding-bottom: 2px; margin-bottom: 9px; }
+    #navigation-view .nav-category-title { font-size: 14px; }
 }
 #navigation-view .navigation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 322px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 #navigation-view .navigation-grid > li { position: relative; min-width: 0; list-style: none; }
@@ -273,13 +348,7 @@ body.home-density-spacious #navigation-view { --shortcut-height: 148px; --shortc
     .liquid-home > .container { padding: 34svh 16px 80px; }
     .liquid-home .top-right-buttons { top: 18px; right: 18px; padding: 5px; }
     #navigation-view { margin-top: 24px; }
-    .navigation-shell { padding: 20px 16px; border-radius: 24px; }
-    .navigation-toolbar { gap: 10px; }
-    .navigation-find { flex: 1; min-width: 0; }
-    .navigation-select { flex: 1; gap: 6px; }
-    .navigation-select select { width: 100%; max-width: none; min-width: 0; }
-    #navigation-view .view-tabs { gap: 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 12px 0; padding-bottom: 10px; }
-    #navigation-view .view-tab { min-width: 0; padding: 7px 10px; white-space: nowrap; flex: 0 0 auto; font-size: 11px; }
+    .navigation-shell { padding: 12px 10px; border-radius: 23px; }
     #navigation-view .navigation-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 9px; }
     #navigation-view .link-card { min-height: 104px; padding: 18px 11px; gap: 9px; border-radius: 15px; }
     #navigation-view .link-card-thumbnail { width: 30px; height: 30px; flex-basis: 30px; font-size: 17px; border-radius: 10px; }
@@ -301,7 +370,6 @@ body.home-density-spacious #navigation-view { --shortcut-height: 148px; --shortc
 #link-modal .form-item > select,
 #edit-copy-value { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--glass-line); border-radius: 12px; color: var(--text-primary); background: var(--glass-card); font: inherit; font-size: 13px; }
 
-body.liquid-home.navigation-open .navigation-dock { position: relative; order: 3; bottom: auto; left: auto; transform: none; margin: 26px auto 0; }
 body.liquid-home #settings-box { background: color-mix(in srgb, var(--glass-surface) 55%, var(--bg-secondary) 45%); }
 body.liquid-home #settings-container { backdrop-filter: blur(18px) saturate(95%); -webkit-backdrop-filter: blur(18px) saturate(95%); }
 body.liquid-home #message-container { min-width: 0; width: max-content; max-width: calc(100% - 40px); padding: 11px 18px; border-radius: 14px; border: 1px solid var(--glass-edge); color: var(--text-primary); background: var(--glass-surface); backdrop-filter: blur(20px); box-shadow: var(--glass-shadow); font-size: 12px; font-weight: 500; }
@@ -639,10 +707,7 @@ body.liquid-home .settings-link-item .link-info { align-items: center; }
 body.liquid-home #network-environment-label { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
 body.liquid-home .environment-choice > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.liquid-home .environment-choice > small { flex-shrink: 0; }
-body.liquid-home.homepage-background-clean, body.liquid-home.homepage-background-focus { background: var(--bg-primary); }
-body.liquid-home.homepage-background-mesh { background-image: radial-gradient(ellipse at 80% 0%, rgb(var(--primary-rgb) / .18), transparent 52%), radial-gradient(ellipse at 0% 90%, rgb(55 184 162 / .15), transparent 55%), linear-gradient(140deg, var(--bg-primary), var(--bg-tertiary)); }
 body.liquid-home:not(.home-liquid-enabled)::before { display: none; }
-body.liquid-home.home-shadow-deep { --glass-shadow: 0 28px 70px -22px rgb(35 58 95 / .42), inset 0 1px 0 var(--glass-edge); }
 body.liquid-home:not(.home-glass-enabled) .search-container,
 body.liquid-home:not(.home-glass-enabled) .navigation-shell,
 body.liquid-home:not(.home-glass-enabled) .top-right-buttons { background: var(--bg-secondary); backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -798,146 +863,208 @@ body.liquid-home #link-modal .url-item .url-action-btn { width: 24px; height: 26
     body.liquid-home #link-modal .url-item .url-actions { justify-content: flex-end; margin: 6px 0 0; }
 }
 
-/* 展开后，时间、原搜索框与工具栏组成同一条吸顶栏。 */
+/* 同页切换。两种输入各自保留语义，时间和工具栏共用同一个元素。 */
 .home-header { width: 100%; flex-shrink: 0; }
 body.liquid-home .home-header > .page-header { width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; animation: none; }
-body.liquid-home.navigation-open > .container { padding-top: 22px; }
-body.liquid-home.navigation-open .home-header { position: sticky; top: 16px; z-index: 100; isolation: isolate; display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr) auto; align-items: center; gap: 18px; width: min(1180px, 100%); box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--glass-edge); border-radius: 24px; background: var(--glass-surface); box-shadow: var(--glass-shadow); backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%); -webkit-backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%); }
-body.liquid-home.navigation-open .home-header > .page-header { min-width: 0; width: 100%; margin: 0; padding: 0; animation: none; text-align: left; }
-body.liquid-home.navigation-open .page-header h1 { display: none; }
-body.liquid-home.navigation-open .datetime-display { margin: 0; justify-content: flex-start; align-items: center; gap: 3px 8px; }
-body.liquid-home.navigation-open #current-time { flex-basis: 100%; font-size: 22px; line-height: 1.15; }
-body.liquid-home.navigation-open #current-date, body.liquid-home.navigation-open #weather-info { font-size: 10px; line-height: 1.4; white-space: nowrap; }
-/* 抽屉顶栏是紧凑工具条：右栏 / 角落 / 水印这些「搬走时钟」的布局在这里一律退回行内，
-   否则 position:fixed 会让时间脱离栅格（原位置留白）并飞到抽屉外面 */
-body.liquid-home.navigation-open .datetime-display,
-body.liquid-home.navigation-open.clock-layout-right-rail .datetime-display,
-body.liquid-home.navigation-open.clock-layout-corner .datetime-display,
-body.liquid-home.navigation-open.clock-layout-hero .datetime-display,
-body.liquid-home.navigation-open.clock-layout-watermark .datetime-display {
-    position: static;
-    inset: auto;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    left: auto;
-    transform: none;
-    z-index: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: flex-start;
-    gap: 2px 8px;
+body:not(.navigation-open) .navigation-find,
+body.navigation-open .home-header > .search-container-wrapper,
+body.navigation-open .page-header h1,
+body.navigation-open.home-info-hidden .home-header > .page-header { display: none !important; }
+body.liquid-home.navigation-open > .container {
+    padding: 18px clamp(16px, 3.25vw, 56px) 84px;
+    min-height: 100svh;
+}
+body.liquid-home.navigation-open .home-header {
+    position: sticky;
+    top: 12px;
+    z-index: 95;
+    display: grid;
+    grid-template-columns: minmax(318px, 1fr) minmax(0, 600px) minmax(318px, 1fr);
+    align-items: center;
+    gap: 18px;
+    width: var(--drawer-width);
+    padding: 10px 14px 10px 21px;
+    box-sizing: border-box;
+    background: var(--glass-surface);
+    border: 1px solid var(--glass-edge);
+    border-radius: 28px;
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%);
+    backdrop-filter: blur(var(--home-glass-blur, 24px)) saturate(150%);
+}
+body.liquid-home.navigation-open:not(.home-glass-enabled) .home-header {
+    background: var(--bg-secondary);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+body.liquid-home.navigation-open .home-header > .page-header {
+    min-width: 0;
+    max-width: 100%;
     margin: 0;
-    pointer-events: auto;
-    /* 旧规则为了避开浮动时钟会把整块隐藏，现在已改回行内，必须重新可见 */
-    opacity: 1;
-    visibility: visible;
+    padding: 0;
+    text-align: start;
 }
-body.liquid-home.navigation-open #current-time,
-body.liquid-home.navigation-open.clock-layout-right-rail #current-time,
-body.liquid-home.navigation-open.clock-layout-corner #current-time,
-body.liquid-home.navigation-open.clock-layout-hero #current-time,
-body.liquid-home.navigation-open.clock-layout-watermark #current-time {
+body.navigation-open .home-header .datetime-display,
+body.navigation-open .home-header #current-time {
     position: static;
     inset: auto;
-    z-index: auto;
-    display: inline-flex;
-    flex-direction: row;
-    align-items: baseline;
-    font-size: 22px;
-    line-height: 1.15;
-    letter-spacing: -.01em;
+    transform: none;
     pointer-events: auto;
     opacity: 1;
     visibility: visible;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    max-width: 100%;
+    margin: 0;
 }
-/* 右栏布局为了让数字竖排把冒号藏了，抽屉里是横排，冒号要放回来 */
-body.liquid-home.navigation-open.clock-layout-right-rail #current-time .clock-colon {
-    display: inline;
+body.liquid-home.navigation-open .home-header .datetime-display { flex-wrap: nowrap; gap: 10px; }
+body.navigation-open .home-header :is(.datetime-display, #current-time) { z-index: auto; }
+body.navigation-open .home-header #current-time .clock-period { margin: 0 0 0 .35em; font-size: .48em; }
+body.navigation-open .home-header .datetime-display .weather-detail { left: 0; transform: none; }
+body.liquid-home.navigation-open .home-header :is(#current-time, #current-date, #weather-info) {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    padding: 0;
+    max-width: 100%;
+    min-height: 0;
+    white-space: nowrap;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
 }
-body.liquid-home.navigation-open #current-time .clock-seconds,
-body.liquid-home.navigation-open.clock-layout-right-rail #current-time .clock-seconds {
-    margin-top: 0;
-    font-size: .72em;
-    letter-spacing: 0;
-    color: var(--text-tertiary);
-}
-body.liquid-home.navigation-open #current-time .clock-period {
-    margin: 0 0 0 3px;
-    font-size: .62em;
-    letter-spacing: 0;
-}
-/* 水印布局把时间做成了整屏淡色层，抽屉里必须恢复成可读的实色 */
-body.liquid-home.navigation-open.clock-layout-watermark #current-time {
+body.liquid-home.navigation-open .home-header #current-time {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: baseline;
     color: var(--text-primary);
-    -webkit-text-fill-color: currentColor;
-    background: none;
-    font-weight: 600;
-    letter-spacing: -.01em;
+    font-size: 23px;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -.025em;
 }
-body.liquid-home.navigation-open .home-header > .search-container-wrapper { min-width: 0; max-width: none; width: 100%; margin: 0; }
-body.liquid-home.navigation-open .search-container, body.liquid-home.navigation-open .search-container.fixed { position: relative; inset: auto; display: flex; flex-direction: row; flex-wrap: nowrap; max-width: none; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0; padding: 4px; border-radius: 16px; animation: none; transition: none; }
-body.liquid-home.navigation-open #search-input { min-width: 0; width: 0; flex: 1; padding: 8px 10px; font-size: 13px; text-align: left; }
-body.liquid-home.navigation-open .search-buttons { flex: 0 0 auto; flex-wrap: nowrap; gap: 2px; width: auto; margin: 0; padding: 2px; }
-body.liquid-home.navigation-open .search-button { min-width: 0; width: auto; margin: 0; padding: 6px 9px; font-size: 11px; }
-body.liquid-home.navigation-open .search-button-icon { width: 13px; height: 13px; }
-body.liquid-home.navigation-open .home-header > .top-right-buttons { position: static; inset: auto; justify-self: end; display: flex; align-items: center; flex-wrap: nowrap; min-width: 0; max-width: 280px; width: auto; height: auto; margin: 0; padding: 0; gap: 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 1; transform: none; transition: none; }
-body.liquid-home.navigation-open .top-right-buttons .network-indicator, body.liquid-home.navigation-open .top-right-buttons .settings-buttons { flex: 0 0 auto; }
-body.liquid-home.navigation-open .top-right-buttons .function-buttons { min-width: 0; max-width: 110px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-body.liquid-home.navigation-open .function-buttons::-webkit-scrollbar { display: none; }
-body.liquid-home.navigation-open .function-buttons > button { flex-shrink: 0; }
-body.liquid-home.navigation-open #navigation-view { margin-top: 22px; }
+body.navigation-open .home-header #current-time .clock-colon { display: inline; }
+body.navigation-open .home-header #current-time .clock-seconds,
+body.navigation-open .home-header #weather-locations { display: none !important; }
+body.navigation-open .home-header #current-date { flex-shrink: 0; }
+body.navigation-open .home-header #weather-info { flex: 1 1 auto; min-width: 0; }
+body.navigation-open .home-header :is(#weather-text, #current-date) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body.liquid-home.navigation-open .home-header > .top-right-buttons {
+    position: relative;
+    inset: auto;
+    justify-self: end;
+    flex-wrap: nowrap;
+    gap: 5px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+}
+body.navigation-open .toolbar-extras {
+    right: 0;
+    top: calc(100% + 12px);
+    transform: translateY(-6px) scale(.97);
+    transform-origin: right top;
+}
+body.navigation-open .toolbar-extras::after { left: 0; top: -14px; width: 100%; height: 15px; }
+.navigation-find {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 10px;
+    padding-inline: 16px;
+    border: 1px solid var(--glass-line);
+    border-radius: 24px;
+    background: var(--control-fill);
+    color: var(--text-tertiary);
+    transition: background .18s, box-shadow .18s;
+}
+.navigation-find input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+    height: 42px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+.navigation-find i { font-size: 19px; }
+.navigation-find:focus-within {
+    color: var(--tone-active);
+    background: var(--bg-secondary);
+    box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / .15);
+}
+body.liquid-home.navigation-open #navigation-view { margin-top: 18px; width: var(--drawer-width); }
+@media (max-width: 1099px) {
+    body.liquid-home.navigation-open .home-header { grid-template-columns: minmax(216px, 1fr) minmax(0, 1.8fr) auto; gap: 12px; }
+    body.navigation-open .home-header #current-date { display: none !important; }
+}
+@media (max-width: 760px) {
+    body.liquid-home.navigation-open > .container { padding: 10px 12px 74px; }
+    body.liquid-home.navigation-open .home-header { top: 8px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 7px 9px 7px 13px; border-radius: 22px; }
+    body.navigation-open .home-header #weather-info { display: none !important; }
+    body.liquid-home.navigation-open .home-header #current-time { font-size: 18px; }
+    body.liquid-home.navigation-open #navigation-view { margin-top: 12px; }
+    .navigation-find { padding-inline: 11px; gap: 7px; }
+    .navigation-find input { height: 38px; font-size: 16px; }
+    .navigation-find input::placeholder { font-size: 13px; }
+}
+@media (max-width: 520px) {
+    body.liquid-home.navigation-open .home-header > .top-right-buttons { gap: 1px; }
+    body.liquid-home.navigation-open .network-environment-button { padding: 0 6px; height: 38px; min-width: 32px; gap: 4px; justify-content: center; background: transparent; border-color: transparent; }
+    body.liquid-home.navigation-open #network-environment-label,
+    body.liquid-home.navigation-open .network-environment-button > i { display: none; }
+    body.liquid-home.navigation-open .home-header { gap: 7px; padding-right: 6px; }
+    .navigation-find i { font-size: 16px; }
+}
+@media (max-width: 365px) {
+    body.liquid-home.navigation-open #network-environment-latency { display: none; }
+    body.liquid-home.navigation-open .home-header #current-time { font-size: 16px; }
+}
 body.liquid-home.navigation-open.home-info-hidden .home-header { grid-template-columns: minmax(0, 1fr) auto; }
-body.liquid-home.navigation-open.home-info-hidden .page-header { display: none; }
-body.liquid-home.navigation-open.home-search-hidden .home-header { grid-template-columns: minmax(0, 1fr) auto; }
-body.liquid-home.navigation-open:not(.home-glass-enabled) .home-header { background: var(--bg-secondary); backdrop-filter: none; -webkit-backdrop-filter: none; }
-@media (max-width: 1100px) {
-    body.liquid-home.navigation-open .home-header { grid-template-columns: 158px minmax(0, 1fr) auto; gap: 12px; }
-    body.liquid-home.navigation-open .search-button-text { display: none; }
-    body.liquid-home.navigation-open .search-button { padding: 6px; }
-    body.liquid-home.navigation-open #current-date, body.liquid-home.navigation-open #weather-info { font-size: 9px; }
-}
-@media (max-width: 850px) {
-    body.liquid-home.navigation-open .home-header { grid-template-columns: 76px minmax(0, 1fr) auto; }
-    body.liquid-home.navigation-open #current-time { font-size: 17px; }
-    body.liquid-home.navigation-open #current-date { display: none !important; }
-}
-@media (max-width: 600px) {
-    body.liquid-home.navigation-open > .container { padding: 12px 12px 64px; }
-    body.liquid-home.navigation-open .home-header { top: 8px; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 7px; padding: 8px; border-radius: 19px; }
-    body.liquid-home.navigation-open #current-time { font-size: 14px; }
-    body.liquid-home.navigation-open #weather-info { font-size: 9px; max-width: 60px; }
-    body.liquid-home.navigation-open .search-container { min-height: 38px; padding: 3px; border-radius: 12px; }
-    body.liquid-home.navigation-open #search-input { padding: 7px 5px; font-size: 12px; }
-    body.liquid-home.navigation-open .search-buttons { gap: 0; padding: 1px; }
-    body.liquid-home.navigation-open .search-button { padding: 5px 4px; }
-    body.liquid-home.navigation-open .search-button-icon { width: 11px; height: 11px; }
-    body.liquid-home.navigation-open .top-right-buttons { gap: 3px; }
-    body.liquid-home.navigation-open #network-environment-label, body.liquid-home.navigation-open .network-environment-button > i { display: none; }
-    body.liquid-home.navigation-open .network-environment-button { width: auto; min-width: 24px; height: 28px; padding: 0 3px; gap: 4px; justify-content: center; background: transparent; border-color: transparent; }
-    body.liquid-home.navigation-open .top-right-buttons .icon-button { width: 27px; height: 28px; }
-    body.liquid-home.navigation-open #navigation-view { margin-top: 14px; }
-}
 @media (prefers-reduced-motion: reduce) {
     body.liquid-home .home-header, body.liquid-home .home-header > * { animation: none; transition: none; }
 }
 
-body.liquid-home.navigation-open .datetime-chip { backdrop-filter: none; -webkit-backdrop-filter: none; }
-
-body.liquid-home.navigation-open #current-time, body.liquid-home.navigation-open #current-date, body.liquid-home.navigation-open #weather-info, body.liquid-home.navigation-open #weather-locations { padding: 0; min-height: 0; max-width: 100%; white-space: nowrap; }
-body.liquid-home.navigation-open #weather-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-
-body.liquid-home.navigation-open .search-buttons { min-width: 0; max-width: 52%; flex-shrink: 1; overflow-x: auto; scrollbar-width: none; }
-body.liquid-home.navigation-open .search-buttons::-webkit-scrollbar { display: none; }
-body.liquid-home.navigation-open .search-button { flex: 0 0 auto; }
-body.liquid-home.navigation-open .search-button.icon-failed .search-button-text { display: inline; }
-
 /* 每个已配置地址独立展示可达性，默认地址用星标标记。 */
-/* 卡片固定尺寸：高度不随描述、地址数量变化，网格永远整齐。
-   主体在左，链路竖栏在右（默认可见 3 个、可上下滚动）。 */
-#navigation-view .shortcut-card { --desc-h: 32px; --shortcut-pad-left: 14px; --shortcut-pad-bottom: 7px; position: relative; display: flex; flex-direction: row; align-items: stretch; height: var(--shortcut-height, 112px); box-sizing: border-box; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--glass-card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 14px -10px rgb(40 73 122 / .2); transition: transform .2s, background .2s, box-shadow .2s; }
-#navigation-view .shortcut-card:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--glass-card) 80%, white 8%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 12px 20px -16px rgb(35 70 125 / .45); }
+/* 桌面卡片使用相同高度，主体在左，线路在右。 */
+#navigation-view .shortcut-card {
+    --desc-h: 36px;
+    --shortcut-pad-left: 14px;
+    --shortcut-pad-bottom: 7px;
+    display: flex;
+    align-items: stretch;
+    position: relative;
+    height: var(--shortcut-height, 120px);
+    box-sizing: border-box;
+    overflow: hidden;
+}
+#navigation-view .shortcut-card,
+#navigation-view .navigation-grid > li > .link-card {
+    border-radius: 19px;
+    background: var(--glass-card);
+    border: 1px solid var(--glass-edge);
+    box-shadow: 0 2px 5px -3px rgb(26 50 92 / .08), 0 0 0 1px var(--glass-line);
+    transition: transform .18s, background .18s, box-shadow .18s;
+}
+#navigation-view .shortcut-card:hover,
+#navigation-view .navigation-grid > li > .link-card:hover {
+    background: color-mix(in srgb, var(--glass-card) 38%, var(--bg-secondary));
+    box-shadow: 0 0 0 1px var(--glass-line), 0 12px 22px -15px rgb(20 61 123 / .34);
+    transform: translateY(-2px);
+}
+#navigation-view .shortcut-card :is(.link-card,.route-settings-button,.route-chip):focus-visible { outline-offset: -2px; }
 #navigation-view .shortcut-card > .link-card { position: relative; align-items: center; flex: 1 1 auto; min-width: 0; height: 100%; min-height: 0; padding: 8px 12px 8px 17px; border: 0; background: transparent; border-radius: inherit; box-shadow: none; }
 #navigation-view .shortcut-card > .link-card:hover { transform: none; background: transparent; box-shadow: none; }
 #navigation-view .shortcut-card .link-card-thumbnail { overflow: hidden; }
@@ -947,8 +1074,8 @@ body.liquid-home.navigation-open .search-button.icon-failed .search-button-text 
     max-height: var(--desc-h);
     margin: 3px 0 0;
     color: var(--text-tertiary);
-    font-size: 11px;
-    line-height: 1.45;
+    font-size: 12px;
+    line-height: 1.5;
     overflow: hidden;
 }
 #navigation-view .link-card-desc .desc-text { display: block; }
@@ -972,31 +1099,65 @@ body.home-density-spacious #navigation-view .shortcut-card { --desc-h: 47px; }
 #navigation-view .thumb-col .link-card-thumbnail { width: 40px; height: 40px; flex-basis: 40px; }
 #navigation-view .shortcut-card .link-card-content { display: flex; flex-direction: column; align-items: stretch; }
 #navigation-view .shortcut-card .device-chip { margin-top: 6px; align-self: flex-start; max-width: 100%; }
-body:is(.home-density-compact,.home-density-ultra) #navigation-view .shortcut-card { --desc-h: 16px; }
+body:is(.home-density-compact,.home-density-ultra) #navigation-view .shortcut-card { --desc-h: 18px; }
 body:is(.home-density-compact,.home-density-ultra) #navigation-view .shortcut-card .device-chip { padding: 2px 6px; margin-top: 4px; }
-body.panel-layout-cards #navigation-view .navigation-grid > li > .link-card { min-height: var(--shortcut-height, 112px); }
-body.panel-layout-cards #navigation-view .link-card-title { font-size: 14px; font-weight: 600; }
+body.panel-layout-cards #navigation-view .navigation-grid > li > .link-card { min-height: var(--shortcut-height, 120px); }
+body.panel-layout-cards #navigation-view .link-card-title { color: var(--text-primary); font-size: 15px; font-weight: 620; }
 body.panel-layout-cards #navigation-view .route-scroll { justify-content: safe center; }
 body.panel-layout-cards #navigation-view .route-chip { padding-block: 2px; }
 body.panel-layout-cards #navigation-view .link-card:has(.link-card-open, .ai-board-button) { padding-right: 40px; }
 
-/* 链路竖栏：右侧一列只放线路按钮，默认露出约 3 个，可上下滚动挑选；
-   探测延迟最低的线路自动排到最上面。 */
-#navigation-view .route-chips { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 118px; min-width: 0; box-sizing: border-box; padding: 8px 8px 8px 9px; border-left: 1px solid var(--glass-line); }
+/* 桌面按延迟排序。常见的 1–4 条线路尽量完整展示，极紧凑布局保留滚动。 */
+#navigation-view .route-chips { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 124px; min-width: 0; box-sizing: border-box; padding: 8px 8px 8px 9px; border-left: 1px solid var(--glass-line); }
 #navigation-view .route-chips:not(:has(.route-chip)) { display: none; }
 #navigation-view .route-chips.is-empty { display: none; }
 #navigation-view .route-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 #navigation-view .route-scroll::-webkit-scrollbar { width: 4px; }
 #navigation-view .route-scroll:hover, #navigation-view .route-scroll:focus-within { scrollbar-width: thin; scrollbar-color: var(--text-tertiary) transparent; }
 #navigation-view .route-scroll:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-tertiary) 45%, transparent); border-radius: 4px; }
-/* 竖栏按钮：可見的三个均分整栏高度铺满（不足三个由 flex-grow 拉伸补齐，超出则滚动）；
+/* 竖栏按钮预留三行可见空间，不足三个居中，超出则滚动。
    文字一律单行，放不下省略号（悬停看 chip.title 全称），不再换行把卡片撑乱。
    26px = 卡片上下边框 2 + 竖栏上下内边距 16 + 三个按钮间行距 8 */
-#navigation-view .route-chip { position: relative; flex: 0 0 auto; min-height: calc((var(--shortcut-height, 112px) - 26px) / 3); display: flex; align-items: center; gap: 3px; max-width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--glass-line); border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 9.5px; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
-#navigation-view .route-chip:hover { background: var(--glass-surface); border-color: var(--glass-edge); }
-#navigation-view .route-chip.is-default { padding-right: 13px; border-color: rgb(var(--primary-rgb) / .22); background: rgb(var(--primary-rgb) / .06); }
+#navigation-view .route-chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 4px;
+    min-height: calc((var(--shortcut-height, 120px) - 26px) / 3);
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 3px 5px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--text-secondary);
+    background: transparent;
+    font-size: 11px;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: background .15s, border-color .15s;
+}
+#navigation-view .route-chip.is-default {
+    padding-right: 13px;
+    color: var(--tone-active);
+    font-weight: 580;
+    background: rgb(var(--primary-rgb) / .10);
+}
+#navigation-view .route-chip:hover {
+    background: rgb(var(--primary-rgb) / .14);
+    border-color: rgb(var(--primary-rgb) / .22);
+}
 .route-chip-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.route-chip-ms { flex: 0 0 auto; margin-left: auto; font-size: 9px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.route-chip-ms { flex: 0 0 auto; margin-left: auto; font-size: 10px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+@media (min-width: 769px) {
+    body.panel-layout-cards #navigation-view .route-chips:has(.route-chip:nth-child(4)) {
+        padding-block: 5px;
+    }
+    body.panel-layout-cards #navigation-view .route-scroll:has(.route-chip:nth-child(4)) .route-chip {
+        min-height: max(24px, calc((var(--shortcut-height, 120px) - 24px) / 4));
+        padding-block: 1px;
+    }
+}
 /* 默认线路的星标：绝对定位在右上角，不占文字宽度 */
 .route-chip > i.ri-star-fill { position: absolute; top: 3px; right: 4px; flex: none; font-size: 8px; color: var(--primary-color); }
 /* 运行设备：显示在左侧主体里（名称/描述下方），提示"这个服务在哪台机器上" */
@@ -1064,9 +1225,9 @@ body.panel-layout-cards #navigation-view .link-card:has(.link-card-open, .ai-boa
 .route-popover { position: fixed; z-index: 1200; width: min(350px, calc(100% - 24px)); max-height: min(70svh, 540px); box-sizing: border-box; overflow-y: auto; padding: 14px; border: 1px solid var(--glass-edge); border-radius: 20px; /* 菜单现在压在卡片上，60% 的玻璃底会让卡片内容透上来，提到 94% 与网络气泡一致 */
     background: color-mix(in srgb, var(--bg-secondary) 97%, transparent); box-shadow: var(--glass-shadow); backdrop-filter: blur(24px); text-align: left; color: var(--text-primary); scrollbar-width: thin; }
 .route-popover-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 0 2px 10px; }
-.route-popover-heading strong { display: block; font-size: 13px; font-weight: 550; }
-.route-popover-heading small { display: block; margin-top: 3px; font-size: 10px; color: var(--text-tertiary); overflow-wrap: anywhere; }
-body.liquid-home .route-popover .icon-button { width: 25px; height: 25px; font-size: 16px; }
+.route-popover-heading strong { display: block; font-size: 15px; font-weight: 620; }
+.route-popover-heading small { display: block; margin-top: 3px; font-size: 12px; color: var(--text-tertiary); overflow-wrap: anywhere; }
+body.liquid-home .route-popover .icon-button { width: 34px; height: 34px; font-size: 18px; border-radius: 50%; background: var(--tone-neutral); }
 .route-default-choices { display: flex; flex-direction: column; gap: 4px; }
 .route-default-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; padding: 10px; border: 1px solid transparent; border-radius: 12px; color: var(--text-primary); background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .route-default-choice:hover { background: var(--glass-card); }
@@ -1075,25 +1236,49 @@ body.liquid-home .route-popover .icon-button { width: 25px; height: 25px; font-s
 .route-default-choice[aria-checked="true"] > i { color: var(--primary-color); }
 .route-choice-info { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .route-choice-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-.route-choice-top > span { font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
-.route-choice-info > small { font-size: 10px; color: var(--text-tertiary); overflow-wrap: anywhere; }
+.route-choice-top > span { font-size: 13px; font-weight: 580; min-width: 0; overflow-wrap: anywhere; }
+.route-choice-info > small { font-size: 11px; color: var(--text-tertiary); overflow-wrap: anywhere; }
 .route-choice-status { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
 .route-status-text { font-size: 10px; color: var(--text-tertiary); }
 .route-popover-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 2px 0; border-top: 1px solid var(--glass-line); font-size: 10px; color: var(--text-tertiary); }
-.route-popover-footer button { border: 0; padding: 4px 6px; border-radius: 7px; color: var(--text-secondary); background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.route-popover-footer button { border: 0; padding: 7px 10px; border-radius: 10px; color: var(--tone-active); background: var(--tone-neutral); font: inherit; font-size: 12px; cursor: pointer; }
 .route-popover-footer button:hover { background: var(--primary-light); }
 .route-popover-footer button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 768px) {
-    #navigation-view .shortcut-card { flex-direction: column; height: calc(var(--shortcut-height, 112px) + 28px); border-radius: 15px; }
+    #navigation-view .shortcut-card { flex-direction: column; border-radius: 15px; }
     #navigation-view .shortcut-card > .link-card { padding: 6px 12px 6px 17px; gap: 12px; }
-    /* 窄屏放不下右栏：链路改回底部单行横滑，仍保持固定高度 */
+    /* 手机线路按卡片可用宽度排版，延迟更新时保留列宽。 */
     #navigation-view .route-chips { flex-direction: row; align-items: center; width: auto; gap: 4px; padding: 6px 10px; border-left: 0; border-top: 1px solid var(--glass-line); }
-    #navigation-view .route-scroll { flex-direction: row; overflow-y: hidden; overflow-x: auto; scrollbar-width: none; }
-    #navigation-view .route-scroll::-webkit-scrollbar { height: 3px; }
-    body.panel-layout-cards #navigation-view .route-scroll { justify-content: flex-start; }
-    #navigation-view .route-chip { padding: 4px 7px; font-size: 10px; min-height: 26px; flex: 0 0 auto; }
-    /* 窄屏底部一行放不下换行，恢复单行截断（悬浮可看全名） */
-    #navigation-view .route-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #navigation-view .route-scroll { flex-direction: row; }
+    #navigation-view .route-chip { padding: 4px 7px; font-size: 11px; min-height: 34px; min-width: 0; flex: 0 1 auto; }
+    body.panel-layout-cards #navigation-view .shortcut-card { height: 100%; min-height: calc(var(--shortcut-height, 120px) + 22px); }
+    body.panel-layout-cards #navigation-view .shortcut-card > .link-card { height: auto; min-height: max(78px, calc(var(--shortcut-height, 120px) - 20px)); }
+    body.panel-layout-cards #navigation-view .route-chips { container: lines / inline-size; }
+    body.panel-layout-cards #navigation-view .route-scroll {
+        justify-content: flex-start;
+        min-width: 0;
+        max-height: 72px;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+    body.panel-layout-cards #navigation-view .route-scroll:has(> :nth-child(3)) {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(108px, 48%), 1fr));
+    }
+    @container lines (max-width: 443px) {
+        body.panel-layout-cards #navigation-view .route-scroll:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @container lines (max-width: 331px) {
+        body.panel-layout-cards #navigation-view .route-scroll:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        #navigation-view .route-scroll:has(> :nth-child(3):last-child) .route-chip {
+            display: grid;
+            grid-template-columns: 5px minmax(0, 1fr);
+            gap: 2px 4px;
+            padding: 5px;
+            min-height: 42px;
+        }
+        #navigation-view .route-scroll:has(> :nth-child(3):last-child) .route-chip-ms { grid-column: 2; margin: 0; }
+    }
     #navigation-view .ai-board-button { top: 4px; right: 4px; width: 30px; height: 30px; font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1364,15 +1549,6 @@ body.clock-layout-corner #weather-info {
   font-size: 11px;
   color: var(--text-tertiary);
 }
-
-/* 抽屉展开时让位，避免压在快捷方式上 */
-body.navigation-open.clock-layout-right-rail .datetime-display,
-body.navigation-open.clock-layout-corner .datetime-display {
-  opacity: 0;
-  visibility: hidden;
-}
-body.navigation-open.clock-layout-watermark #current-time { opacity: 0; }
-body.clock-layout-hero.navigation-open #current-time { font-size: 38px; letter-spacing: -.04em; }
 
 @media (max-width: 760px) {
   body.clock-layout-right-rail .datetime-display { top: auto; bottom: 16px; right: 12px; transform: none; gap: 4px; }
@@ -1894,53 +2070,6 @@ body.liquid-home.panel-surface-plain .navigation-shell {
     }
 }
 
-/* ============================================================
-   合并搜索（v1.59）：面板打开时只保留首页主搜索框
-   ============================================================ */
-/* JS 会给独立搜索框加 hidden，但 .navigation-find 的 display:flex 会盖掉 UA 的 [hidden]。
-   合并模式下 toolbar 只剩这个隐藏的搜索框（高度归零，不再留占位空白）；
-   「默认线路」下拉已在 init 时移入 #view-tabs 行右端，两种模式都成立。 */
-.navigation-find[hidden] { display: none !important; }
-
-/* 模式徽标：作为搜索框内部第一个元素行内排列（DOM 里就是首位），
-   永远与 input / 引擎按钮对齐，不再用绝对定位悬在边框上错位 */
-.search-mode-badge {
-    display: none;
-    flex: none;
-    align-items: center;
-    margin-left: 7px;
-    padding: 5px 9px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
-    color: var(--primary-color);
-    font-size: 11px;
-    line-height: 1;
-    letter-spacing: .02em;
-    white-space: nowrap;
-    pointer-events: none;
-}
-body.navigation-open.unified-search .search-container { border-color: color-mix(in srgb, var(--primary-color) 45%, transparent); }
-body.navigation-open.unified-search .search-mode-badge { display: inline-flex; }
-
-/* 左/右侧栏、顶栏、底栏、Hero 布局原本在抽屉打开时隐藏搜索框；
-   合并后必须让主框回到正常文档流，否则快捷方式就没有筛选入口了。 */
-body.navigation-open.unified-search .home-header > .search-container-wrapper {
-    display: block;
-    position: static;
-    inset: auto;
-    left: auto; right: auto; top: auto; bottom: auto;
-    transform: none;
-    width: 100%;
-    max-width: none;
-    margin: 0 0 12px;
-}
-body.navigation-open.unified-search .search-container {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    max-width: none;
-}
-
 /* 端口服务卡片：没有网页地址，用服务类型图标代替首字母 */
 #navigation-view .service-resource .link-card-thumbnail.service-icon { display: grid; place-items: center; background: rgb(var(--primary-rgb) / .1); color: var(--primary-color); }
 #navigation-view .service-resource .link-card-thumbnail.service-icon > i { font-size: 20px; }
@@ -2037,41 +2166,16 @@ body.minimal-mode[data-min-bg="aurora"]::before {
     #navigation-view .route-settings-button { width: 27px; height: 25px; font-size: 18px; }
 }
 
-/* 视图标签上的数量：不单独占一行统计条（v1.79） */
-#navigation-view .view-tab-count {
-    margin-left: 5px;
-    padding: 0 4px;
-    border-radius: 6px;
-    background: rgb(var(--primary-rgb) / .1);
-    color: var(--text-secondary);
-    font-size: 9px;
-    font-weight: 600;
-    line-height: 14px;
-    font-variant-numeric: tabular-nums;
-}
-#navigation-view .view-tab.active .view-tab-count {
-    background: rgb(var(--primary-rgb) / .2);
-    color: var(--primary-color);
-}
-/* 设备数紧挨「默认线路」 */
-#navigation-view .view-tab-devices {
-    flex: none;
-    margin-left: 2px;
-    padding: 0 6px;
-    color: var(--text-tertiary);
-    font-size: 11px;
-    white-space: nowrap;
-}
-
-/* 设备在线状态（v1.88.1 重做）：徽章末尾的小圆点 + 毛玻璃明细 */
+/* 设备状态附在名称下方，与可点击的访问线路区分。 */
 #navigation-view .device-chip {
     gap: 5px;
-    padding: 3px 8px;
-    border: 1px solid color-mix(in srgb, var(--text-tertiary) 12%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-tertiary) 7%, transparent);
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    font-size: 11px;
     color: var(--text-secondary);
 }
+#navigation-view .device-chip.device-chip-multi { padding: 3px 7px; }
 #navigation-view .host-status-dot {
     flex: none;
     width: 5px;
@@ -2203,33 +2307,5 @@ body.navigation-open .weather-clouds span {
     animation-play-state: paused;
 }
 
-/* 抽屉打开时收起首页右上角的浮按钮（自动选路 / 设置），
-   统一由抽屉自己的工具栏承担，避免「上面多一层」的突兀感（v1.96） */
-body.navigation-open .top-right-buttons { display: none; }
-
-/* 抽屉工具栏里的设置入口 */
-.navigation-icon-button {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border: 1px solid var(--glass-line);
-    border-radius: 11px;
-    background: rgb(255 255 255 / .24);
-    color: var(--text-secondary);
-    font-size: 16px;
-    cursor: pointer;
-    transition: color .15s, border-color .15s;
-}
-.navigation-icon-button:hover {
-    color: var(--primary-color);
-    border-color: color-mix(in srgb, var(--primary-color) 36%, transparent);
-}
-
-/* 抽屉打开时收起整条首页工具栏（时钟 / 天气 / 合并搜索 / 自动选路 / 设置）。
-   之前它作为悬浮条压在抽屉上方，和抽屉卡片割裂，看起来像「多了些首页按钮」（v1.96.1）。
-   搜索与设置改由抽屉自己的工具栏承担，视觉上只剩一张面板。 */
-body.navigation-open .home-header { display: none !important; }
 body.navigation-open .home-grid-toolbar,
 body.navigation-open #home-icon-grid { display: none !important; }

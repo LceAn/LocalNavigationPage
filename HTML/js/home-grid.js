@@ -104,8 +104,8 @@
     function buildTile(item, address) {
         const tile = document.createElement('span');
         tile.className = 'home-icon-tile';
-        if (typeof tileHueClass === 'function') tile.classList.add(tileHueClass(item.name));
-        tile.textContent = firstLetter(item.name);
+        if (typeof paintLinkFallback === 'function') paintLinkFallback(tile, item);
+        else tile.textContent = firstLetter(item.name);
 
         const sources = typeof buildLinkIconSources === 'function'
             ? buildLinkIconSources(item, address, {
@@ -350,6 +350,7 @@
             button.type = 'button';
             button.className = 'home-icon';
             button.title = item.name || '';
+            button.setAttribute('aria-label', item.name || '未命名');
             button.dataset.linkId = String(item.ID);
             const preferred = typeof getPreferredUrlInfo === 'function' ? getPreferredUrlInfo(item) : null;
             button.append(buildTile(item, preferred?.address || ''));

@@ -1,4 +1,4 @@
-/* 搜索联动。抽屉打开时首页工具栏会隐藏，两个输入框按偏好共享或独立保存关键词。 */
+/* 同一个顶栏包含网页搜索与抽屉筛选框，按偏好共享或独立保存关键词。 */
 (function (global) {
     'use strict';
 
@@ -69,13 +69,27 @@
             input.placeholder = text;
         } else if (allowFallback && typeof global.updateSearchPlaceholder === 'function') {
             global.updateSearchPlaceholder();
-        } else if (input.dataset && input.dataset.lnpBasePlaceholder) {
+        } else if (allowFallback && input.dataset && input.dataset.lnpBasePlaceholder) {
             input.placeholder = input.dataset.lnpBasePlaceholder;
         }
     }
 
     function lnpSetNavigationQuery(value) {
         if (typeof global.setNavigationQuery === 'function') global.setNavigationQuery(value);
+    }
+
+    // 窄屏时只显示功能名称，回车行为保留在辅助说明里。宽度改变时不重置筛选结果。
+    var narrow = global.matchMedia?.('(max-width: 640px)');
+    function updateDrawerPrompt(drawerInput, open, mode) {
+        if (!drawerInput) return;
+        const label = lnpIsZh() ? '查找快捷方式' : 'Find shortcuts';
+        const compact = lnpIsZh() ? '查找入口' : 'Find';
+        const hint = lnpUnifiedSearchPlaceholder({ open, mode, enterAction: lnpShortcutEnterAction(), isZh: lnpIsZh() });
+        // 同一视口下网络名称和时钟也会占用宽度，按输入框本身选择文案。
+        const width = drawerInput.clientWidth || Infinity;
+        const showHint = width >= (lnpIsZh() ? 232 : 320);
+        drawerInput.placeholder = narrow?.matches || width < 124 ? compact : (showHint && hint) || label;
+        drawerInput.setAttribute?.('aria-description', hint);
     }
 
     function lnpApplyUnifiedSearchMode() {
@@ -90,10 +104,7 @@
         if (find) find.hidden = false;
         var input = doc.getElementById('search-input');
         var drawerInput = doc.getElementById('navigation-search');
-        if (drawerInput) {
-            drawerInput.placeholder = lnpUnifiedSearchPlaceholder({ open, mode, enterAction: lnpShortcutEnterAction(), isZh: lnpIsZh() })
-                || (lnpIsZh() ? '查找快捷方式' : 'Find shortcuts');
-        }
+        updateDrawerPrompt(drawerInput, open, mode);
         if (open) {
             if (mode === 'merged') lnpApplyMainSearchValue(input?.value);
             else lnpSetNavigationQuery(doc.getElementById('navigation-search')?.value || '');
@@ -161,22 +172,9 @@
         lnpOpenFirstMatch(card);
     }
 
-    /* 「默认线路」下拉搬到标签行右端：合并模式下原 toolbar 行只剩被隐藏的
-       独立搜索框，不再为它保留一整行空白。一次性移动，之后由
-       home-render 的 renderViewTabs 负责在重绘标签时把它保留在行尾。 */
-    function lnpMoveNetworkModeSelect() {
-        var doc = global.document;
-        var select = doc.querySelector('.navigation-toolbar .navigation-select');
-        var tabs = doc.getElementById('view-tabs');
-        if (!select || !tabs || select.dataset.lnpInTabs === '1') return;
-        tabs.appendChild(select);
-        select.dataset.lnpInTabs = '1';
-    }
-
     function lnpInit() {
         var doc = global.document;
         if (!doc) return;
-        lnpMoveNetworkModeSelect();
         var input = doc.getElementById('search-input');
         if (input) {
             if (!input.dataset.lnpBasePlaceholder) input.dataset.lnpBasePlaceholder = input.getAttribute('placeholder') || '';
@@ -188,6 +186,14 @@
         });
         // capture 阶段拦截：先于 main.js 在 input 上注册的回车监听器
         doc.addEventListener('keydown', lnpOnMainKeydown, true);
+        const refreshPrompt = () => updateDrawerPrompt(drawerInput, lnpIsNavigationOpen(), lnpShortcutSearchMode());
+        if (drawerInput && global.ResizeObserver) {
+            new global.ResizeObserver(refreshPrompt).observe(drawerInput);
+        }
+        narrow?.addEventListener?.('change', () => {
+            refreshPrompt();
+            global.updateSearchPlaceholder?.();
+        });
         lnpApplyUnifiedSearchMode();
     }
 

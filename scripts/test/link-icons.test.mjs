@@ -86,3 +86,25 @@ test('normalizeLinkIconMode 与 mshots 识别：非法值回退 auto', () => {
     assert.equal(api.isMshotsThumbnail('https://s0.wp.com/mshots/v1/a'), true);
     assert.equal(api.isMshotsThumbnail('https://a.example/i.png'), false);
 });
+
+test('自动图标区分同一首字的服务，未识别名称和首字母模式保持原样', () => {
+    const { linkFallbackGlyph } = iconsFixture();
+    assert.equal(linkFallbackGlyph({ name: '云端相册' }), 'ri-image-2-line');
+    assert.equal(linkFallbackGlyph({ name: '云笔记' }), 'ri-sticky-note-line');
+    assert.equal(linkFallbackGlyph({ name: '云笔记', kind: 'mcp' }), 'ri-plug-2-line');
+    assert.equal(linkFallbackGlyph({ name: '云笔记', kind: 'skill' }), 'ri-puzzle-line');
+    for (const mode of ['letter', 'service', 'legacy']) {
+        assert.equal(linkFallbackGlyph({ name: '相册', kind: 'ai' }, mode), '');
+    }
+    assert.equal(linkFallbackGlyph({ name: '其他', urls: [{ address: 'https://photos.example.test' }] }), '');
+    assert.equal(linkFallbackGlyph({ name: '其他', kind: 'constructor' }), '');
+});
+
+test('缺图时的用途图标全部来自随包分发的字形', () => {
+    const source = readFileSync(new URL('../../HTML/js/link-icons.js', import.meta.url), 'utf8');
+    const rules = source.slice(source.indexOf('const kindGlyphs'), source.indexOf('function linkFallbackGlyph'));
+    const icons = readFileSync(new URL('../../HTML/CSS/remixicon.css', import.meta.url), 'utf8');
+    const glyphs = Array.from(rules.matchAll(/, '([a-z0-9-]+)'\]/g), m => m[1]);
+    assert.ok(glyphs.length > 10);
+    for (const glyph of glyphs) assert.ok(icons.includes('.ri-' + glyph + '-line:'), glyph);
+});

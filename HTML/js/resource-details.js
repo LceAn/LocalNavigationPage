@@ -127,32 +127,8 @@
 
     function switchResourceDevice(member) {
         if (!member || String(member.ID) === String(item?.ID)) return;
-        request?.abort();
-        clearInterval(polling);
-        item = member;
-        const isModelEntry = Boolean(String(member.model || '').trim());
-        const kind = isModelEntry ? 'model' : getNavigationItemKind(member);
-        const preferred = getPreferredUrlInfo(member);
-        address = getSafeLinkUrls(member).length && /^https?:\/\//i.test(preferred?.address || '') ? preferred.address : '';
-        activeTab = kind === 'service' ? 'listen' : kind === 'mcp' ? 'tools' : isModelEntry ? 'call' : kind === 'ai' ? 'models' : 'guide';
-        toolQuery = '';
-        modelQuery = '';
-        detail = { ...member, kind, tools: [], files: [], models: [], probe: null,
-            status: isModelEntry ? { state: 'available', message: '地址跟随所属服务' } : { state: 'checking' },
-            ...(isModelEntry ? { detectionLocation: '所属服务' } : {}),
-            connection: kind === 'mcp' ? { transport: member.transport || (address ? 'http' : 'stdio'), command: member.command, args: member.args, endpoint: address } : undefined };
-        document.getElementById('resource-title').textContent = member.name;
-        document.getElementById('resource-description').textContent = member.remarks || member.description || '';
-        document.getElementById('resource-kind').textContent = isModelEntry ? 'AI MODEL' : kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
-        renderDeviceSwitcher();
-        syncOpenButton(isModelEntry);
-        if (isModelEntry) render();
-        else {
-            load();
-            polling = setInterval(() => {
-                if (dialog.open && ['mcp', 'ai'].includes(kind) && !document.hidden && !loading) load(true);
-            }, 60000);
-        }
+        showResource(member);
+        document.getElementById('resource-devices')?.querySelector?.('[aria-pressed="true"]')?.focus({ preventScroll: true });
     }
 
     // ---------- AI 模型条目（kind=ai + model + serviceId） ----------
@@ -228,6 +204,28 @@
         return block;
     }
 
+    // 错误原因只在连接栏展示。清单为空时给出下一步，成功读取后才显示搜索框。
+    function emptyCatalog(kind) {
+        const tools = kind === 'tools';
+        const state = detail.status?.state;
+        const name = tools ? '工具' : '模型';
+        if (loading) return empty('正在读取' + name + '清单…', 'ri-loader-4-line ri-spin');
+        if (state === 'available') return empty(tools ? '服务当前未发布工具' : '服务当前没有部署模型', tools ? 'ri-tools-line' : 'ri-cpu-line');
+        const configured = state !== 'unconfigured' && state !== 'disabled';
+        const block = empty(configured ? name + '清单暂不可用' : '启用并配置服务后即可查看' + name, 'ri-plug-2-line');
+        if (configured) block.append(action('重试', () => load(true)));
+        return block;
+    }
+
+    function inspectionNote() {
+        if (loading) return '正在检测…';
+        if (detail.status?.state === 'available') {
+            if (detail.kind === 'mcp') return '工具清单来自本次服务发现';
+            if (detail.kind === 'ai') return '模型清单来自本次探测';
+        }
+        return detail.detectionLocation || '导航服务器';
+    }
+
     function serviceHost() {
         return typeof getLinkHost === 'function' ? getLinkHost(item) : null;
     }
@@ -247,7 +245,8 @@
         connectionPanel.replaceChildren();
         const state = detail.status?.state || 'checking';
         const status = element('div', 'resource-state');
-        status.dataset.state = state;
+        status.dataset.state = loading ? 'checking' : state;
+        status.setAttribute('role', 'status');
         status.append(element('span', 'resource-state-dot'), element('span', '', loading ? '正在检测' : detail.status?.message || '等待检测'));
         connectionPanel.append(status);
         if (detail.kind === 'service') {
@@ -400,7 +399,7 @@
     function renderToolList(list, count) {
         const query = toolQuery.toLowerCase().trim();
         const tools = (detail.tools || []).filter(tool => [tool.name, tool.title, tool.description].join(' ').toLowerCase().includes(query));
-        count.textContent = loading ? '正在读取工具清单' : detail.status?.state !== 'available' ? '工具清单' : query ? `${tools.length} / ${detail.tools.length} 个工具` : `${tools.length} 个已发布工具`;
+        count.textContent = query ? `${tools.length} / ${detail.tools.length} 个工具` : `${tools.length} 个已发布工具`;
         list.replaceChildren();
         tools.slice(0, visibleTools).forEach(tool => {
             const card = element('details', 'resource-tool');
@@ -433,7 +432,7 @@
             card.append(schema);
             list.append(card);
         });
-        if (!tools.length) list.append(empty(query ? '没有匹配的工具' : detail.status?.state === 'available' ? '服务当前未发布工具' : loading ? '正在发现服务工具…' : detail.status?.message || '尚未发现工具', loading ? 'ri-loader-4-line ri-spin' : 'ri-tools-line'));
+        if (!tools.length) list.append(empty('没有匹配的工具', 'ri-search-line'));
         if (tools.length > visibleTools) list.append(action('再显示 50 个', () => { visibleTools += 50; renderToolList(list, count); }));
     }
 
@@ -534,7 +533,7 @@
     function renderModelList(list, count) {
         const query = modelQuery.toLowerCase().trim();
         const models = (detail.models || []).filter(model => [model.id, model.family, model.parameterSize, model.quantization].join(' ').toLowerCase().includes(query));
-        count.textContent = loading ? '正在读取模型清单' : detail.status?.state !== 'available' ? '模型清单' : query ? `${models.length} / ${detail.models.length} 个模型` : `${models.length} 个已部署模型`;
+        count.textContent = query ? `${models.length} / ${detail.models.length} 个模型` : `${models.length} 个已部署模型`;
         list.replaceChildren();
         models.slice(0, visibleModels).forEach(model => {
             const row = element('div', 'resource-model');
@@ -566,7 +565,7 @@
             if (meta.children.length) row.append(meta);
             list.append(row);
         });
-        if (!models.length) list.append(empty(query ? '没有匹配的模型' : detail.status?.state === 'available' ? '服务当前没有部署模型' : loading ? '正在读取模型清单…' : detail.status?.message || '尚未发现模型', loading ? 'ri-loader-4-line ri-spin' : 'ri-cpu-line'));
+        if (!models.length) list.append(empty('没有匹配的模型', 'ri-search-line'));
         if (models.length > visibleModels) list.append(action('再显示 60 个', () => { visibleModels += 60; renderModelList(list, count); }));
     }
 
@@ -577,7 +576,7 @@
             const card = element('div', 'resource-service-state');
             card.dataset.state = state;
             card.append(element('i', state === 'online' ? 'ri-checkbox-circle-line' : state === 'offline' ? 'ri-close-circle-line' : 'ri-loader-4-line'));
-            card.append(element('strong', '', loading ? '正在检测端口…' : detail.status?.message || '等待检测'));
+            card.append(element('strong', '', loading ? '正在检测端口…' : state === 'online' ? '端口可连接' : state === 'offline' ? '端口未响应' : '尚未确认端口状态'));
             content.append(card,
                 element('p', 'resource-muted', '检测由导航服务器发起：只做 TCP 连接、不发送任何数据、不读取 banner。容器部署下若服务只绑定宿主机回环，可能显示未响应。'),
                 action('重新检测', () => load(true)));
@@ -617,6 +616,7 @@
             vault.append(element('p', 'resource-hint', '安全约定：本系统不存储任何密码、密钥或令牌；收集提示词也会主动剥离这类字段。'));
             content.append(vault);
         } else if (activeTab === 'tools') {
+            if (!detail.tools?.length) { content.append(emptyCatalog('tools')); return; }
             const toolbar = element('div', 'resource-tool-toolbar');
             const count = element('span', 'resource-muted');
             const search = element('input', 'resource-tool-search');
@@ -630,6 +630,7 @@
             content.append(toolbar, list);
             renderToolList(list, count);
         } else if (activeTab === 'models') {
+            if (!detail.models?.length) { content.append(emptyCatalog('models')); return; }
             const toolbar = element('div', 'resource-tool-toolbar');
             const count = element('span', 'resource-muted');
             const search = element('input', 'resource-tool-search');
@@ -691,7 +692,7 @@
                 element('pre', 'resource-config-code', curl));
         } else if (activeTab === 'config') {
             const configuration = detail.connection?.clientConfig;
-            if (!configuration) { content.append(empty('连接配置正在读取')); return; }
+            if (!configuration) { content.append(empty(loading ? '正在读取接入配置…' : '暂无接入配置')); return; }
             const header = element('div', 'resource-section-heading');
             const json = JSON.stringify(configuration, null, 2);
             header.append(element('h3', '', 'MCP 客户端配置'), copyButton(json, '复制配置'));
@@ -702,7 +703,7 @@
         } else if (activeTab === 'guide') {
             if (detail.markdown) content.append(renderMarkdown(detail.markdown));
             else {
-                content.append(empty(loading ? '正在读取技能说明…' : detail.status?.message || '尚未读取技能说明', loading ? 'ri-loader-4-line ri-spin' : 'ri-book-open-line'));
+                content.append(empty(loading ? '正在读取技能说明…' : '尚未读取技能说明', loading ? 'ri-loader-4-line ri-spin' : 'ri-book-open-line'));
                 if (!loading) content.append(element('p', 'resource-hint', '在设置中填写服务器上的技能目录。容器部署可通过 LNP_SKILLS_DIR 指向挂载后的技能根目录。'));
             }
         } else {
@@ -727,7 +728,7 @@
         renderContent();
         refresh.disabled = loading;
         refresh.classList.toggle('is-loading', loading);
-        document.getElementById('resource-status').textContent = loading ? '正在从导航服务器读取' : detail.kind === 'service' ? (detail.status?.message || '') : detail.kind === 'mcp' && detail.status?.state === 'available' ? '工具清单来自本次服务发现' : detail.kind === 'ai' && detail.status?.state === 'available' ? '模型清单来自本次探测' : detail.status?.message || '';
+        document.getElementById('resource-status').textContent = inspectionNote();
         const checked = detail.checkedAt ? new Date(detail.checkedAt) : null;
         document.getElementById('resource-checked').textContent = checked && !Number.isNaN(checked.getTime()) ? `${detail.cached ? '缓存检测' : '检测'} ${checked.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '';
         if (restoreSearch) {
@@ -783,13 +784,12 @@
             // AI 看板降级：导航服务器不可用（静态部署）或服务器探测失败时，浏览器直连本地服务
             if (detail.kind === 'ai' && address) {
                 const direct = await fetchAiModelsDirect(address, item.aiApiKey);
+                if (current !== generation || !dialog.open) return;
                 if (direct) {
                     detail = { ...detail, ...direct, models: direct.models, endpoint: direct.endpoint, detectionLocation: '浏览器直连', checkedAt: new Date().toISOString(), status: { state: 'available', message: `发现 ${direct.models.length} 个模型（浏览器直连）` } };
-                    clearTimeout(timer);
-                    if (current === generation && dialog.open) { loading = false; render(); }
                     return;
                 }
-                detail = { ...detail, models: [], checkedAt: new Date().toISOString(), status: { state: 'unavailable', message: controller.signal.aborted ? '检测超时，请重新检测' : '无法读取模型列表：请确认服务已启动；跨域受限时改用 npm run serve 部署可由服务器代为检测' } };
+                detail = { ...detail, models: [], detectionLocation: '浏览器直连', checkedAt: new Date().toISOString(), status: { state: 'unavailable', message: controller.signal.aborted ? '检测超时，请重新检测' : '无法读取模型列表：请确认服务已启动；跨域受限时改用 npm run serve 部署可由服务器代为检测' } };
             } else {
                 detail = { ...detail, tools: [], checkedAt: new Date().toISOString(), status: { state: 'unavailable', message: controller.signal.aborted ? '检测超时，请重新检测' : error.message } };
             }
@@ -799,11 +799,23 @@
         }
     }
 
-    window.openResourceDetails = (entry, source = document.activeElement) => {
+    function stopInspection() {
+        generation += 1;
+        loading = false;
         request?.abort();
         clearInterval(polling);
-        item = entry;
+    }
+
+    window.openResourceDetails = (entry, source = document.activeElement) => {
         trigger = source?.closest?.('#launcher') ? document.getElementById('open-navigation') : source;
+        deviceMembers = Array.isArray(entry.members) && entry.members.length > 1 ? entry.members : null;
+        showResource(entry);
+    };
+
+    // 初次打开与切换设备走同一流程，保留设备列表和关闭后要恢复的焦点。
+    function showResource(entry) {
+        stopInspection();
+        item = entry;
         // 模型条目（kind=ai + model）不是服务：地址继承所属服务，详情不探测，直接给调用方式
         const isModelEntry = Boolean(String(entry.model || '').trim());
         const kind = isModelEntry ? 'model' : getNavigationItemKind(entry);
@@ -823,23 +835,22 @@
         document.getElementById('resource-title').textContent = entry.name;
         document.getElementById('resource-description').textContent = entry.remarks || entry.description || '';
         document.getElementById('resource-kind').textContent = isModelEntry ? 'AI MODEL' : kind === 'mcp' ? 'MCP SERVER' : kind === 'ai' ? 'AI SERVICE' : kind === 'service' ? 'PORT SERVICE' : 'SKILL';
-        // 合并卡片的成员：详情里直接切换设备
-        deviceMembers = Array.isArray(entry.members) && entry.members.length > 1 ? entry.members : null;
         renderDeviceSwitcher();
         syncOpenButton(isModelEntry);
+        refresh.hidden = isModelEntry;
         const avatar = document.getElementById('resource-avatar');
-        avatar.className = 'resource-avatar ' + tileHueClass(entry.name);
-        avatar.textContent = String(entry.name || '?').slice(0, 1).toUpperCase();
+        avatar.className = 'resource-avatar';
+        paintLinkFallback(avatar, entry);
         if (!dialog.open) dialog.showModal();
         document.body.classList.add('resource-detail-open');
         content.scrollTop = 0;
         // 模型条目不请求探测（地址与服务信息都来自所属服务），直接渲染
-        if (isModelEntry) render();
-        else load();
-        polling = setInterval(() => {
-            if (dialog.open && ['mcp', 'ai'].includes(kind) && !document.hidden && !loading) load(true);
+        if (isModelEntry) { render(); return; }
+        load();
+        if (['mcp', 'ai'].includes(kind)) polling = setInterval(() => {
+            if (dialog.open && !document.hidden && !loading) load(true);
         }, 60000);
-    };
+    }
 
     document.getElementById('resource-close').addEventListener('click', () => dialog.close());
     refresh.addEventListener('click', () => load(true));
@@ -854,9 +865,7 @@
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
     });
     dialog.addEventListener('close', () => {
-        generation += 1;
-        request?.abort();
-        clearInterval(polling);
+        stopInspection();
         deviceMembers = null;
         document.body.classList.remove('resource-detail-open');
         if (trigger?.isConnected) trigger.focus({ preventScroll: true });

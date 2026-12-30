@@ -476,7 +476,10 @@ function updateSearchPlaceholder() {
     const mode = getSearchEngineDisplay();
     const engine = getDefaultSearchEngine();
     const isZh = String(getSetting('language', 'zh-CN') || 'zh-CN').toLowerCase().startsWith('zh');
-    if (!engine || !isZh || mode === 'all') {
+    if (window.matchMedia?.('(max-width: 640px)')?.matches) {
+        input.placeholder = isZh ? '搜索网页' : 'Search the web';
+        if (mode === 'hidden' && engine) input.placeholder = isZh ? '搜索 · ' + engine.name : 'Search · ' + engine.name;
+    } else if (!engine || !isZh || mode === 'all') {
         input.placeholder = base;
     } else {
         input.placeholder = mode === 'hidden'

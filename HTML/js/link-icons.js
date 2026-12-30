@@ -9,8 +9,8 @@
  * 这样既拿得到服务自己的 logo，又规避了混合内容（https 页面加载 http 图片）与跨域问题，
  * 内网拓扑也不会泄露给第三方。
  *
- * 解析结果是一串「候选地址」，渲染层按顺序尝试，全部失败再回退首字母方块。
- * 全部为纯函数，方便在无 DOM 的测试里直接断言。
+ * 渲染层按顺序尝试候选地址。自动模式缺图时先按用途显示本地图标，未知用途仍用首字母。
+ * 地址和图标选择逻辑均为纯函数，最后由 paintLinkFallback 负责节点渲染。
  */
 (function (global) {
     'use strict';
@@ -109,6 +109,60 @@
         return out;
     }
 
+    // 仅匹配服务名称或类型，不根据主机名推断，不访问外部服务。
+    const kindGlyphs = new Map([
+        ['ai', 'robot-2'], ['model', 'cpu'], ['mcp', 'plug-2'], ['skill', 'puzzle'], ['service', 'server']
+    ]);
+    const glyphRules = [
+        [/相册|照片|图库|摄影|photo|immich|piwigo/i, 'image-2'],
+        [/音乐|播客|music|navidrome|audio/i, 'headphone'],
+        [/影音|媒体库|视频|电影|jellyfin|emby|plex|video/i, 'film'],
+        [/下载|种子|传输|torrent|aria2|download|transmission/i, 'download-cloud-2'],
+        [/代码|版本库|git(?:lab|hub|ea)?\b|forgejo|codeberg/i, 'git-branch'],
+        [/笔记|备忘|便笺|notes?|memos|obsidian/i, 'sticky-note'],
+        [/知识库|书库|阅读|wiki|bookstack|calibre/i, 'book-2'],
+        [/文档|表格|办公|office|docs?|paperless/i, 'file-text'],
+        [/日程|日历|日历表|待办|calendar|agenda|todo/i, 'calendar-2'],
+        [/智能家居|家庭自动化|home\s?assistant|homebridge|homekit/i, 'home-4'],
+        [/数据库|数据中心|database|postgres|mysql|redis/i, 'database-2'],
+        [/云盘|网盘|文件|存储|备份|nextcloud|syncthing|filebrowser|\bnas\b/i, 'folder-3'],
+        [/路由|网关|网络|openwrt|router|tailscale|adguard|\bdns\b/i, 'router'],
+        [/终端|命令行|terminal|\bssh\b/i, 'terminal'],
+        [/控制台|管理面板|仪表盘|dashboard|grafana|portainer/i, 'dashboard-3'],
+        [/服务器|虚拟机|宿主机|docker|server|proxmox/i, 'server'],
+        [/导航|书签|收藏|bookmark|homepage/i, 'compass-3'],
+        [/工具|tools?|utilit(?:y|ies)/i, 'tools']
+    ];
+
+    function linkFallbackGlyph(item, mode) {
+        if (lnpNormalizeIconMode(mode) !== 'auto') return '';
+        const glyph = kindGlyphs.get(item?.kind) || glyphRules.find(([pattern]) => pattern.test(item?.name || ''))?.[1];
+        return glyph ? 'ri-' + glyph + '-line' : '';
+    }
+
+    const TILE_HUES = [268, 212, 160, 25, 340, 292, 180, 45];
+    function tileHueClass(name) {
+        let hash = 0;
+        for (const ch of String(name || '')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+        return 'tile-hue-' + TILE_HUES[hash % TILE_HUES.length];
+    }
+
+    // 仅作装饰，服务的可访问名称由按钮或链接本身提供。
+    function paintLinkFallback(element, item) {
+        const glyph = linkFallbackGlyph(item, global.getSetting?.('linkIconMode', 'auto'));
+        element.setAttribute('aria-hidden', 'true');
+        element.classList.add(tileHueClass(item.name));
+        element.classList.toggle('has-glyph', Boolean(glyph));
+        element.textContent = '';
+        if (glyph) {
+            const icon = global.document.createElement('i');
+            icon.className = glyph;
+            element.append(icon);
+        } else {
+            element.textContent = Array.from(String(item.name || '').trim())[0]?.toUpperCase() || '?';
+        }
+    }
+
     function lnpBumpIconCacheBust() {
         lnpIconCacheBust += 1;
         return lnpIconCacheBust;
@@ -125,6 +179,7 @@
         faviconProxyUrl: lnpFaviconProxyUrl,
         thirdPartyFaviconUrl: lnpThirdPartyFaviconUrl,
         buildLinkIconSources: lnpBuildLinkIconSources,
+        linkFallbackGlyph, tileHueClass, paintLinkFallback,
         bumpLinkIconCacheBust: lnpBumpIconCacheBust,
         getLinkIconCacheBust: lnpGetIconCacheBust
     });

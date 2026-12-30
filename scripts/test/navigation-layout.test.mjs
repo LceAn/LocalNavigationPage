@@ -29,7 +29,7 @@ function layoutFixture({ reducedMotion = false } = {}) {
     links: [],
     document: {
       body: {
-        classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+        classList: { add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name) },
         insertBefore(item) { item.parent = 'body'; }
       },
       querySelector: selector => ({ '.home-header': header, '.top-right-buttons': tools, 'main.container': main })[selector],
@@ -139,7 +139,7 @@ function initFixture({ withCategoryModal = false } = {}) {
   });
   context.window = context;
   vm.runInContext(readFileSync(new URL('../../HTML/js/navigation.js', import.meta.url), 'utf8'), context);
-  return { handlers, appended, strayText, linkModal, categoryModal };
+  return { handlers, appended, strayText, linkModal, categoryModal, byId, context };
 }
 
 test('初始化只把存在的弹窗移到 body，不在页面底部留下 null 文本', () => {
@@ -155,4 +155,59 @@ test('旧结构中两个弹窗同时存在时，仍然都会被移到 body', () 
   fixture.handlers.DOMContentLoaded();
   assert.deepEqual(fixture.appended, [fixture.linkModal, fixture.categoryModal]);
   assert.deepEqual(fixture.strayText, []);
+});
+
+test('抽屉用可见输入框的位置过渡，关闭时恢复页面滚动位置和焦点', () => {
+  const f = layoutFixture();
+  const scroll = [];
+  f.api.scrollY = 350;
+  f.api.scrollTo = ({top}) => scroll.push(top);
+  f.search.matches = sel => sel === '.search-container-wrapper';
+  const query = f.api.document.querySelector;
+  let moved = 0;
+  const find = {
+    getBoundingClientRect: () => ({ left: 315, top: 24, width: 550, height: 40 }),
+    animate() { moved++; return { cancel() {} }; }
+  };
+  f.api.document.querySelector = selector => selector === '.navigation-find' ? find : query(selector);
+  let focused = false;
+  f.api.document.getElementById('open-navigation').focus = () => { focused = true; };
+  f.api.openNavigation();
+  assert.equal(moved, 1);
+  f.api.scrollY = 0;
+  f.api.document.activeElement = {id:'navigation-search'};
+  f.api.closeNavigation();
+  assert.deepEqual(scroll,[0,350]);
+  assert.equal(focused,true);
+});
+
+test('关闭动画偏好同样适用于抽屉切换', () => {
+  const f = layoutFixture();
+  f.classes.add('animations-off');
+  f.api.openNavigation();
+  f.api.closeNavigation();
+  assert.equal(f.animations.length, 0);
+  assert.equal(f.tools.parent, 'body');
+});
+
+test('抽屉内 Escape 先清除关键词，再退出抽屉', () => {
+  const f = initFixture();
+  f.context.Event = Event;
+  f.handlers.DOMContentLoaded();
+  f.byId['navigation-view'].hidden = false;
+  let closed = 0, inputs = 0;
+  f.context.closeNavigation = () => closed++;
+  f.context.document.querySelector = () => null;
+  const target = {id:'navigation-search', value:'home', dispatchEvent(event) {
+    assert.equal(event.type, 'input');
+    assert.ok(event.bubbles);
+    inputs++;
+  }};
+  const escape = () => f.handlers.keydown({ key: 'Escape', target, preventDefault() {} });
+  escape();
+  assert.equal(target.value, '');
+  assert.equal(inputs, 1);
+  assert.equal(closed, 0);
+  escape();
+  assert.equal(closed, 1);
 });

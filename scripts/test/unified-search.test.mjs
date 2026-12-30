@@ -9,6 +9,7 @@ function searchFixture(settings = {}, dom = {}) {
     const context = vm.createContext({
         console,
         URL,
+        matchMedia: dom.matchMedia,
         document: {
             readyState: 'loading',
             addEventListener: dom.addEventListener || (() => {}),
@@ -239,4 +240,38 @@ test('独立模式保留首页关键词，回车不把本机服务名提交给�
     assert.equal(fixture.main.value, 'NAS');
     assert.equal(fixture.clicks(), 1);
     assert.deepEqual(fixture.web, []);
+});
+
+test('窄屏使用短提示，回车行为仍可读，旋转屏幕不清空关键词', () => {
+    const media = { matches: true, addEventListener(name, callback) { this[name] = callback; } };
+    const handlers = {};
+    const field = {
+        value: '', addEventListener() {},
+        setAttribute(name, value) { this[name] = value; }
+    };
+    searchFixture({ shortcutSearchMode: 'merged', shortcutSearchEnter: 'web' }, {
+        matchMedia: () => media,
+        getElementById: id => ({'navigation-view': {hidden: false}, 'navigation-search':field}[id]),
+        addEventListener(name, callback) { handlers[name] = callback; }
+    });
+    handlers.DOMContentLoaded();
+    assert.equal(field.placeholder,'查找入口');
+    assert.match(field['aria-description'],/回车搜索网页/);
+    field.value = '云盘';
+    media.matches = false;
+    field.clientWidth = 172;
+    media.change();
+    assert.equal(field.placeholder, '查找快捷方式');
+    assert.match(field['aria-description'], /回车搜索网页/);
+    field.clientWidth = 430;
+    media.change();
+    assert.match(field.placeholder,/回车搜索网页/);
+    assert.equal(field.value,'云盘');
+});
+
+test('网页搜索重新计算的移动端提示不会被旧的桌面提示覆盖', () => {
+    const input = { placeholder: '搜索网页', dataset: { lnpBasePlaceholder: '搜索网页，或用 / 切换引擎' } };
+    const api = searchFixture({}, {getElementById: id => id === 'navigation-view' ? {hidden:true} : null});
+    api.applyUnifiedSearchPlaceholder(input);
+    assert.equal(input.placeholder,'搜索网页');
 });

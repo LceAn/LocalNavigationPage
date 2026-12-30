@@ -24,14 +24,6 @@ function categoryIconFor(name) {
   return 'ri-folder-2-line';
 }
 
-// 磁贴着色:按名称哈希取一组和谐色相,避免满屏同色
-const TILE_HUES = [268, 212, 160, 25, 340, 292, 180, 45];
-function tileHueClass(name) {
-  let h = 0;
-  for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return 'tile-hue-' + TILE_HUES[h % TILE_HUES.length];
-}
-
 function renderRecentLinks(allLinks) {
     const container = document.getElementById('recent-links');
     if (!container) return;
@@ -111,8 +103,6 @@ function renderViewTabs(overview) {
         ? window.getVisibleViewTabItems()
         : fallback;
     tabs.hidden = false;
-    // 标签重绘时保留「默认线路」下拉（unified-search 把它移到了这一行右端）
-    const modeSelect = typeof tabs.querySelector === 'function' ? tabs.querySelector('.navigation-select') : null;
     const activeId = typeof window.getActiveViewTabId === 'function' ? window.getActiveViewTabId() : (navigationKind || 'all');
     const countFor = item => {
         if (!overview) return 0;
@@ -121,28 +111,51 @@ function renderViewTabs(overview) {
         if (item.kind === 'ai') return (overview.counts.ai || 0) + (overview.counts.model || 0);
         return overview.counts[item.kind] || 0;
     };
-    tabs.innerHTML = items.map(item => {
+    const devices = document.getElementById('navigation-devices');
+    if (devices) {
+        devices.hidden = !overview?.hostCount;
+        devices.textContent = overview?.hostCount ? overview.hostCount + ' 台设备' : '';
+    }
+    const active = document.activeElement;
+    const focusId = active?.dataset?.viewId;
+    const html = items.map(item => {
         const count = countFor(item);
         const badge = count ? `<span class="view-tab-count">${count}</span>` : '';
-        return `<button type="button" class="view-tab ${item.id === activeId ? 'active' : ''}" data-view-id="${item.id}" data-kind="${item.kind}" aria-pressed="${item.id === activeId}">${escapeViewTabLabel(item.label)}${badge}</button>`;
+        const label = escapeViewTabLabel(item.label);
+        const pressed = item.id === activeId;
+        return `<button type="button" class="view-tab${pressed ? ' active' : ''}" data-view-id="${escapeViewTabLabel(item.id)}" data-kind="${escapeViewTabLabel(item.kind)}" aria-pressed="${pressed}" aria-controls="link-container">${label}${badge}</button>`;
     }).join('');
-    if (modeSelect) tabs.appendChild(modeSelect);
-    // 设备数紧挨「默认线路」，一行看完家底
-    if (overview) {
-        const devices = document.createElement('span');
-        devices.className = 'view-tab-devices';
-        devices.textContent = overview.hostCount + ' 台设备';
-        devices.title = '已登记的设备数（按主机去重）';
-        tabs.appendChild(devices);
-    }
-    tabs.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
-        if (typeof window.activateViewTab === 'function') {
-            window.activateViewTab(button.dataset.viewId);
-            return;
+    // 搜索、延迟刷新等不会改变标签时，保留焦点和横向滚动位置。
+    if (tabs.innerHTML === html) return;
+    const scroll = tabs.scrollLeft;
+    tabs.innerHTML = html;
+    const buttons = [...tabs.querySelectorAll('button')];
+    buttons.forEach((button, index) => {
+        button.addEventListener('click', () => {
+            if (typeof window.activateViewTab === 'function') {
+                window.activateViewTab(button.dataset.viewId);
+                return;
+            }
+            navigationKind = button.dataset.kind;
+            renderLinksByCategory(links);
+        });
+        button.addEventListener('keydown', event => {
+            const offset = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+            if (!offset || event.altKey || event.metaKey || event.ctrlKey) return;
+            event.preventDefault();
+            buttons[(index + offset + buttons.length) % buttons.length].focus();
+        });
+    });
+    tabs.scrollLeft = scroll || 0;
+    const focused = buttons.find(button => button.dataset.viewId === focusId);
+    if (focused) focused.focus({ preventScroll: true });
+    const selected = buttons.find(button => button.getAttribute('aria-pressed') === 'true');
+    if (selected && tabs.scrollWidth > tabs.clientWidth) {
+        const x = selected.getBoundingClientRect().left - tabs.getBoundingClientRect().left;
+        if (x < 0 || x + selected.offsetWidth > tabs.clientWidth) {
+            tabs.scrollLeft += x - (tabs.clientWidth - selected.offsetWidth) / 2;
         }
-        navigationKind = button.dataset.kind;
-        renderLinksByCategory(links);
-    }));
+    }
 }
 
 let currentViewType = '';
@@ -271,7 +284,8 @@ function renderLinksByCategory(allLinks) {
         : null;
     const terms = navigationQuery.split(/\s+/).filter(Boolean);
     const filtered = all.filter(item => {
-        if (navigationKind && getNavigationItemKind(item) !== navigationKind) return false;
+        const kind = getNavigationItemKind(item);
+        if (navigationKind && kind !== navigationKind && !(navigationKind === 'ai' && kind === 'model')) return false;
         if (!terms.length) return true;
         const text = getLinkSearchText(item);
         return terms.every(term => text.includes(term));
@@ -311,7 +325,25 @@ function renderLinksByCategory(allLinks) {
     if (!merged.length) {
         const empty = document.createElement('div');
         empty.className = 'home-empty';
-        empty.textContent = all.length ? '没有匹配的入口，试试其他关键词或类型' : '在设置中添加你的第一个快捷方式';
+        const icon = document.createElement('i');
+        icon.className = terms.length ? 'ri-search-line' : 'ri-apps-2-line';
+        icon.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('strong');
+        label.textContent = terms.length ? '没有找到匹配的快捷方式' : all.length ? '此类型暂无快捷方式' : '还没有快捷方式';
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.textContent = terms.length ? '清除搜索' : all.length ? '查看全部' : '打开设置';
+        action.addEventListener('click', () => {
+            if (terms.length) {
+                const field = document.getElementById('navigation-search');
+                field.value = '';
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.focus({ preventScroll: true });
+            } else if (all.length) {
+                window.activateViewTab('all');
+            } else document.getElementById('open-settings')?.click();
+        });
+        empty.append(icon, label, action);
         container.append(empty);
     }
     applyHomeCategoryDisplayMode();
@@ -484,15 +516,11 @@ function createHomeLinkElement(link, preferredType = '') {
     thumbCol.className = 'thumb-col';
     const thumbnail = document.createElement('div');
     thumbnail.className = 'link-card-thumbnail';
-    // 首字母方块始终作底：图片加载期间不空白，全部候选失败时也不会裂图。
-    const applyLetterAvatar = () => {
-        thumbnail.classList.add('placeholder', 'letter', tileHueClass(link.name));
-        thumbnail.textContent = String(link.name || '?').trim().charAt(0).toUpperCase() || '?';
-        thumbnail.classList.remove('has-icon');
-    };
-    applyLetterAvatar();
+    // 图片加载期间显示本地占位图；图片不可用时仍可识别。
+    thumbnail.classList.add('placeholder', 'letter');
+    paintLinkFallback(thumbnail, link);
 
-    // 图标候选链：自定义图片 → 服务自身 Logo（/api/favicon 同源代理）→ 在线截图/favicon → 首字母。
+    // 图标候选链：自定义图片 → 服务自身 Logo（/api/favicon 同源代理）→ 在线截图/favicon → 本地图标。
     // 内网与 Tailscale 服务也能显示它自己的 logo，不再依赖第三方服务能否访问内网。
     const iconSources = typeof buildLinkIconSources === 'function'
         ? buildLinkIconSources(link, preferredUrlInfo.address, {
@@ -514,7 +542,6 @@ function createHomeLinkElement(link, preferredType = '') {
         const tryNextIcon = () => {
             if (iconIndex >= iconSources.length) {
                 img.remove();
-                applyLetterAvatar();
                 return;
             }
             const candidate = iconSources[iconIndex++];

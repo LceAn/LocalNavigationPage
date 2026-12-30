@@ -312,12 +312,12 @@ function initDisplaySettings() {
 // 更新天气功能（支持多地区）
 const WEATHER_CACHE_MS = 15 * 60 * 1000; // wttr.in 限流防护:15 分钟内复用上次结果
 
-function getCachedWeather(cities, unit) {
+function getCachedWeather(cities, unit, maxAge = WEATHER_CACHE_MS) {
     try {
         const c = JSON.parse(localStorage.getItem('weatherCache') || 'null');
         if (!c) return null;
         if (c.cities !== cities.join(',') || c.unit !== unit) return null;
-        if (!Number.isFinite(c.ts) || c.ts > Date.now() || Date.now() - c.ts > WEATHER_CACHE_MS) return null;
+        if (!Number.isFinite(c.ts) || c.ts > Date.now() || Date.now() - c.ts > maxAge) return null;
         return c;
     } catch { return null; }
 }
@@ -362,7 +362,7 @@ function updateWeather(force = false) {
     }
     const cached = !force && getCachedWeather([cities[0]], unit);
     if (cached?.text) renderWeatherTextFromCache(cached);
-    else fetchWeatherForCity(cities[0], unit, 'weather-text');
+    else return fetchWeatherForCity(cities[0], unit, 'weather-text');
 }
 
 function weatherObservationFromText(text, city, at) {
@@ -405,14 +405,41 @@ function attachWeatherDetail(detail, unit) {
 
 
 // 获取指定城市的天气
+// 图标与天气特效使用相同的分类，即使关闭动态特效也能识别天气。
+function updateWeatherGlyph(observation) {
+    const glyph = document.getElementById('weather-glyph');
+    if (!glyph) return;
+    const { code, description } = observation || {};
+    const kind = observation && typeof getWeatherAtmosphereCondition === 'function'
+        ? getWeatherAtmosphereCondition(code, description).split('-')[0] : '';
+    const night = typeof resolveWeatherDaypart === 'function' && resolveWeatherDaypart() === 'night';
+    const name = {
+        clear: night ? 'moon' : 'sun', cloudy: 'cloudy', rain: 'rainy', drizzle: 'rainy',
+        thunder: 'thunderstorms', snow: 'snowy', hail: 'snowy', sleet: 'snowy',
+        fog: 'mist', haze: 'mist', dust: 'windy', wind: 'windy'
+    }[kind] || 'cloud';
+    glyph.className = 'ri-' + name + '-line';
+}
+
 function fetchWeatherForCity(city, unit, elementId) {
     const requestId = ++weatherRequestId;
     const weatherInfo = document.getElementById('weather-info');
     weatherInfo?.querySelector('.weather-detail')?.remove();
     weatherInfo?.classList.remove('has-detail');
     const weatherText = document.getElementById(elementId);
+    const previous = getCachedWeather([city], unit, 2 * 60 * 60 * 1000);
+    function renderOfflineWeather() {
+        // 缓存仅用于带时间标注的文本。过期观测不能驱动当前天气特效。
+        window.applyWeatherAtmosphere?.(null);
+        updateWeatherGlyph(null);
+        if (!weatherText) return;
+        const lastTime = previous?.text && new Date(previous.ts).toTimeString().slice(0, 5);
+        weatherText.textContent = lastTime ? `${previous.text} · ${lastTime} 缓存` : '天气暂不可用';
+        weatherText.classList.remove('loading');
+        weatherText.classList.add('loaded');
+    }
     if (weatherText) {
-        weatherText.textContent = '加载中...';
+        weatherText.textContent = previous?.text || '加载中…';
         weatherText.classList.add('loading');
         weatherText.classList.remove('loaded');
     }
@@ -507,9 +534,10 @@ function fetchWeatherForCity(city, unit, elementId) {
             .then(text => {
                 const rendered = renderWeatherText(text);
                 if (requestId !== weatherRequestId) return;
-                if (!rendered) { window.applyWeatherAtmosphere?.(null); return; }
+                if (!rendered) { renderOfflineWeather(); return; }
                 const atmosphere = weatherObservationFromText(rendered, city, Date.now());
                 setCachedWeather([city], unit, { text: rendered, unit, atmosphere });
+                updateWeatherGlyph(atmosphere);
                 window.applyWeatherAtmosphere?.(atmosphere);
             });
     }
@@ -561,17 +589,12 @@ function fetchWeatherForCity(city, unit, elementId) {
             } catch (e) { /* 配额满则忽略 */ }
 
             attachWeatherDetail(detail, unit);
+            updateWeatherGlyph(atmosphere);
             window.applyWeatherAtmosphere?.(atmosphere);
         })
         .catch(() => fetchShortTextWeather())
         .catch(() => {
-            if (requestId !== weatherRequestId) return;
-            window.applyWeatherAtmosphere?.(null);
-            if (weatherText) {
-                weatherText.textContent = '天气暂不可用';
-                weatherText.classList.remove('loading');
-                weatherText.classList.add('loaded');
-            }
+            if (requestId === weatherRequestId) renderOfflineWeather();
         });
 }
 
@@ -621,5 +644,7 @@ function renderWeatherTextFromCache(cached) {
         attachWeatherDetail(cached.detail, cached.unit || 'C');
     }
     const city = String(cached.cities || loadDisplaySettings().weatherCity).split(',')[0];
-    window.applyWeatherAtmosphere?.(cached.atmosphere || weatherObservationFromText(cached.text, city, cached.ts));
+    const observation = cached.atmosphere || weatherObservationFromText(cached.text, city, cached.ts);
+    updateWeatherGlyph(observation);
+    window.applyWeatherAtmosphere?.(observation);
 }

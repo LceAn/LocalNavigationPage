@@ -5,7 +5,7 @@
     const OPTIONS = {
         homeFlow: { center: '经典居中', left: '左对齐', first: '搜索在上', split: '左右分栏' },
         homeGap: { regular: '标准', close: '紧凑', airy: '舒展' },
-        infoFlow: { row: '横排', stack: '时钟在上', column: '纵排' },
+        infoFlow: { stack: '时钟在上', row: '横排', column: '纵排' },
         titleLook: { simple: '简洁', accent: '渐变', plaque: '玻璃铭牌' },
         titlePlace: { top: '信息条上方', bottom: '信息条下方' },
         dateLook: { simple: '简洁', pill: '胶囊', calendar: '日历签' },
@@ -206,6 +206,20 @@
     function fill(root, kind) {
         const config = CONFIG[kind];
         if (config.text) root.append(textRow(...config.text));
+        if (kind === 'weather') {
+            const reload = element('button', 'widget-weather-reload', '刷新天气');
+            reload.type = 'button';
+            reload.addEventListener('click', async () => {
+                reload.disabled = true;
+                reload.textContent = '更新中…';
+                try { await window.updateWeather?.(true); }
+                finally {
+                    reload.disabled = false;
+                    reload.textContent = '刷新天气';
+                }
+            });
+            root.append(reload);
+        }
         if (kind === 'grid') {
             root.append(element('p', 'widget-tip', '拖动图标可手动排序。横向卡片按可用宽度排列，需开启显示名称。'));
         } else if (kind === 'layout') {

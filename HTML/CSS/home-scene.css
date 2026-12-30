@@ -1,0 +1,449 @@
+/* 晴海。静态矢量层只负责背景，天气和粒子沿用自己的画布。 */
+body.liquid-home {
+    --text-primary: #142b46;
+    --text-secondary: #40546b;
+    --text-tertiary: #526980;
+    --glass-surface: rgb(249 253 255 / .64);
+    --glass-edge: rgb(255 255 255 / .86);
+    --glass-line: rgb(37 74 119 / .11);
+    --glass-card: rgb(255 255 255 / .72);
+    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / .66), 0 4px 10px -6px rgb(46 74 115 / .14), 0 18px 46px -26px rgb(30 71 125 / .28);
+    --tone-active: color-mix(in srgb, var(--primary-color) 78%, #002354);
+    --tone-fill: color-mix(in srgb, var(--primary-color) 76%, #003a78);
+    --tone-neutral: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    --tide-shine: #ffffff;
+    --tide-ice: #d8faff;
+    --tide-blue: #8fc8fa;
+    --tide-sea: #74e0df;
+    --tide-deep: #5894f5;
+    --scene-sky: radial-gradient(ellipse at 12% 12%, #fff9eb 0%, transparent 44%),
+        radial-gradient(ellipse at 86% -5%, #bedaff, transparent 53%),
+        radial-gradient(ellipse at 51% 51%, #f7fdff, transparent 53%),
+        linear-gradient(154deg, #f6faff 3%, #dbedff 51%, #d2ebfd);
+    --scene-soft: radial-gradient(ellipse at 20% 4%, #fff3e4, transparent 52%),
+        radial-gradient(ellipse at 15% 99%, #c1e8f9, transparent 52%),
+        radial-gradient(ellipse at 99% 21%, #dde2ff, transparent 60%), #e7f2fc;
+    --scene-mesh: radial-gradient(ellipse at 85% 0%, rgb(var(--primary-rgb) / .22), transparent 56%),
+        radial-gradient(ellipse at 10% 94%, rgb(66 192 188 / .23), transparent 54%),
+        linear-gradient(155deg, var(--bg-primary), var(--bg-tertiary));
+    --drawer-width: min(100%, 1460px);
+    --panel-ink: color-mix(in srgb, var(--bg-secondary) 87%, transparent);
+    --control-fill: color-mix(in srgb, var(--bg-secondary) 78%, transparent);
+    color-scheme: light;
+    color: var(--text-primary);
+}
+body.liquid-home.dark-mode {
+    color-scheme: dark;
+    --bg-primary: #0c1729;
+    --bg-secondary: #192a40;
+    --bg-tertiary: #23364d;
+    --text-primary: #f0f6ff;
+    --text-secondary: #c1d2e7;
+    --text-tertiary: #a6bcd5;
+    --glass-surface: rgb(25 43 66 / .76);
+    --glass-edge: rgb(201 226 255 / .19);
+    --glass-line: rgb(195 222 255 / .13);
+    --glass-card: rgb(31 49 74 / .84);
+    --glass-shadow: inset 0 1px 0 rgb(223 242 255 / .08), 0 18px 56px -22px rgb(0 7 20 / .58);
+    --tone-active: color-mix(in srgb, var(--primary-color) 75%, #ecf4ff);
+    --tone-fill: color-mix(in srgb, var(--primary-color) 46%, #002868);
+    --tide-shine: #538acc;
+    --tide-ice: #174779;
+    --tide-blue: #163f71;
+    --tide-sea: #156077;
+    --tide-deep: #071837;
+    --scene-sky: radial-gradient(ellipse at 78% 11%, #153759, transparent 55%),
+        radial-gradient(ellipse at 34% 54%, #18304a, transparent 57%),
+        linear-gradient(145deg, #101a32, #0b162c 80%);
+    --scene-soft: radial-gradient(ellipse at 18% 5%, #322e4b, transparent 55%),
+        radial-gradient(ellipse at 92% 75%, #174359, transparent 60%), #101b32;
+}
+body.liquid-home { background: var(--scene-sky); background-attachment: fixed; }
+body.liquid-home.homepage-background-soft { background: var(--scene-soft); background-attachment: fixed; }
+body.liquid-home.homepage-background-mesh { background: var(--scene-mesh); background-attachment: fixed; }
+body.liquid-home.homepage-background-clean { background: var(--bg-secondary); }
+body.liquid-home.homepage-background-focus { background: var(--bg-primary); }
+.tide-landscape {
+    display: none;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+}
+body.homepage-background-tide:not(.minimal-mode) .tide-landscape { display: block; }
+body.navigation-open .tide-landscape { opacity: .42; }
+body.liquid-home.home-shadow-deep { --glass-shadow: 0 24px 60px -18px rgb(17 48 92 / .34), inset 0 1px 0 var(--glass-edge); }
+body.liquid-home :is(button, select) { font-family: inherit; }
+body.liquid-home :is(button, [tabindex], a):focus-visible {
+    outline: 2px solid var(--tone-active);
+    outline-offset: 3px;
+}
+body.liquid-home ::selection { color: var(--text-primary); background: rgb(var(--primary-rgb) / .23); }
+
+/* 首页。仅装饰默认时钟，其他字型和悬浮位置保留用户指定的设置。 */
+body.liquid-home:not(.navigation-open) > .container {
+    padding-inline: clamp(18px, 4vw, 56px);
+}
+body.liquid-home:not(.navigation-open,.home-editing) > .container:not(.content-position-top,.content-position-bottom) {
+    padding-block: max(94px, 8svh) max(74px, 14svh);
+    justify-content: center;
+}
+body.liquid-home:not(.navigation-open):not(.home-editing) .page-header { padding: 0; }
+body.liquid-home:not(.navigation-open) .home-header .page-header h1 {
+    line-height: 1.3;
+    font-size: clamp(20px, 2.3vw, 30px);
+    font-weight: 650;
+}
+body.liquid-home:not(.navigation-open) .page-header h1::after { display: none; }
+body.liquid-home:not(.navigation-open)[data-title-look="plaque"] .page-header h1 { font-size: 18px; }
+body.liquid-home:not(.navigation-open).clock-layout-default .datetime-display { gap: 12px 18px; }
+body.liquid-home:not(.navigation-open).clock-layout-default .datetime-chip:not(#current-time) {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+    letter-spacing: .015em;
+    font-weight: 520;
+}
+body.liquid-home.clock-layout-default #current-time.clock-style-default {
+    font-family: var(--font-figures);
+    gap: 0;
+    align-items: baseline;
+    line-height: 1.13;
+    letter-spacing: -.055em;
+    font-weight: 560;
+}
+body.liquid-home:not(.navigation-open).clock-layout-default #current-time.clock-style-default {
+    font-size: clamp(40px, 4vw, 54px);
+}
+body.liquid-home:not(.navigation-open).clock-layout-default:is([data-info-flow="stack"],[data-info-flow="column"]) #current-time.clock-style-default {
+    font-size: clamp(60px, min(7vw, 10svh), 94px);
+}
+body.liquid-home:not(.navigation-open).clock-layout-default[data-home-flow="split"] #current-time.clock-style-default {
+    font-size: clamp(46px, 5.5vw, 68px);
+}
+body.liquid-home #current-time.clock-style-default > .clock-colon { margin: 0 .055em 0 .03em; transform: translateY(-.06em); }
+body.liquid-home.clock-layout-default #current-time.clock-style-default .clock-seconds {
+    margin-left: .18em;
+    font-weight: 500;
+    font-size: .54em;
+    letter-spacing: -.045em;
+    color: var(--text-secondary);
+}
+body.liquid-home #current-time.clock-style-default .clock-period { font-size: .32em; letter-spacing: 0; }
+body.liquid-home #current-time.clock-style-default .clock-seconds .clock-colon { margin-right: .04em; }
+body.liquid-home:not(.navigation-open).clock-layout-default #weather-info { gap: 7px; }
+body.liquid-home:not(.navigation-open)[data-weather-look="simple"] #weather-info > i { font-size: 18px; color: var(--tone-active); }
+body.liquid-home:not(.navigation-open) .datetime-chip.is-widget-editable { cursor: pointer; transition: color .18s; }
+body.liquid-home:not(.navigation-open) .datetime-display .datetime-chip.is-widget-editable:hover { color: var(--tone-active); }
+body.liquid-home:not(.navigation-open):not(.home-editing) .datetime-chip.is-widget-editing { outline: none; color: var(--tone-active); }
+body.liquid-home:not(.navigation-open) .home-header .page-header:has(+ .search-container-wrapper) { margin-bottom: var(--widget-gap, 29px); }
+body.liquid-home:not(.navigation-open):is([data-home-flow="first"],.home-search-hidden) .home-header .page-header { margin-bottom: 0; }
+body.liquid-home:not(.navigation-open)[data-home-flow="first"] .home-header { gap: var(--widget-gap, 29px); }
+@media (min-width: 900px) {
+    body.liquid-home:not(.navigation-open)[data-home-flow="split"].search-layout-default.clock-layout-default .home-header .page-header { margin-bottom: 0; }
+}
+@media (max-width: 620px) {
+    body.liquid-home:not(.navigation-open) > .container { padding-inline: 16px; }
+    body.liquid-home:not(.navigation-open).clock-layout-default .datetime-display { gap: 9px 14px; }
+    body.liquid-home:not(.navigation-open).clock-layout-default .datetime-chip:not(#current-time) { font-size: 13px; }
+}
+
+/* 搜索外框与分段引擎共用一个轮廓。固定和侧栏布局单独适配。 */
+.search-leading { margin-left: 13px; font-size: 21px; line-height: 1; color: var(--text-tertiary); }
+.search-container:focus-within .search-leading { color: var(--tone-active); }
+body.liquid-home .search-container #search-input { padding-left: 12px; padding-right: 10px; }
+body.liquid-home #search-input::placeholder, body.liquid-home .navigation-find input::placeholder {
+    color: var(--text-tertiary);
+    opacity: 1;
+}
+body.liquid-home.search-layout-default .search-container:not(.fixed) { max-width: none; }
+body.liquid-home:not(.navigation-open).search-style-glass .search-container {
+    border-radius: 32px;
+    min-height: 62px;
+    box-sizing: border-box;
+}
+body.liquid-home.home-glass-enabled.search-style-glass .search-container {
+    background: linear-gradient(135deg, rgb(255 255 255 / .19), transparent 60%), var(--glass-surface);
+    box-shadow: var(--glass-shadow), 0 0 0 1px rgb(34 78 139 / .05);
+}
+body.liquid-home.dark-mode.home-glass-enabled.search-style-glass .search-container {
+    background: linear-gradient(135deg, rgb(165 207 245 / .065), transparent 60%), var(--glass-surface);
+}
+body.liquid-home.home-glass-enabled.search-style-glass .search-container:focus-within {
+    border-color: var(--glass-edge);
+    box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / .18), var(--glass-shadow);
+}
+body.liquid-home .home-header .search-buttons {
+    background: transparent;
+    border: 0;
+    padding: 2px;
+    gap: 2px;
+    min-width: 0;
+    max-width: min(56%, 430px);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+body.liquid-home .search-buttons::before { display: none; }
+body.liquid-home .search-button {
+    min-height: 40px;
+    padding: 8px 14px;
+    flex: none;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.45;
+    border-radius: 22px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+body.liquid-home .search-button:not(.is-default):hover { color: var(--text-primary); background: var(--tone-neutral); transform: none; }
+body.liquid-home .search-button.is-default {
+    background: var(--control-fill);
+    color: var(--tone-active);
+    box-shadow: inset 0 0 0 1px var(--glass-line), 0 1px 3px rgb(33 60 94 / .05);
+}
+body.liquid-home .search-buttons .search-button:focus-visible { outline-offset: -2px; }
+body.liquid-home .search-button-icon { width: 17px; height: 17px; }
+body.liquid-home .search-button.search-button-icon-only { width: 40px; padding-inline: 0; }
+body.liquid-home .search-button.search-button-single { padding-inline: 14px; }
+@media (min-width: 769px) {
+    body.liquid-home:is(.search-layout-left-rail,.search-layout-right-rail) .search-container { border-radius: 22px; }
+    body.liquid-home:is(.search-layout-left-rail,.search-layout-right-rail) .search-leading { display: none; }
+    body.liquid-home:is(.search-layout-left-rail,.search-layout-right-rail) .search-buttons { width: 100%; max-width: none; }
+    body.liquid-home:is(.search-layout-left-rail,.search-layout-right-rail) .search-button { padding-inline: 4px; min-width: 0; }
+}
+@media (max-width: 640px) {
+    body.liquid-home:not(.navigation-open).search-style-glass .search-container { padding: 5px; min-height: 54px; }
+    .search-leading { margin-left: 10px; font-size: 18px; }
+    body.liquid-home .search-container #search-input { padding: 9px 7px; font-size: 16px; }
+    body.liquid-home .search-button:not(.search-button-single) { padding-inline: 10px; gap: 0; min-height: 38px; }
+    body.liquid-home .search-button.search-button-has-icon:not(.icon-failed) .search-button-text {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    body.liquid-home .search-button.icon-failed .search-button-text { display: inline; }
+    body.liquid-home .search-buttons-single .search-button-single { padding-inline: 10px; gap: 5px; max-width: 125px; }
+    body.liquid-home .search-buttons-single .search-button-text { text-overflow: ellipsis; overflow: hidden; }
+    body.liquid-home #search-input::placeholder { font-size: 13px; }
+}
+
+/* 自动列宽会照顾少量图标，一行不足也沿着页面主轴居中。 */
+body.liquid-home #home-icon-grid {
+    box-sizing: border-box;
+    width: min(var(--search-width, 690px), 100%);
+    gap: 15px 6px;
+    margin-top: var(--widget-gap, 32px);
+}
+body.liquid-home[data-home-gap="close"] #home-icon-grid { row-gap: 6px; }
+body.liquid-home #home-icon-grid:not(.cols-4,.cols-6,.cols-8) {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    --icon-column: calc((100% - 30px) / 6);
+}
+body.liquid-home #home-icon-grid[hidden],
+body.liquid-home.minimal-mode #home-icon-grid { display: none !important; }
+body.liquid-home #home-icon-grid:not(.cols-4,.cols-6,.cols-8) .home-icon { flex: 0 0 var(--icon-column); }
+body.liquid-home[data-grid-look="row"] #home-icon-grid:not(.hide-name) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(154px, 100%), 1fr));
+    gap: 10px;
+}
+body[data-home-flow="left"] #home-icon-grid:not(.cols-4,.cols-6,.cols-8) { justify-content: flex-start; }
+body.liquid-home:not([data-grid-look="row"]) #home-icon-grid .home-icon { grid-template-columns: minmax(0, 1fr); }
+body.liquid-home #home-icon-grid .home-icon {
+    min-width: 0;
+    align-content: start;
+    gap: 9px;
+    padding-block: 8px;
+    border-radius: 18px;
+}
+body.liquid-home .home-icon .home-icon-tile {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    font-family: var(--font-sans);
+    font-weight: 650;
+    font-size: 18px;
+    box-shadow: 0 4px 10px -5px rgb(16 54 98 / .19), inset 0 1px 1px rgb(255 255 255 / .78), inset 0 0 0 1px rgb(28 72 118 / .08);
+    transition: transform .22s var(--ease-out-expo), box-shadow .22s;
+}
+body.liquid-home #home-icon-grid:not(.size-sm,.size-lg) .home-icon-tile { width: 50px; height: 50px; }
+body.liquid-home[data-grid-look="square"] #home-icon-grid:not(.size-sm) .home-icon-tile { border-radius: 15px; }
+body.liquid-home .home-icon-tile.has-icon { background: linear-gradient(140deg, #fff, #f5faff); }
+body.liquid-home #home-icon-grid .home-icon-name {
+    display: block;
+    line-height: 1.45;
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--text-primary);
+    text-shadow: none;
+    min-width: 0;
+    width: 100%;
+}
+body.liquid-home #home-icon-grid.hide-name .home-icon-name { display: none; }
+body.liquid-home #home-icon-grid .home-icon:hover { transform: none; background-color: transparent; }
+body.liquid-home #home-icon-grid .home-icon:hover .home-icon-tile {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: var(--glass-shadow), 0 6px 10px -6px rgb(17 60 104 / .22);
+}
+body.liquid-home #home-icon-grid .home-icon:active .home-icon-tile { transform: scale(.96); }
+body.liquid-home .home-grid-edit { top: -10px; right: -1px; }
+body.liquid-home .navigation-dock { width: 44px; height: 44px; border-radius: 50%; bottom: max(14px, env(safe-area-inset-bottom)); }
+body.liquid-home .navigation-dock > i { font-size: 23px; line-height: 1; transition: transform .28s ease; }
+body.liquid-home:not(.navigation-open) .navigation-dock:hover > i { transform: translateY(2px); }
+body.liquid-home.navigation-open .navigation-dock {
+    background: var(--control-fill);
+    border-color: var(--glass-edge);
+    box-shadow: var(--glass-shadow);
+}
+@media (max-width: 600px) {
+    body.liquid-home #home-icon-grid:not(.cols-4,.cols-6,.cols-8) { --icon-column: calc((100% - 18px) / 4); }
+    body.liquid-home #home-icon-grid { row-gap: 9px; margin-top: var(--widget-gap, 22px); }
+    body.liquid-home #home-icon-grid .home-icon-name { font-size: 12px; }
+    body.liquid-home #home-icon-grid .home-icon { gap: 7px; }
+    body.liquid-home .home-grid-edit { right: -8px; }
+}
+@media (max-width: 364px) {
+    body.liquid-home #home-icon-grid .home-icon { padding-block: 5px; gap: 6px; }
+    body.liquid-home #home-icon-grid .home-icon-name { font-size: 11px; }
+    body.liquid-home #home-icon-grid:not(.size-sm) .home-icon .home-icon-tile { width: 43px; height: 43px; border-radius: 13px; }
+    body.liquid-home[data-grid-look="round"] #home-icon-grid .home-icon .home-icon-tile { border-radius: 50%; }
+    body.liquid-home #home-icon-grid { row-gap: 6px; }
+}
+@media (max-width: 299px) {
+    body.liquid-home #home-icon-grid:not(.cols-4,.cols-6,.cols-8) { --icon-column: calc((100% - 12px) / 3); }
+}
+@media (hover: none) {
+    body.liquid-home .home-grid-edit { opacity: .88; pointer-events: auto; }
+}
+
+/* 同一套本地占位图标用于首页和快捷面板。已加载的品牌图标使用中性衬底。 */
+.tile-hue-268 { --tile-start: #628dfb; --tile-end: #314cc8; }
+.tile-hue-212 { --tile-start: #33b7e3; --tile-end: #0961c0; }
+.tile-hue-160 { --tile-start: #42c89a; --tile-end: #098469; }
+.tile-hue-25 { --tile-start: #ff8f74; --tile-end: #db405e; }
+.tile-hue-340 { --tile-start: #f279b4; --tile-end: #c42f7c; }
+.tile-hue-292 { --tile-start: #b282fb; --tile-end: #7541d4; }
+.tile-hue-180 { --tile-start: #24c4cc; --tile-end: #05798f; }
+.tile-hue-45 { --tile-start: #ffa84d; --tile-end: #e15d13; }
+body.liquid-home :is(.home-icon-tile, .link-card-thumbnail, .resource-avatar).has-glyph:not(.has-icon) {
+    display: grid;
+    place-items: center;
+    color: white;
+    background: linear-gradient(155deg, var(--tile-start), var(--tile-end));
+}
+body.liquid-home :is(.home-icon-tile, .link-card-thumbnail, .resource-avatar).has-glyph > i {
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1;
+    text-shadow: 0 1px 2px rgb(0 24 76 / .15);
+}
+body.liquid-home :is(.home-icon-tile, .resource-avatar).has-glyph > i { font-size: 26px; }
+body.liquid-home .size-sm .home-icon-tile.has-glyph > i,
+body:is(.home-density-compact,.home-density-ultra) .link-card-thumbnail.has-glyph > i { font-size: 19px; }
+body.liquid-home .size-lg .home-icon-tile.has-glyph > i { font-size: 30px; }
+body.liquid-home .link-card-thumbnail.has-icon > i { display: none; }
+#navigation-view .link-card-thumbnail .link-card-favicon { opacity: 0; }
+#navigation-view .link-card-thumbnail.has-icon .link-card-favicon {
+    opacity: 1;
+    box-sizing: border-box;
+    background-color: #fcfdff;
+    object-fit: contain;
+    padding: 5px;
+}
+#navigation-view .link-card-thumbnail.has-icon [data-icon-kind="thumbnail"] { object-fit: cover; padding: 0; }
+body.liquid-home.dark-mode .search-button-icon {
+    padding: 3px;
+    border-radius: 7px;
+    object-fit: contain;
+    box-sizing: content-box;
+    background: #f6fbff;
+}
+body.liquid-home .top-right-buttons { gap: 4px; padding: 6px; }
+body.liquid-home .top-right-buttons .icon-button {
+    width: 38px;
+    height: 38px;
+    color: var(--text-secondary);
+    border-radius: 50%;
+    margin: 0;
+}
+body.liquid-home .top-right-buttons .icon-button:hover { background: var(--tone-neutral); color: var(--tone-active); }
+body.liquid-home .top-right-buttons .network-environment-button {
+    height: 38px;
+    border-color: transparent;
+    font-size: 12px;
+    padding-inline: 13px 9px;
+    font-weight: 540;
+}
+body.liquid-home .network-environment-button #network-environment-latency { font-size: 11px; }
+body.liquid-home .environment-dot { width: 7px; height: 7px; }
+body.liquid-home .network-environment-popover { padding: 14px; }
+body.liquid-home .environment-choice { padding: 11px; font-size: 13px; }
+body.liquid-home .environment-heading { margin: 1px 4px 10px; font-size: 14px; }
+body.liquid-home .environment-choice small, body.liquid-home .environment-heading > span { font-size: 11px; }
+body.dark-mode .environment-choice[data-state="online"] small { color: #72e0b4; }
+@media (max-width: 768px) {
+    body.liquid-home .home-header .search-container { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+    body.liquid-home .home-header .search-container #search-input { text-align: left; width: 0; min-width: 0; flex: 1; box-sizing: border-box; }
+    body.liquid-home .home-header .search-buttons { width: auto; margin: 0; flex: 0 0 auto; justify-content: flex-start; }
+    body.liquid-home.clock-layout-default:not(.navigation-open) .datetime-display { margin: 0 auto; max-width: 100%; }
+    body.liquid-home.clock-layout-default:not(.navigation-open) #current-time { padding: 0; }
+    body.liquid-home:not(.navigation-open)[data-weather-look="simple"] #weather-info,
+    body.liquid-home:not(.navigation-open)[data-date-look="simple"] #current-date { padding: 0; min-height: 0; }
+    body.liquid-home.navigation-open .top-right-buttons .network-environment-button { padding-inline: 7px; }
+    body.liquid-home .top-right-buttons { top: 16px; right: 16px; padding: 4px; }
+    body.liquid-home .network-environment-popover { position: absolute; top: calc(100% + 12px); right: 0; width: min(300px, calc(100vw - 54px)); }
+    body.liquid-home.navigation-open .home-header > .top-right-buttons { top: auto; right: auto; }
+}
+@media (max-width: 640px) {
+    body.liquid-home .home-header .search-button:not(.search-button-single) { padding-inline: 9px; min-width: 36px; }
+    body.liquid-home .home-header .search-buttons { max-width: 49%; }
+    body.liquid-home .home-header .search-button-icon { box-sizing: border-box; width: 20px; height: 20px; }
+    body.liquid-home.dark-mode .home-header .search-button-icon { padding: 2px; }
+    body.liquid-home:not(.navigation-open,.home-editing) > .container:not(.content-position-top,.content-position-bottom) { padding-block: 84px 90px; }
+}
+@media (max-width: 364px) {
+    body.liquid-home .home-header .search-button:not(.search-button-single) { min-width: 33px; padding-inline: 6px; }
+    body.liquid-home .navigation-find { padding-inline: 9px; gap: 4px; }
+    body.liquid-home .navigation-find i { display: none; }
+    body.liquid-home .top-right-buttons .icon-button { width: 34px; }
+}
+
+/* 窄屏和较矮的笔记本屏幕保留底部手势区域。 */
+@media (max-height: 705px) {
+    body.liquid-home:not(.navigation-open,.home-editing) > .container:not(.content-position-top,.content-position-bottom) {
+        padding-block: 76px 72px;
+    }
+    body.liquid-home:not(.navigation-open).clock-layout-default .datetime-display { margin-block: 0; }
+    body.liquid-home:not(.navigation-open)[data-home-gap="regular"] { --widget-gap: 18px; }
+    body.liquid-home:not(.navigation-open,.home-editing) #home-icon-grid { row-gap: 5px; }
+}
+body.liquid-home:not(.navigation-open) .navigation-dock:focus-visible { background: var(--glass-surface); }
+body.liquid-home:not(.navigation-open) .navigation-dock { color: var(--text-secondary); }
+body.liquid-home.navigation-open .navigation-dock {
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+}
+body.liquid-home.dark-mode .navigation-dock { color: var(--text-primary); }
+
+/* 降低透明度时保持控件和背景之间的层次。 */
+@media (prefers-reduced-transparency: reduce) {
+    body.liquid-home { --glass-surface: var(--bg-secondary); --glass-card: var(--bg-secondary); --control-fill: var(--bg-tertiary); }
+    body.liquid-home.navigation-open .home-header,
+    body.liquid-home :is(.search-container, .navigation-dock, .top-right-buttons, .navigation-shell, #settings-box, .widget-dock, .widget-editor) {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: var(--bg-secondary);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.liquid-home :is(.home-icon, .home-icon-tile, .navigation-dock, .navigation-dock i, .toolbar-extras, .view-tab, .widget-editor, .widget-dock) { transition: none; animation: none; }
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="sky" x1=".22" y1="0" x2=".74" y2="1">
+      <stop stop-color="#59c5ff"/>
+      <stop offset=".48" stop-color="#187df4"/>
+      <stop offset="1" stop-color="#164bc9"/>
+    </linearGradient>
+    <linearGradient id="ice" x1=".8" y1="0" x2=".4" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#a6ebff"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="url(#sky)"/>
+  <circle cx="64" cy="64" r="45" stroke="#fff" stroke-opacity=".42" stroke-width="2.5"/>
+  <path d="M39 87l12-35 38-13-13 37z" fill="url(#ice)"/>
+  <path d="M39 87l12-35 25 24z" fill="#66c7ff"/>
+  <path d="M39 87l50-48-13 37z" fill="#fff" fill-opacity=".45"/>
+  <circle cx="64" cy="64" r="6" fill="#196be4" stroke="#fff" stroke-width="2"/>
+</svg>

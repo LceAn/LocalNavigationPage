@@ -2,6 +2,7 @@
 let navigationKind = '';
 let navigationQuery = '';
 let navigationLayoutAnimations = [];
+let homeScrollPosition = 0;
 
 // 合并搜索模式下由 unified-search.js 驱动：主搜索框的输入统一从这里收口，
 // 与面板内 #navigation-search 走完全相同的筛选逻辑。
@@ -12,13 +13,20 @@ function setNavigationQuery(value) {
 
 function transitionNavigationLayout(updateLayout) {
     const elements = [...document.querySelectorAll('.home-header > .page-header, .home-header > .search-container-wrapper, .top-right-buttons')];
-    const previous = elements.map(element => element.getBoundingClientRect());
+    // 两个搜索框保留各自的输入和键盘行为。切换时从旧框的位置过渡到可见的新框。
+    const visibleLayer = element => {
+        if (element.matches?.('.search-container-wrapper') && document.body.classList.contains('navigation-open')) {
+            return document.querySelector('.navigation-find');
+        }
+        return element;
+    };
+    const previous = elements.map(element => visibleLayer(element).getBoundingClientRect());
     navigationLayoutAnimations.forEach(animation => animation.cancel());
     navigationLayoutAnimations = [];
     updateLayout();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.body.classList.contains?.('animations-off') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    elements.forEach((element, index) => {
+    elements.map(visibleLayer).forEach((element, index) => {
         const before = previous[index];
         const after = element.getBoundingClientRect();
         if (!before.width || !before.height || !after.width || !after.height || !element.animate) return;
@@ -58,11 +66,13 @@ function openNavigation(kind = '') {
     // 视图标签可能被隐藏/改写顺序，打开面板时把激活项归位到对应内置标签（或全部）
     window.resetViewTabState?.(kind);
     const drawer = document.getElementById('navigation-view');
+    if (drawer.hidden) homeScrollPosition = window.scrollY || 0;
     renderLinksByCategory(links);
     transitionNavigationLayout(() => {
         document.querySelector('.home-header').append(document.querySelector('.top-right-buttons'));
         drawer.hidden = false;
         document.body.classList.add('navigation-open');
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
     });
     document.getElementById('open-navigation').setAttribute('aria-expanded', 'true');
     document.getElementById('open-navigation').setAttribute('aria-label', '收起快捷方式');
@@ -74,17 +84,20 @@ function openNavigation(kind = '') {
 }
 
 function closeNavigation() {
+    const returnFocus = document.activeElement?.id === 'navigation-search' ||
+        document.getElementById('navigation-view').contains(document.activeElement);
     transitionNavigationLayout(() => {
         document.body.insertBefore(document.querySelector('.top-right-buttons'), document.querySelector('main.container'));
         document.getElementById('navigation-view').hidden = true;
         document.body.classList.remove('navigation-open');
+        window.scrollTo?.({ top: homeScrollPosition, behavior: 'instant' });
     });
     document.getElementById('open-navigation').setAttribute('aria-expanded', 'false');
     document.getElementById('open-navigation').setAttribute('aria-label', '打开快捷方式');
     document.getElementById('open-navigation').title = '打开快捷方式';
     window.updateCategoryActionButtonState?.();
     if (typeof closeRoutePopover === 'function') closeRoutePopover(false);
-    if (document.getElementById('navigation-view').contains(document.activeElement)) {
+    if (returnFocus) {
         document.getElementById('open-navigation').focus({ preventScroll: true });
     }
     window.onNavigationClosed?.();
@@ -104,8 +117,8 @@ function createCatalogTile(item) {
         button.dataset.memberIds = item.members.map(member => member.ID).join(',');
     }
     const icon = document.createElement('div');
-    icon.className = 'link-card-thumbnail letter-avatar ' + tileHueClass(item.name);
-    icon.textContent = item.name.slice(0, 1).toUpperCase();
+    icon.className = 'link-card-thumbnail letter-avatar';
+    paintLinkFallback(icon, item);
     const content = document.createElement('div');
     content.className = 'link-card-content';
     const title = document.createElement('div');
@@ -209,7 +222,14 @@ document.addEventListener('DOMContentLoaded', () => {
         .filter(Boolean);
     document.body.append(...overlayNodes);
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !drawer.hidden && !document.querySelector('.modal-overlay.show, #settings-container.show, .launcher-overlay.show, .route-popover, #resource-detail-dialog[open], #position-dropdown:not([hidden])')) closeNavigation();
+        if (event.key !== 'Escape' || event.defaultPrevented || drawer.hidden || event.isComposing) return;
+        if (event.target?.id === 'navigation-search' && event.target.value) {
+            event.preventDefault();
+            event.target.value = '';
+            event.target.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+        if (!document.querySelector('.modal-overlay.show, #settings-container.show, .launcher-overlay.show,  .route-popover, #resource-detail-dialog[open], #network-environment-popover:not([hidden]), #position-dropdown:not([hidden])')) closeNavigation();
     });
     document.getElementById('navigation-search').addEventListener('input', event => {
         navigationQuery = event.target.value.trim().toLowerCase();
@@ -226,5 +246,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('.skip-link').addEventListener('click', event => {
         event.preventDefault();
         openNavigation();
+        document.getElementById('navigation-search')?.focus({ preventScroll: true });
     });
 });

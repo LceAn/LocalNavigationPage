@@ -1621,7 +1621,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.98.0';
+    const currentVersion = '1.99.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -1847,6 +1847,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const homeBlurStrengthInput = document.getElementById('home-blur-strength');
     const homeBlurValue = document.getElementById('home-blur-value');
     const homeVisualClassNames = [
+        'homepage-background-tide',
         'homepage-background-clean',
         'homepage-background-soft',
         'homepage-background-mesh',
@@ -1856,7 +1857,7 @@ document.addEventListener("DOMContentLoaded", function () {
         'home-shadow-deep'
     ];
     const defaultHomeVisualSettings = {
-        backgroundStyle: 'soft',
+        backgroundStyle: 'tide',
         glassEffect: true,
         liquidEffect: false,
         deepShadow: false,
@@ -1866,7 +1867,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function loadHomeVisualSettings() {
         const saved = getSetting('homeVisualSettings', {}) || {};
         const settings = { ...defaultHomeVisualSettings, ...saved };
-        if (!['clean', 'soft', 'mesh', 'focus'].includes(settings.backgroundStyle)) {
+        if (!['tide', 'clean', 'soft', 'mesh', 'focus'].includes(settings.backgroundStyle)) {
             settings.backgroundStyle = defaultHomeVisualSettings.backgroundStyle;
         }
         const blurStrength = Number.parseInt(settings.blurStrength, 10);
@@ -1896,8 +1897,44 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    // 缩略图与原选择框共用选项、变更事件及设置存储。选项加载成功后再隐藏原控件。
+    function createBackgroundChoices(select) {
+        if (!select?.options?.length) return [];
+        const group = document.createElement('div');
+        group.className = 'background-options';
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', select.getAttribute('aria-label'));
+        const choices = Array.from(select.options, option => {
+            const button = document.createElement('button');
+            button.className = 'background-option';
+            button.type = 'button';
+            button.dataset.scene = option.value;
+            const preview = document.createElement('span');
+            preview.className = 'background-preview';
+            preview.setAttribute('aria-hidden', 'true');
+            const check = document.createElement('i');
+            check.className = 'ri-check-line';
+            preview.append(check);
+            button.append(preview, option.textContent);
+            button.addEventListener('click', () => {
+                if (select.value === option.value) return;
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            group.append(button);
+            return button;
+        });
+        select.after(group);
+        select.hidden = true;
+        return choices;
+    }
+
+    const backgroundChoices = createBackgroundChoices(homeBackgroundStyleSelect);
     function syncHomeVisualControls(settings = loadHomeVisualSettings()) {
         if (homeBackgroundStyleSelect) homeBackgroundStyleSelect.value = settings.backgroundStyle;
+        backgroundChoices.forEach(button => {
+            button.setAttribute('aria-pressed', String(button.dataset.scene === settings.backgroundStyle));
+        });
         if (homeGlassEffectToggle) homeGlassEffectToggle.checked = settings.glassEffect;
         if (homeLiquidEffectToggle) homeLiquidEffectToggle.checked = settings.liquidEffect;
         if (homeDeepShadowToggle) homeDeepShadowToggle.checked = settings.deepShadow;
@@ -2276,7 +2313,7 @@ document.addEventListener("DOMContentLoaded", function () {
         { id: 'orange',  name: '橙',   light: 'oklch(70% 0.16 55)',  dark: 'oklch(78% 0.13 55)',  rgbLight: '235 130 52',  rgbDark: '246 166 90' },
         { id: 'pink',    name: '粉',   light: 'oklch(66% 0.19 350)', dark: 'oklch(75% 0.15 350)', rgbLight: '225 60 130',  rgbDark: '240 130 170' },
         { id: 'red',     name: '红',   light: 'oklch(60% 0.20 25)',  dark: 'oklch(70% 0.16 25)',  rgbLight: '220 60 60',   rgbDark: '235 110 110' },
-        { id: 'blue',    name: '蓝',   light: 'oklch(62% 0.18 245)', dark: 'oklch(73% 0.14 245)', rgbLight: '37 99 235',   rgbDark: '96 145 250' }
+        { id: 'blue',    name: '蓝',   light: '#196be4', dark: '#7fb7ff', rgbLight: '25 107 228', rgbDark: '127 183 255' }
     ];
 
     function applyCustomPrimary(id) {
@@ -2306,19 +2343,25 @@ document.addEventListener("DOMContentLoaded", function () {
     {
         const swatches = document.getElementById('theme-swatches');
         if (swatches) {
-            const saved = getSetting('customPrimary', 'indigo');
+            const saved = getSetting('customPrimary', 'blue');
             swatches.innerHTML = PRIMARY_PRESETS.map(p =>
                 '<button type="button" class="theme-swatch" data-preset="' + p.id + '" title="' + p.name +
-                '" aria-label="主题色 ' + p.name + '"><span class="swatch-dot" style="background:' + p.light + '"></span><span class="swatch-name">' + p.name + (p.id === 'indigo' ? '（默认）' : '') + '</span></button>'
+                '" aria-label="主题色 ' + p.name + '"><span class="swatch-dot" style="background:' + p.light + '"></span><span class="swatch-name">' + p.name + (p.id === 'blue' ? '（默认）' : '') + '</span></button>'
             ).join('');
             applyCustomPrimary(saved);
-            [...swatches.querySelectorAll('.theme-swatch')].forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.preset === saved);
+            const buttons = swatches.querySelectorAll('.theme-swatch');
+            const updateSwatches = id => buttons.forEach(button => {
+                const active = button.dataset.preset === id;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-pressed', String(active));
+            });
+            updateSwatches(saved);
+            buttons.forEach(btn => {
                 btn.addEventListener('click', () => {
                     const id = btn.dataset.preset;
                     applyCustomPrimary(id);
                     setSetting('customPrimary', id);
-                    swatches.querySelectorAll('.theme-swatch').forEach(b => b.classList.toggle('active', b.dataset.preset === id));
+                    updateSwatches(id);
                     showMessage('主题色已切换');
                 });
             });
@@ -3723,17 +3766,6 @@ if ('serviceWorker' in navigator) {
             }
             renderStorageBreakdown();
             if (label) label.textContent = '收起存储明细';
-        });
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
-    else bind();
-})();
-
-// 抽屉工具栏里的设置入口（抽屉打开时会收起首页右上角的浮按钮）
-(function () {
-    function bind() {
-        document.getElementById('navigation-open-settings')?.addEventListener('click', () => {
-            document.getElementById('open-settings')?.click();
         });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
