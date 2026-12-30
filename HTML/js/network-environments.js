@@ -24,8 +24,29 @@ function getNetworkEnvironmentMeasurement(profile) {
     if (window.navigator?.onLine === false) return { state: 'unreachable', text: '离线', ms: null };
     const state = getUrlProbeState(profile.probeUrl);
     const cached = getCachedStatusForUrl(profile.probeUrl);
-    const ms = state.ms ?? cached?.ms;
+    const ms = ['online', 'unconfirmed', 'checking'].includes(state.state) && cached?.online !== false
+        ? state.ms ?? cached?.ms : null;
     return { ...state, ms: typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? ms : null };
+}
+
+// 未给环境指定探针时，只汇总本浏览器已经测过的服务。按实际访问地址去重，
+// 不把同一服务的多个模型重复计入，也不推断用户位于家里或公司。
+function getServiceLatencySummary(items) {
+    const samples = new Map();
+    for (const link of items) {
+        if (link.enabled === false || link.model) continue;
+        const url = getPreferredUrlInfo(link);
+        if (!url || url.address === '#' || samples.has(url.address)) continue;
+        const status = getCachedStatusForUrl(url.address);
+        if ((status?.online === true || status?.online === null) && Number.isFinite(status.ms) && status.ms >= 0) {
+            samples.set(url.address, status.ms);
+        }
+    }
+    if (!samples.size) return null;
+    const times = [...samples.values()].sort((a, b) => a - b);
+    const mid = Math.floor(times.length / 2);
+    const ms = times.length % 2 ? times[mid] : Math.round((times[mid - 1] + times[mid]) / 2);
+    return { state: 'measured', ms, count: times.length };
 }
 
 (function () {
@@ -55,14 +76,12 @@ function getNetworkEnvironmentMeasurement(profile) {
             .map(profile => ({ profile, measurement: getNetworkEnvironmentMeasurement(profile) }))
             .filter(item => typeof item.measurement.ms === 'number' && Number.isFinite(item.measurement.ms));
         const fastest = measuredProfiles.sort((a, b) => a.measurement.ms - b.measurement.ms)[0];
-        const autoMeasurement = fastest
-            ? { ...fastest.measurement, ms: fastest.measurement.ms }
-            : { state: 'unconfigured', text: '未设置检测地址', ms: null };
-        const measurement = selected === 'auto'
-            ? autoMeasurement
-            : (activeProfile?.probeUrl
-                ? getNetworkEnvironmentMeasurement(activeProfile)
-                : { state: 'unconfigured', text: '未设置检测地址', ms: null });
+        const summary = !fastest && !profiles.some(profile => profile.probeUrl) && navigator.onLine
+            && getProbeIntervalMs() > 0 && typeof getNavigationItems === 'function'
+            ? getServiceLatencySummary(getNavigationItems()) : null;
+        const autoMeasurement = fastest?.measurement || summary
+            || { state: 'unknown', text: '暂无响应数据', ms: null };
+        const measurement = selected === 'auto' ? autoMeasurement : getNetworkEnvironmentMeasurement(activeProfile);
         const mode = getSetting('networkMode', 'auto');
         const name = getCurrentNetworkLabel(profiles, selected, navigator.onLine, mode);
         document.getElementById('network-environment-label').textContent = name;
@@ -70,18 +89,17 @@ function getNetworkEnvironmentMeasurement(profile) {
         latency.hidden = measurement.ms === null;
         latency.textContent = measurement.ms === null ? '' : measurement.ms + 'ms';
         const connectionDescription = selected === 'auto' ? '各服务独立选路' : '手动选择的网络环境';
-        const latencyDescription = selected === 'auto'
-            ? (fastest ? `最快线路 ${fastest.measurement.ms}ms` : '未设置检测地址')
-            : (activeProfile?.probeUrl ? '该线路延迟' : '未设置检测地址');
-        button.title = connectionDescription + ' · ' + latencyDescription;
-        button.setAttribute('aria-label', `${name}${measurement.ms === null ? '' : '，' + measurement.ms + 'ms'}，${selected === 'auto' && mode === 'auto' ? '自动选择' : '手动选择'}，查看网络环境`);
+        const latencyDescription = !navigator.onLine ? '浏览器离线'
+            : selected !== 'auto' ? (activeProfile?.probeUrl ? '该线路延迟' : '未设置检测地址')
+            : fastest ? '最快线路延迟'
+            : summary ? `服务中位数 · ${summary.count} 个地址`
+            : getProbeIntervalMs() === 0 ? '探测已关闭' : '暂无响应数据';
+        const time = measurement.ms === null ? '' : ' ' + measurement.ms + 'ms';
+        button.title = connectionDescription + ' · ' + latencyDescription + time;
+        button.setAttribute('aria-label', `${name}，${latencyDescription}${time}，查看网络环境`);
         button.dataset.offline = String(!navigator.onLine);
         button.dataset.state = measurement.state;
-        document.getElementById('browser-network-state').textContent = !navigator.onLine
-            ? '浏览器离线'
-            : selected === 'auto'
-                ? (fastest ? '最快线路延迟' : '未设置检测地址')
-                : (activeProfile?.probeUrl ? '该线路延迟' : '未设置检测地址');
+        document.getElementById('browser-network-state').textContent = latencyDescription;
         const list = document.getElementById('network-environment-list');
         const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.environmentId : null;
         list.replaceChildren();
@@ -110,7 +128,9 @@ function getNetworkEnvironmentMeasurement(profile) {
             });
             list.append(row);
         }
-        addChoice('auto', '自动选择', fastest ? `最快 · ${fastest.measurement.ms}ms` : '各服务独立测速', fastest ? fastest.measurement.state : 'auto');
+        const autoDetail = fastest ? `最快 · ${fastest.measurement.ms}ms`
+            : summary ? `服务中位数 · ${summary.ms}ms` : '各服务独立测速';
+        addChoice('auto', '自动选择', autoDetail, autoMeasurement.state);
         profiles.forEach(profile => {
             const current = profile.probeUrl
                 ? getNetworkEnvironmentMeasurement(profile)
@@ -132,7 +152,7 @@ function getNetworkEnvironmentMeasurement(profile) {
         const profiles = getNetworkEnvironments().filter(profile => profile.probeUrl);
         const signature = JSON.stringify(profiles.map(profile => [profile.id, profile.probeUrl]));
         renderIndicator();
-        try { await probeLinkStatuses(profiles.map(profile => ({ url: profile.probeUrl }))); }
+        try { if (profiles.length) await probeLinkStatuses(profiles.map(profile => ({ url: profile.probeUrl }))); }
         finally {
             checking = false;
             renderIndicator();

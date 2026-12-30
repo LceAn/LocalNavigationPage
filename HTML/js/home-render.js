@@ -376,6 +376,8 @@ function refreshAutomaticRoutes() {
         const preferred = getPreferredUrlInfo(link);
         const main = card.querySelector('.link-card');
         main.href = preferred.address;
+        const openButton = main.querySelector('.link-card-open');
+        if (openButton) openButton.title = '打开服务地址：' + preferred.address;
         main.title = [link.remarks, link.name, preferred.address].filter(Boolean).join('\n');
         if (!['mcp', 'skill'].includes(getNavigationItemKind(link))) {
             main.setAttribute('aria-label', `${link.name}，默认访问 ${getRouteChipLabel(preferred, getSafeLinkUrls(link))}`);
@@ -432,6 +434,7 @@ function getRouteChipLabel(url, safeUrls) {
     const protocol = parsed.protocol;
     const host = parsed.hostname;
     const label = String(url.label || '').trim();
+    if (window.isClientLoopback?.(url.address)) return '仅本机';
     if (PLAIN_ROUTE_LABELS.has(label)) return label;
     const tunnelName = isTunnelHost(host) || /tailscale/i.test(label) ? 'Tailscale' : '内网穿透';
     const name = { 'file:': '本地文件', 'mailto:': '邮件', 'tel:': '电话', 'ftp:': 'FTP' }[protocol]
@@ -444,6 +447,7 @@ function getRouteChipLabel(url, safeUrls) {
 // 在线但没测到延迟的次之，不可达的垫底；同级别保持原有配置顺序（稳定排序）。
 function sortRouteUrlsByLatency(urls, statusLookup) {
     const info = url => {
+        if (window.isClientLoopback?.(url.address)) return { group: 3, ms: Number.POSITIVE_INFINITY };
         const status = statusLookup(url.address) || {};
         if (status.online === false) return { group: 2, ms: Number.POSITIVE_INFINITY };
         if (Number.isFinite(status.ms) && status.ms > 0) return { group: 0, ms: status.ms };
@@ -461,7 +465,7 @@ function createHomeLinkElement(link, preferredType = '') {
     listItem.draggable = true;
     listItem.dataset.linkId = link.ID;
     const safeUrls = getSafeLinkUrls(link);
-    let preferredUrlInfo = safeUrls.find(url => preferredType && getUrlChoiceMeta(url).type === preferredType) || getPreferredUrlInfo(link, safeUrls);
+    let preferredUrlInfo = getPreferredUrlInfo(link, safeUrls, preferredType);
     const preferredMeta = getUrlChoiceMeta(preferredUrlInfo);
     const shell = document.createElement('div');
     shell.className = 'shortcut-card';
@@ -565,9 +569,7 @@ function createHomeLinkElement(link, preferredType = '') {
             openButton.addEventListener('click', event => {
                 event.preventDefault();
                 event.stopPropagation();
-                openLinkUrl(link, openTarget.address);
-                recordRecentLink(link);
-                recordVisitCount(link.ID);
+                openLinkUrl(link, getPreferredUrlInfo(link).address);
             });
             linkCard.append(openButton);
         }
@@ -576,7 +578,7 @@ function createHomeLinkElement(link, preferredType = '') {
     function openPreferredUrl(event) {
         // 卡片内的任何控件（按钮、菜单热区）都不应该顺带触发「打开地址」
         if (event.target.closest?.('button, [role="button"], [data-no-open]')) return;
-        preferredUrlInfo = safeUrls.find(url => preferredType && getUrlChoiceMeta(url).type === preferredType) || getPreferredUrlInfo(link, safeUrls);
+        preferredUrlInfo = getPreferredUrlInfo(link, safeUrls, preferredType);
         // MCP / Skills / AI / 模型条目：点卡片本体直接进详情（右侧线路按钮才是打开地址的入口）。
         // 之前 AI 服务点卡片是直接跳地址，想看模型看板只能去找角落的小按钮，非常别扭。
         const entryKind = getNavigationItemKind(link);

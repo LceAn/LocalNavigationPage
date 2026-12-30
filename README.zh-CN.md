@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.97.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.97.1-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-406-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-413-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -182,7 +182,9 @@ MCP 服务器和 Skills 不是普通书签，而是结构化的目录条目：
 }
 ```
 
-主地址不可达时，智能选路自动切换到最快的可用线路。彩色徽标（绿 = 内网，蓝 = 公网，紫 = 隧道）标识当前路由。
+浏览器为每个服务独立测量 HTTP 响应时间。跨设备打开导航时，多地址入口会跳过指向访问者电脑的回环地址（如 `127.0.0.1`）。需要连接当前电脑时，可手动点击「仅本机」或固定该地址。只有回环地址的入口仍可手动打开。
+
+未设置环境检测地址时，自动模式显示已测服务的响应中位数，每个默认地址只计算一次。给「家里」「公司」分别填写检测地址后，可查看各自的延迟。
 
 ### REST API + MCP Server
 
@@ -327,7 +329,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 406 项单元测试
+npm test               # 413 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描（含 AI/MCP 发现）

@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.97.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.97.1-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-406-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-413-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -182,7 +182,9 @@ Each link can have multiple addresses with automatic routing:
 }
 ```
 
-When the primary address is unreachable, Smart Routing automatically switches to the fastest available alternative. Color-coded badges (green = LAN, blue = WAN, purple = tunnel) show which route is active.
+The browser measures HTTP response times independently for each service. When you open the dashboard over a network, automatic routing skips loopback addresses such as `127.0.0.1` if other routes exist. You can still open or pin a loopback address to reach the computer running your browser.
+
+With no environment probes configured, Auto shows the median response time across measured services, counting each preferred address once. Set separate probe URLs for Home and Work to see their individual latency.
 
 ### REST API + MCP Server
 
@@ -327,7 +329,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 406 unit tests
+npm test               # 413 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

@@ -180,7 +180,7 @@ function getRecentLinks() {
 // （含全部链接和服务端快照），写入量大、频率高，配额一紧就反复报「存储已满」。
 const LINK_STATUS_CACHE_KEY = 'lnp:linkStatusCache';
 const LINK_STATUS_CACHE_LIMIT = 400;
-const LINK_STATUS_PROBE_VERSION = 2;
+const LINK_STATUS_PROBE_VERSION = 3;
 const PROBE_TIMEOUT_MS = 3000;
 const PROBE_INTERVAL_MS = 60000;
 
@@ -285,8 +285,26 @@ async function probeUrl(url) {
     }
 }
 
+// 远程打开导航时，回环地址指向当前浏览器所在的电脑。
+// 保留手动直达和固定地址，不在后台探测这台电脑上碰巧同端口的服务。
+function isLoopbackHost(hostname) {
+    const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    return host === 'localhost' || host.endsWith('.localhost') || host === '::1'
+        || host === '::' || host === '0.0.0.0' || /^127(?:\.\d+){3}$/.test(host)
+        || /^::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(host);
+}
+
+function isClientLoopback(address) {
+    try {
+        const page = window.location;
+        if (!page.hostname || isLoopbackHost(page.hostname)) return false;
+        const url = new URL(address, page.href);
+        return /^https?:$/.test(url.protocol) && isLoopbackHost(url.hostname);
+    } catch { return false; }
+}
+
 function isProbingUrl(urlObj) {
-    return isSafeUrl(urlObj?.address, ['http:', 'https:']);
+    return isSafeUrl(urlObj?.address, ['http:', 'https:']) && !isClientLoopback(urlObj.address);
 }
 
 let probeTimer = null;
@@ -296,6 +314,7 @@ const urlProbeQueue = [];
 let activeUrlProbes = 0;
 
 function getUrlProbeState(address) {
+    if (isClientLoopback(address)) return { state: 'local-only', text: '仅当前电脑 · 手动访问' };
     if (!isProbingUrl({ address })) return { state: 'unsupported', text: '不支持探测' };
     if (getProbeIntervalMs() === 0) return { state: 'off', text: '探测已关闭' };
     if (pendingUrlProbes.has(address)) return { state: 'checking', text: '检测中' };
@@ -336,14 +355,12 @@ function queueUrlProbe(address) {
     if (pendingUrlProbes.has(address)) return pendingUrlProbes.get(address);
     const task = new Promise((resolve, reject) => urlProbeQueue.push({ address, resolve, reject }));
     pendingUrlProbes.set(address, task);
-    window.refreshLinkStatusDots?.();
     startQueuedUrlProbes();
     return task;
 }
 
 // ---- 设备级在线状态（v1.88）----
-// 一台设备上的服务共享同一台机器：确认设备离线后，同机其余地址不再逐个探测，
-// 直接标记「设备离线」，省掉一轮几十次无效请求。
+// 按实际检测到的地址汇总主机状态。
 function getLinkHostId(link) {
     return typeof link?.hostId === 'string' ? link.hostId : '';
 }
@@ -386,21 +403,6 @@ function markAddressesHostOffline(addresses) {
     scheduleLinkStatusFlush();
 }
 
-// 同设备先探最多两个代表地址：都连不上就判定设备离线，剩下的直接标记，不再 ping
-async function probeAddressGroup(addresses, hostId) {
-    const sample = addresses.slice(0, Math.min(2, addresses.length));
-    await Promise.all(sample.map(queueUrlProbe));
-    const reachable = sample.some(address => {
-        const cached = getCachedStatusForUrl(address);
-        return cached && (cached.online === true || cached.online === null);
-    });
-    if (!reachable && hostId) {
-        markAddressesHostOffline(addresses);
-        return;
-    }
-    await Promise.all(addresses.slice(sample.length).map(queueUrlProbe));
-}
-
 // 设备状态汇总：给徽章和悬浮列表用。任一地址可达即在线。
 function getHostStatusSummary(hostId, allLinks) {
     const links = typeof allLinks === 'undefined'
@@ -435,26 +437,43 @@ function getHostStatusSummary(hostId, allLinks) {
 
 async function probeLinkStatuses(allLinks) {
     if (getProbeIntervalMs() === 0) return;
-    // 按设备分组：同机服务共享一条命，设备挂了就不必逐个 ping
+    // 各端口、局域网与隧道可以独立离线。每轮都重试，轮流为各主机排队，
+    // 避免第一台离线主机的超时挡住其余主机。
     const groups = new Map();
+    const seen = new Set();
     for (const link of allLinks) {
-        const urls = getSafeLinkUrls(link).filter(isProbingUrl);
-        if (!urls.length) continue;
-        const hostId = getLinkHostId(link);
-        const key = hostId ? 'host:' + hostId : 'solo:' + link.ID;
-        if (!groups.has(key)) groups.set(key, { hostId, addresses: new Set() });
-        for (const url of urls) groups.get(key).addresses.add(url.address);
+        if (link.enabled === false) continue;
+        const key = getLinkHostId(link) || link;
+        for (const url of getSafeLinkUrls(link)) {
+            if (seen.has(url.address) || !isProbingUrl(url)) continue;
+            seen.add(url.address);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(url.address);
+        }
     }
     const tasks = [];
-    for (const group of groups.values()) {
-        const addresses = [...group.addresses];
-        if (group.hostId && isHostKnownOffline(group.hostId, allLinks)) {
-            markAddressesHostOffline(addresses);
-            continue;
+    for (let i = 0; groups.size; i++) {
+        for (const [key, addresses] of groups) {
+            tasks.push(queueUrlProbe(addresses[i]));
+            if (i + 1 === addresses.length) groups.delete(key);
         }
-        tasks.push(probeAddressGroup(addresses, group.hostId));
     }
-    await Promise.all(tasks);
+    if (!tasks.length) return;
+    window.refreshLinkStatusDots?.();
+    // 慢线路超时期间也能看到已有结果。只在收到新结果后刷新。
+    let completed = 0;
+    let displayed = 0;
+    const update = setInterval(() => {
+        if (displayed === completed) return;
+        displayed = completed;
+        window.refreshAutomaticRoutes?.();
+        window.refreshNetworkEnvironmentIndicator?.();
+    }, 1000);
+    try {
+        await Promise.all(tasks.map(task => task.then(() => { completed += 1; })));
+    } finally {
+        clearInterval(update);
+    }
     window.refreshAutomaticRoutes?.();
     window.refreshNetworkEnvironmentIndicator?.();
     window.refreshHostStatusBadges?.();
@@ -501,7 +520,7 @@ function restartStatusMonitor() {
 
 // 读取某个 URL 的缓存状态（供卡片显示）
 function getCachedStatusForUrl(url) {
-    if (getProbeIntervalMs() === 0) return null;
+    if (getProbeIntervalMs() === 0 || isClientLoopback(url)) return null;
     const cache = getLinkStatusCache();
     const entry = cache[url];
     if (!entry || entry.probeVersion !== LINK_STATUS_PROBE_VERSION) return null;
@@ -578,13 +597,16 @@ function setDefaultLinkUrl(link, address) {
     return true;
 }
 
-function getPreferredUrlInfo(link, safeUrls = getSafeLinkUrls(link)) {
+function getPreferredUrlInfo(link, safeUrls = getSafeLinkUrls(link), preferredType = '') {
     if (!safeUrls.length) return { address: '#', label: '默认' };
 
     const pinned = getPinnedLinkUrl(link, safeUrls);
     if (pinned) return safeUrls.find(url => url.address === pinned);
 
-    const mode = getSetting('networkMode', 'auto');
+    const networkUrls = safeUrls.filter(url => !isClientLoopback(url.address));
+    if (networkUrls.length) safeUrls = networkUrls;
+
+    const mode = preferredType || getSetting('networkMode', 'auto');
     if (['local', 'tunnel', 'remote'].includes(mode)) {
         const candidates = safeUrls.filter(url => getUrlChoiceMeta(url).type === mode && getCachedStatusForUrl(url.address)?.online !== false);
         const match = getFastestMeasuredUrl(candidates) || candidates[0];

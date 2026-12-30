@@ -73,6 +73,7 @@ function probeAiModelCount(link) {
     const urls = getSafeLinkUrls(link).filter(url => isSafeUrl(url.address, ['http:', 'https:']));
     if (!urls.length) return Promise.resolve(null);
     const address = (getPreferredUrlInfo(link, urls) || urls[0]).address;
+    if (window.isClientLoopback?.(address)) return Promise.resolve(null);
     const apiKey = String(link.aiApiKey || '');
     const cached = AI_PROBE_CACHE.get(address);
     if (cached && cached.expires > Date.now()) return Promise.resolve(cached.count);
