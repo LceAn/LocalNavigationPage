@@ -128,16 +128,20 @@ function getSetting(key, defaultValue) {
     return key in all ? all[key] : defaultValue;
 }
 
-function setSetting(key, value) {
+function setSettingsBatch(patch) {
     // 写前重新读取最新容器：多标签页场景下，内存缓存可能落后于其他标签页
     // 刚写入的设置，直接整体回写缓存会把它们覆盖掉。
     let latest = null;
     try {
         latest = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     } catch { /* 解析失败则退回缓存 */ }
-    const all = (latest && latest.schemaVersion) ? latest : getAllSettings();
-    all[key] = value;
-    const saved = setAllSettings(all);
+    const current = (latest && latest.schemaVersion) ? latest : getAllSettings();
+    // 一次同步只落盘一次。配额失败时，缓存仍保留上一份完整配置。
+    return setAllSettings({ ...current, ...patch });
+}
+
+function setSetting(key, value) {
+    const saved = setSettingsBatch({ [key]: value });
     if (saved) window.navigationSettingChanged?.(key);
     return saved;
 }

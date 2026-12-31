@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.100.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.100.1-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-447-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-455-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -311,6 +311,7 @@ Filter shortcuts by group, type and enabled state. Select a group icon to change
 
 - Browser-local storage (no server required)
 - Optional multi-device sync via `npm run serve` — links, hosts registry and shared settings with revision-based conflict checks
+- Concurrent additions keep their service and model associations, tile order and local route preferences. Changes to different groups merge independently. If a conflict persists, **Refresh** saves a local recovery copy before loading the server version.
 - Full backup export / import, with an automatic pre-import download
 - Bookmark HTML import/export (Chrome/Firefox/Edge)
 - Category-level clearing (links / groups / search engines / custom buttons) plus storage usage view
@@ -343,7 +344,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 447 unit tests
+npm test               # 455 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

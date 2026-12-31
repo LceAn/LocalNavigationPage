@@ -27,7 +27,7 @@ npm run scan           # 扫描本机服务生成导入文件
 
 - 经典脚本(非 ES Module),按加载顺序拆分模块(见 README 目录)
 - 函数优先复用现有工具(`escapeHTML`/`isSafeUrl`/`sanitizeUrl`...)
-- 新增数据字段请同步 [docs/SCHEMA.md](SCHEMA.md)
+- 新增数据字段请同步 [docs/SCHEMA.md](docs/SCHEMA.md)
 - 改动识别/分类逻辑请补 `scripts/test/` 用例
 
 ## 测试

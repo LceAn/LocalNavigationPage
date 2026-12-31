@@ -62,3 +62,21 @@ test('两次都失败时返回 false，且提示做了节流', () => {
     assert.equal(api.setAllSettings({ customCategories: ['a'] }), false);
     assert.equal(notices, 1, '30 秒内只提示一次');
 });
+
+test('批量更新只写一次，保留其他标签页的偏好，失败时缓存和磁盘均保留旧值', () => {
+    const { api, sandbox, store } = loadDataLayer();
+    api.setSetting('serverSyncedRevision', 'r1');
+    const key = 'lnp:settings';
+    store.set(key, JSON.stringify({ ...JSON.parse(store.get(key)), theme: 'classic' }));
+    let writes = 0;
+    sandbox.localStorage.setItem = (key, value) => { writes++; store.set(key, value); };
+    assert.equal(api.setSettingsBatch({ serverSyncedRevision: 'r2', customCategories: ['A'] }), true);
+    assert.equal(writes, 1);
+    assert.equal(api.getSetting('theme'), 'classic');
+    const before = store.get(key);
+    sandbox.localStorage.setItem = () => { throw quotaError(); };
+    assert.equal(api.setSettingsBatch({ serverSyncedRevision: 'r3', customCategories: ['B'] }), false);
+    assert.equal(store.get(key), before);
+    assert.equal(api.getSetting('serverSyncedRevision'), 'r2');
+    assert.deepEqual(api.getSetting('customCategories'), ['A']);
+});

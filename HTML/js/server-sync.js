@@ -1,14 +1,89 @@
 /* 在线共享配置。保留本机草稿，使用版本检查合并不同设备的修改。 */
-function mergeNavigationConfig(base, local, remote) {
-    const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-    function mergeFields(before, ours, theirs, label) {
+function sameNavigationValue(left, right) {
+    return JSON.stringify(left) === JSON.stringify(right);
+}
+
+// 先规划整批变更，再处理引用。模型可能排在所属服务之前，或与另一台设备碰巧同名同号。
+function planNavigationMoves(base, local, remote, moves) {
+    const existing = new Set(base.links.map(item => item.ID));
+    const occupied = new Map(remote.links.map(item => [item.ID, item]));
+    const reserved = new Set(moves.values());
+    let highest = 0;
+    for (const config of [base, local, remote]) {
+        for (const link of config.links) highest = Math.max(highest, link.ID);
+    }
+    const dependents = new Map();
+    const queue = [];
+    for (const item of local.links) {
+        if (existing.has(item.ID) || moves.has(item.ID) || !occupied.has(item.ID)) continue;
+        if (reserved.has(item.ID) || !sameNavigationValue(item, occupied.get(item.ID))) {
+            queue.push(item.ID);
+        } else if (item.serviceId != null) {
+            const parent = String(item.serviceId);
+            if (!dependents.has(parent)) dependents.set(parent, []);
+            dependents.get(parent).push(item.ID);
+        }
+    }
+    queue.push(...moves.keys());
+    for (let index = 0; index < queue.length; index++) {
+        const id = queue[index];
+        if (!moves.has(id)) {
+            if (!Number.isSafeInteger(++highest)) throw new Error('无法分配新编号，草稿已保留');
+            moves.set(id, highest);
+        }
+        const children = dependents.get(String(id));
+        if (children) {
+            dependents.delete(String(id));
+            for (const child of children) queue.push(child);
+        }
+    }
+}
+
+function remapNavigationReferences(data, moves) {
+    if (!moves.size) return data;
+    const ref = value => {
+        if (typeof value === 'number') return moves.get(value) ?? value;
+        if (typeof value === 'string' && String(Number(value)) === value && moves.has(Number(value))) {
+            return String(moves.get(Number(value)));
+        }
+        return value;
+    };
+    const settings = { ...data.settings };
+    if (settings.customTileOrder) {
+        settings.customTileOrder = Object.fromEntries(Object.entries(settings.customTileOrder)
+            .map(([key, ids]) => [key, Array.isArray(ids) ? ids.map(ref) : ids]));
+    }
+    return {
+        ...data,
+        settings,
+        links: data.links.map(item => {
+            const next = { ...item, ID: ref(item.ID) };
+            if (item.serviceId != null) next.serviceId = ref(item.serviceId);
+            return next;
+        })
+    };
+}
+
+function mergeNavigationConfig(base, local, remote, moves = new Map()) {
+    planNavigationMoves(base, local, remote, moves);
+    local = remapNavigationReferences(local, moves);
+    const equal = sameNavigationValue;
+    function mergeFields(before, ours, theirs, label, categories = false) {
         const merged = { ...theirs };
         for (const key of new Set([...Object.keys(before), ...Object.keys(ours)])) {
             if (equal(before[key], ours[key])) continue;
+            if (categories && ['customTileOrder', 'customCategoryIcons'].includes(key)
+                && ours[key] && theirs[key] && [before[key] ?? {}, ours[key], theirs[key]]
+                    .every(value => typeof value === 'object' && !Array.isArray(value))) {
+                merged[key] = mergeFields(before[key] ?? {}, ours[key], theirs[key], label);
+                continue;
+            }
             if (!equal(before[key], theirs[key]) && !equal(ours[key], theirs[key])) {
                 throw new Error('「' + label + '」已在其他设备修改，请保留草稿后刷新合并');
             }
-            if (key in ours) merged[key] = ours[key];
+            if (Object.hasOwn(ours, key)) Object.defineProperty(merged, key, {
+                value: ours[key], enumerable: true, configurable: true, writable: true
+            });
             else delete merged[key];
         }
         return merged;
@@ -16,16 +91,12 @@ function mergeNavigationConfig(base, local, remote) {
     const before = new Map(base.links.map(item => [item.ID, item]));
     const ours = new Map(local.links.map(item => [item.ID, item]));
     const result = new Map(remote.links.map(item => [item.ID, item]));
-    let nextId = Math.max(0, ...local.links.map(item => item.ID), ...remote.links.map(item => item.ID)) + 1;
     for (const id of new Set([...before.keys(), ...ours.keys()])) {
         const previous = before.get(id);
         const current = ours.get(id);
         const latest = result.get(id);
         if (equal(previous, current)) continue;
-        if (!previous && latest && !equal(current, latest)) {
-            result.set(nextId, { ...current, ID: nextId });
-            nextId += 1;
-        } else if (!latest || !current) {
+        if (!latest || !current) {
             if (previous && latest && !equal(previous, latest)) throw new Error('「' + previous.name + '」已有更新，删除操作已保留为草稿');
             if (previous && !latest && current) throw new Error('「' + previous.name + '」已被其他设备删除，修改已保留为草稿');
             if (current) result.set(id, current);
@@ -36,7 +107,7 @@ function mergeNavigationConfig(base, local, remote) {
     }
     return {
         links: [...result.values()],
-        settings: mergeFields(base.settings || {}, local.settings || {}, remote.settings || {}, '分类设置')
+        settings: mergeFields(base.settings || {}, local.settings || {}, remote.settings || {}, '分类设置', true)
     };
 }
 
@@ -45,10 +116,12 @@ function mergeNavigationConfig(base, local, remote) {
     let base = null;
     let sourceReady = false;
     let busy = false;
-    let applying = false;
     let generation = 0;
     let timer = null;
     let dirty = false;
+    // 服务已确认而本机存储暂时写不下时，仅重试落盘。避免在下一次 409 后重复创建条目。
+    let acknowledged = null;
+    let uncertain = null;
     const clone = value => JSON.parse(JSON.stringify(value));
     function status(text, state = 'online') {
         const element = document.getElementById('server-sync-status');
@@ -74,19 +147,56 @@ function mergeNavigationConfig(base, local, remote) {
     function snapshot() {
         return clone({ links, settings: Object.fromEntries(sharedKeys.map(key => [key, getSetting(key, defaultSharedSetting(key))])) });
     }
-    function rememberBase(data) {
-        base = clone(data);
-        setSetting('navigationServerBase', base);
-        setSetting('serverSyncedRevision', data.revision);
-    }
-    function applySnapshot(data) {
-        applying = true;
-        try {
-            for (const key of sharedKeys) setSetting(key, data.settings?.[key] ?? defaultSharedSetting(key));
-            links = normalizeLinks(data.links);
-            setSetting(LINKS_STORAGE_KEY, { links });
-        } finally { applying = false; }
+    function applySnapshot(data, { persisted, pending = false, moves, recovery } = {}) {
+        const normalized = normalizeLinks(data.links);
+        const patch = Object.fromEntries(sharedKeys.map(key => [key, data.settings?.[key] ?? defaultSharedSetting(key)]));
+        patch[LINKS_STORAGE_KEY] = { links: normalized };
+        patch.navigationDirty = pending;
+        if (persisted) {
+            patch.navigationServerBase = clone(persisted);
+            patch.serverSyncedRevision = persisted.revision;
+        }
+        if (recovery) patch.navigationRecovery = recovery;
+        if (moves?.size) {
+            // 最近访问、使用频率与线路偏好只存本机。在原映射上取值，避免 3→4、4→5 相互覆盖。
+            for (const key of ['recentLinks', 'linkVisitCounts', 'linkDefaultUrls', 'lastUsedLinkUrls']) {
+                const current = getSetting(key, {});
+                if (!current || typeof current !== 'object' || Array.isArray(current)) continue;
+                const next = { ...current };
+                for (const id of moves.keys()) delete next[id];
+                for (const [id, dest] of moves) {
+                    if (Object.hasOwn(current, id)) next[dest] = current[id];
+                }
+                patch[key] = next;
+            }
+        }
+        if (!setSettingsBatch(patch)) throw new Error('本机空间不足，草稿已保留。请释放空间后重试');
+        links = normalized;
+        if (persisted) {
+            base = patch.navigationServerBase;
+            dirty = pending;
+            acknowledged = null;
+            uncertain = null;
+            if (!pending) window.allowEmptyNavigationSave = false;
+        }
         window.dispatchEvent(new Event('navigation-config-applied'));
+    }
+
+    function finishWrite() {
+        const { sent, saved, generationAtSend, moves } = acknowledged;
+        const pending = generation !== generationAtSend;
+        const finalMoves = new Map(moves);
+        let next = saved;
+        if (pending) {
+            // 响应返回之前，用户还可能给新链接分配了服务器刚占用的编号。
+            const current = snapshot();
+            planNavigationMoves(sent, current, saved, finalMoves);
+            next = mergeNavigationConfig(remapNavigationReferences(sent, moves),
+                remapNavigationReferences(current, finalMoves), saved);
+        }
+        applySnapshot(next, { persisted: saved, pending, moves: finalMoves });
+        render();
+        status(dirty ? '正在保存新的修改' : '已保存到服务器', dirty ? 'saving' : 'online');
     }
     function render() {
         renderLinksByCategory(links);
@@ -112,6 +222,20 @@ function mergeNavigationConfig(base, local, remote) {
             body: JSON.stringify(data), signal: AbortSignal.timeout(10000)
         });
     }
+    // 换号后的 PUT 可能已成功但响应丢失。先核对远端，避免再次分配编号。
+    async function reconcileWrite() {
+        if (!uncertain) return;
+        const remote = await readConfig();
+        const { payload, expected, ...attempt } = uncertain;
+        if (remote.revision !== expected) {
+            const matches = sameNavigationValue(payload.links, remote.links)
+                && Object.entries(payload.settings).every(([key, value]) => sameNavigationValue(value, remote.settings?.[key]));
+            if (!matches) throw new Error('服务器又有更新，草稿已保留。请刷新后核对两份数据');
+            acknowledged = { ...attempt, saved: remote };
+        }
+        uncertain = null;
+    }
+
     let readyRetries = 0;
     async function flush() {
         clearTimeout(timer);
@@ -122,43 +246,47 @@ function mergeNavigationConfig(base, local, remote) {
                 readyRetries += 1;
                 timer = setTimeout(flush, 600);
             } else {
-                status('未连接服务器 · 修改已存在本机', 'offline');
+                status('尚无可合并的服务器版本，草稿已保留。连接后请点刷新并核对', 'offline');
             }
             return;
         }
         readyRetries = 0;
         busy = true;
         const saveGeneration = generation;
-        const local = snapshot();
+        const initialRevision = base.revision;
         try {
             status('正在保存', 'saving');
-            let payload = local;
-            let response = await writeConfig(payload, base.revision, window.allowEmptyNavigationSave === true);
-            if (response.status === 409) {
-                const remote = await readConfig();
-                payload = mergeNavigationConfig(base, local, remote);
-                response = await writeConfig(payload, remote.revision, window.allowEmptyNavigationSave === true);
+            await reconcileWrite();
+            if (!acknowledged) {
+                const local = snapshot();
+                const moves = new Map();
+                const allowEmpty = window.allowEmptyNavigationSave === true;
+                let payload = local;
+                let response = await writeConfig(payload, base.revision, allowEmpty);
+                if (response.status === 409) {
+                    const remote = await readConfig();
+                    payload = mergeNavigationConfig(base, local, remote, moves);
+                    if (moves.size) uncertain = {
+                        sent: local, moves, payload, expected: remote.revision, generationAtSend: saveGeneration
+                    };
+                    response = await writeConfig(payload, remote.revision, allowEmpty);
+                }
+                if (!response.ok && response.status >= 400 && response.status < 500) uncertain = null;
+                if (!response.ok) throw new Error(response.status === 409 ? '其他设备正在更新，草稿已保留，请重试' : '保存暂未完成，草稿已保留，请重试');
+                const saved = await response.json();
+                if (!saved.revision) throw new Error('保存状态未知，草稿已保留');
+                uncertain = null;
+                acknowledged = { sent: local, saved: { ...payload, revision: saved.revision }, generationAtSend: saveGeneration, moves };
             }
-            if (!response.ok) throw new Error(response.status === 409 ? '其他设备正在更新，草稿已保留，请重试' : '保存暂未完成，草稿已保留，请重试');
-            const saved = await response.json();
-            const persisted = { ...payload, revision: saved.revision };
-            if (generation === saveGeneration) {
-                applySnapshot(persisted);
-                dirty = false;
-                window.allowEmptyNavigationSave = false;
-            } else {
-                applySnapshot(mergeNavigationConfig(local, snapshot(), persisted));
-            }
-            rememberBase(persisted);
-            setSetting('navigationDirty', dirty);
-            render();
-            status(dirty ? '正在保存新的修改' : '已保存到服务器', dirty ? 'saving' : 'online');
+            finishWrite();
         } catch (error) {
             status(error.message.includes('草稿') || error.message.includes('其他设备') ? error.message : '连接中断，修改已暂存 · 恢复后自动重试', 'error');
-            setSetting('navigationDirty', true);
+            if (!acknowledged) setSetting('navigationDirty', true);
         } finally {
             busy = false;
-            if (dirty && generation !== saveGeneration) timer = setTimeout(flush, 350);
+            if (dirty && !acknowledged && (generation !== saveGeneration || base?.revision !== initialRevision)) {
+                timer = setTimeout(flush, 350);
+            }
         }
     }
     window.flushNavigationChanges = flush;
@@ -176,21 +304,19 @@ function mergeNavigationConfig(base, local, remote) {
                 status('正在同步本机草稿', 'saving');
                 timer = setTimeout(flush, 400);
             } else {
-                if (stored && (!getSetting('serverSyncedRevision', '') || dirty)) {
-                    setSetting('navigationRecovery', { links: Array.isArray(stored) ? stored : stored.links, settings: snapshot().settings });
-                }
-                applySnapshot(remote);
-                rememberBase(remote);
-                dirty = false;
-                setSetting('navigationDirty', false);
+                const recovery = stored && (!getSetting('serverSyncedRevision', '') || dirty)
+                    ? { links: Array.isArray(stored) ? stored : stored.links, settings: snapshot().settings }
+                    : null;
+                applySnapshot(remote, { persisted: remote, recovery });
                 status('已连接 · 修改自动保存');
             }
             window.serverConfigLoaded = true;
             document.getElementById('server-recover').hidden = !getSetting('navigationRecovery', null);
             return { ok: true, json: async () => remote };
-        } catch {
+        } catch (error) {
             if (stored && hasStoredBase) base = storedBase;
-            status('当前为本机模式 · 使用 npm run serve 启动在线管理', 'offline');
+            if (error.message?.includes('草稿')) status(error.message, 'error');
+            else status('当前为本机模式 · 使用 npm run serve 启动在线管理', 'offline');
             for (const path of ['data/links.json', 'data/links.json.default']) {
                 try {
                     const response = await fetch(path, { cache: 'no-store' });
@@ -206,7 +332,6 @@ function mergeNavigationConfig(base, local, remote) {
         }
     };
     window.markNavigationDirty = () => {
-        if (applying) return;
         dirty = true;
         generation += 1;
         setSetting('navigationDirty', true);
@@ -226,14 +351,15 @@ function mergeNavigationConfig(base, local, remote) {
             const remote = await readConfig();
             if (generation !== refreshGeneration) return;
             if (remote.revision !== base?.revision || force) {
-                applySnapshot(remote);
-                rememberBase(remote);
-                dirty = false;
-                setSetting('navigationDirty', false);
+                applySnapshot(remote, { persisted: remote, recovery: force && dirty ? snapshot() : null });
+                document.getElementById('server-recover').hidden = !getSetting('navigationRecovery', null);
                 render();
             }
             status('已同步 · 修改自动保存');
-        } catch { status('服务暂未连接 · 本机配置已保留', 'offline'); }
+        } catch (error) {
+            if (error.message?.includes('草稿')) status(error.message, 'error');
+            else status('服务暂未连接 · 本机配置已保留', 'offline');
+        }
         finally {
             busy = false;
             if (dirty && generation !== refreshGeneration) timer = setTimeout(flush, 350);
@@ -247,7 +373,10 @@ function mergeNavigationConfig(base, local, remote) {
         document.getElementById('server-recover').addEventListener('click', () => {
             const recovery = getSetting('navigationRecovery', null);
             if (!recovery || !confirm('将保留的本机草稿恢复为当前配置并自动保存到服务器？')) return;
-            applySnapshot(recovery);
+            try { applySnapshot(recovery, { pending: true }); }
+            catch (error) { status(error.message, 'error'); return; }
+            acknowledged = null;
+            uncertain = null;
             window.markNavigationDirty();
             render();
         });

@@ -55,7 +55,7 @@ export function loadDataLayer({ storage } = {}) {
   const ctx = createSandbox({ storage });
   runScript(ctx.sandbox, 'HTML/js/storage.js', [
     'LAST_USED_LINK_URLS_KEY', 'HOME_FEATURE_SETTINGS_KEY',
-    'getSetting', 'setSetting', 'getAllSettings', 'setAllSettings', 'readJSONStorage', 'writeStorage'
+    'getSetting', 'setSetting', 'getAllSettings', 'setAllSettings', 'setSettingsBatch', 'readJSONStorage', 'writeStorage'
   ]);
   // 桥接 storage 层到数据层(对应浏览器全局作用域的跨脚本共享)
   const bridge = {

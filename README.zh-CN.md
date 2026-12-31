@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.100.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.100.1-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-447-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-455-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -310,6 +310,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 <summary><b>数据与同步</b></summary>
 
 - 浏览器本地存储（无需服务器）
+- 多台设备同时新增时，服务、模型引用、组内顺序和本机线路偏好一起换号。不同组的修改独立合并。若同一项有冲突，点「刷新」会先保留本机草稿，再读取服务器版本。
 - 可选多端同步（`npm run serve`）——链接、主机注册表与共享设置，按 revision 检查冲突
 - 导入 / 导出完整备份；导入前自动下载当前配置
 - 书签 HTML 导入 / 导出（Chrome / Firefox / Edge 兼容）
@@ -343,7 +344,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 447 项单元测试
+npm test               # 455 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描（含 AI/MCP 发现）
