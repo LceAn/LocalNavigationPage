@@ -14,20 +14,20 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.99.0">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.99.0">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.99.1">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.99.1">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.99.1">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/settings-panel.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/home-customization.css?v=1.99.0">
-    <link rel="stylesheet" href="CSS/home-scene.css?v=1.99.0">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/settings-panel.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/home-customization.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/home-scene.css?v=1.99.1">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
@@ -35,9 +35,9 @@
     <link rel="dns-prefetch" href="https://www.google.com">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101d32">
     <meta name="theme-color" content="#e5f1ff">
-    <link rel="manifest" href="manifest.webmanifest?v=1.99.0">
-    <link rel="icon" type="image/svg+xml" href="assets/compass.svg">
-    <link rel="apple-touch-icon" href="assets/compass.svg">
+    <link rel="manifest" href="manifest.webmanifest?v=1.99.1">
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+    <link rel="apple-touch-icon" href="assets/logo.svg">
 </head>
 
 <body class="liquid-home">
@@ -559,13 +559,13 @@
                                     <div class="form-item full-width">
                                         <label for="edit-thumbnail">
                                             <i class="ri-image-line"></i>
-                                            <span>缩略图</span>
+                                            <span>Logo 图标</span>
                                         </label>
                                         <div class="input-wrapper">
                                             <i class="ri-image-line input-icon"></i>
-                                            <input type="text" id="edit-thumbnail" name="edit-thumbnail" placeholder="输入图片 URL，留空则自动生成">
+                                            <input type="text" id="edit-thumbnail" name="edit-thumbnail" placeholder="粘贴图片网址，留空使用服务原图" aria-describedby="thumbnail-preview">
                                         </div>
-                                        <div class="thumbnail-preview" id="thumbnail-preview">
+                                        <div class="thumbnail-preview" id="thumbnail-preview" role="status">
                                             <i class="ri-image-add-line"></i>
                                             <span>预览</span>
                                         </div>
@@ -895,7 +895,7 @@
                             </div>
                             <button type="button" id="refresh-link-icons" class="btn-secondary">重新获取服务图标</button>
                         </div>
-                        <p class="form-hint">「服务自身优先」由服务器读取网站图标，适用于局域网和 Tailscale。自动模式下，缺少图标时会按用途匹配本地图标，再用首字母补充。</p>
+                        <p class="form-hint">优先显示你填写的图片，再从该服务的局域网、Tailscale 或公网地址读取原图。自动模式下找不到原图时，才显示用途图标或首字母。</p>
                         <div class="option-item">
                             <div class="option-header">
                                 <i class="ri-translate-2"></i>
@@ -2621,11 +2621,11 @@
                         <div class="about-panel" data-about-panel="overview">
                         <!-- Hero：渐变图标 + 标语 + 版本与更新状态 -->
                         <div class="about-hero">
-                            <div class="about-hero-icon"><i class="ri-compass-3-line" aria-hidden="true"></i></div>
+                            <img class="about-hero-icon" src="assets/logo.svg" width="64" height="64" alt="">
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.99.0</span></span>
+                                <span class="about-version">v<span id="current-version">1.99.1</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
@@ -2700,7 +2700,7 @@
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>435 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>441 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2762,46 +2762,46 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.99.0" defer></script>
-<script src="js/hosts.js?v=1.99.0" defer></script>
-<script src="js/service-meta.js?v=1.99.0" defer></script>
-<script src="js/links-data.js?v=1.99.0" defer></script>
-<script src="js/device-merge.js?v=1.99.0" defer></script>
-<script src="js/view-tabs.js?v=1.99.0" defer></script>
-<script src="js/link-icons.js?v=1.99.0" defer></script>
-<script src="js/ai-models.js?v=1.99.0" defer></script>
-<script src="js/scan-panel.js?v=1.99.0" defer></script>
-<script src="js/server-panel.js?v=1.99.0" defer></script>
-<script src="js/api-panel.js?v=1.99.0" defer></script>
-<script src="js/network-environments.js?v=1.99.0" defer></script>
-<script src="js/navigation.js?v=1.99.0" defer></script>
-<script src="js/nav-overview.js?v=1.99.0" defer></script>
-<script src="js/host-status.js?v=1.99.0" defer></script>
-<script src="js/home-grid.js?v=1.99.0" defer></script>
-<script src="js/widget-editor.js?v=1.99.0" defer></script>
-<script src="js/context-menu.js?v=1.99.0" defer></script>
-<script src="js/about-changelog.js?v=1.99.0" defer></script>
-<script src="js/unified-search.js?v=1.99.0" defer></script>
-<script src="js/server-sync.js?v=1.99.0" defer></script>
-<script src="js/catalog.js?v=1.99.0" defer></script>
-<script src="js/resource-details.js?v=1.99.0" defer></script>
-<script src="js/home-render.js?v=1.99.0" defer></script>
-<script src="js/settings-links.js?v=1.99.0" defer></script>
-<script src="js/settings-search.js?v=1.99.0" defer></script>
-<script src="js/hosts-settings.js?v=1.99.0" defer></script>
-<script src="js/weather-effects.js?v=1.99.0" defer></script>
-<script src="js/display.js?v=1.99.0" defer></script>
-<script src="js/search-engines.js?v=1.99.0" defer></script>
-<script src="js/launcher.js?v=1.99.0" defer></script>
-<script src="js/skills-repo.js?v=1.99.0" defer></script>
-<script src="js/main.js?v=1.99.0" defer></script>
-<script src="js/address-pick.js?v=1.99.0" defer></script>
-<script src="js/ai-collect-prompt.js?v=1.99.0" defer></script>
-<script src="js/ai-collect.js?v=1.99.0" defer></script>
-<script src="js/interaction-settings.js?v=1.99.0" defer></script>
-<script src="js/ambient-particles.js?v=1.99.0" defer></script>
-<script src="js/atmosphere-settings.js?v=1.99.0" defer></script>
-<script src="js/toolbar.js?v=1.99.0" defer></script>
-<script src="js/darkMode.js?v=1.99.0" defer></script>
+<script src="js/storage.js?v=1.99.1" defer></script>
+<script src="js/hosts.js?v=1.99.1" defer></script>
+<script src="js/service-meta.js?v=1.99.1" defer></script>
+<script src="js/links-data.js?v=1.99.1" defer></script>
+<script src="js/device-merge.js?v=1.99.1" defer></script>
+<script src="js/view-tabs.js?v=1.99.1" defer></script>
+<script src="js/link-icons.js?v=1.99.1" defer></script>
+<script src="js/ai-models.js?v=1.99.1" defer></script>
+<script src="js/scan-panel.js?v=1.99.1" defer></script>
+<script src="js/server-panel.js?v=1.99.1" defer></script>
+<script src="js/api-panel.js?v=1.99.1" defer></script>
+<script src="js/network-environments.js?v=1.99.1" defer></script>
+<script src="js/navigation.js?v=1.99.1" defer></script>
+<script src="js/nav-overview.js?v=1.99.1" defer></script>
+<script src="js/host-status.js?v=1.99.1" defer></script>
+<script src="js/home-grid.js?v=1.99.1" defer></script>
+<script src="js/widget-editor.js?v=1.99.1" defer></script>
+<script src="js/context-menu.js?v=1.99.1" defer></script>
+<script src="js/about-changelog.js?v=1.99.1" defer></script>
+<script src="js/unified-search.js?v=1.99.1" defer></script>
+<script src="js/server-sync.js?v=1.99.1" defer></script>
+<script src="js/catalog.js?v=1.99.1" defer></script>
+<script src="js/resource-details.js?v=1.99.1" defer></script>
+<script src="js/home-render.js?v=1.99.1" defer></script>
+<script src="js/settings-links.js?v=1.99.1" defer></script>
+<script src="js/settings-search.js?v=1.99.1" defer></script>
+<script src="js/hosts-settings.js?v=1.99.1" defer></script>
+<script src="js/weather-effects.js?v=1.99.1" defer></script>
+<script src="js/display.js?v=1.99.1" defer></script>
+<script src="js/search-engines.js?v=1.99.1" defer></script>
+<script src="js/launcher.js?v=1.99.1" defer></script>
+<script src="js/skills-repo.js?v=1.99.1" defer></script>
+<script src="js/main.js?v=1.99.1" defer></script>
+<script src="js/address-pick.js?v=1.99.1" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.99.1" defer></script>
+<script src="js/ai-collect.js?v=1.99.1" defer></script>
+<script src="js/interaction-settings.js?v=1.99.1" defer></script>
+<script src="js/ambient-particles.js?v=1.99.1" defer></script>
+<script src="js/atmosphere-settings.js?v=1.99.1" defer></script>
+<script src="js/toolbar.js?v=1.99.1" defer></script>
+<script src="js/darkMode.js?v=1.99.1" defer></script>
 </body>
 </html>

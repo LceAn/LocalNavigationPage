@@ -350,16 +350,30 @@ body.liquid-home :is(.home-icon-tile, .resource-avatar).has-glyph > i { font-siz
 body.liquid-home .size-sm .home-icon-tile.has-glyph > i,
 body:is(.home-density-compact,.home-density-ultra) .link-card-thumbnail.has-glyph > i { font-size: 19px; }
 body.liquid-home .size-lg .home-icon-tile.has-glyph > i { font-size: 30px; }
-body.liquid-home .link-card-thumbnail.has-icon > i { display: none; }
-#navigation-view .link-card-thumbnail .link-card-favicon { opacity: 0; }
-#navigation-view .link-card-thumbnail.has-icon .link-card-favicon {
-    opacity: 1;
+
+/* 图片与占位图共用一个固定尺寸的格子，切换时不改变布局或图标的长宽比。 */
+.link-icon-slot { position: relative; isolation: isolate; }
+body.liquid-home .link-icon-slot > img.link-logo {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
     box-sizing: border-box;
-    background-color: #fcfdff;
+    padding: 12%;
+    border-radius: inherit;
+    background: #fcfdff;
     object-fit: contain;
-    padding: 5px;
+    opacity: 0;
+    pointer-events: none;
 }
-#navigation-view .link-card-thumbnail.has-icon [data-icon-kind="thumbnail"] { object-fit: cover; padding: 0; }
+body.liquid-home .link-icon-slot.has-icon > img.link-logo { opacity: 1; }
+body.liquid-home .link-icon-slot > img.link-logo[data-icon-kind="custom"] { padding: 5%; }
+body.liquid-home .link-icon-slot > img.link-logo[data-icon-kind="thumbnail"],
+#navigation-view .link-icon-slot > img.link-logo[data-icon-kind="thumbnail"] {
+    object-fit: cover;
+    padding: 0;
+}
 body.liquid-home.dark-mode .search-button-icon {
     padding: 3px;
     border-radius: 7px;

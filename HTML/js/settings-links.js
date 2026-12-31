@@ -317,11 +317,8 @@ function createLinkItem(link, categoryNames, storedIds) {
     const favicon = document.createElement('div');
     favicon.className = 'link-favicon';
     favicon.setAttribute('aria-hidden', 'true');
-    const thumbnail = sanitizeUrl(link.thumbnail, '', ['http:', 'https:']);
-    if (thumbnail && getSetting('showThumbnails', true) !== false) {
-        favicon.classList.add('has-image');
-        favicon.style.backgroundImage = `url("${thumbnail}")`;
-    } else favicon.textContent = String(link.name || '?').trim().charAt(0).toUpperCase() || '?';
+    if (getSetting('showThumbnails', true) !== false) paintLinkIcon(favicon, link);
+    else favicon.textContent = String(link.name || '?').trim().charAt(0).toUpperCase() || '?';
 
     const details = document.createElement('div');
     details.className = 'link-details';

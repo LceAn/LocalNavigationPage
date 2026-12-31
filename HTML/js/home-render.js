@@ -53,26 +53,17 @@ function renderRecentLinks(allLinks) {
         const firstUrl = getPreferredUrlInfo(link);
         const safeUrl = firstUrl?.address || '#';
         const name = escapeHTML(link.name || '未命名');
-        // 与卡片一致：优先服务自身 Logo（同源代理），自定义图片次之。
-        const recentSources = typeof buildLinkIconSources === 'function'
-            ? buildLinkIconSources(link, safeUrl, { mode: 'service', isRemote: false })
-            : [];
-        const iconUrl = recentSources.length
-            ? escapeHTML(recentSources[0].src)
-            : (isSafeUrl(link.thumbnail) ? escapeHTML(sanitizeUrl(link.thumbnail, '', ['http:', 'https:'])) : '');
-        const icon = iconUrl
-            ? `<img class="recent-link-icon" src="${iconUrl}" alt="" loading="lazy" onerror="this.remove()">`
-            : '';
+        const icon = '<span class="recent-link-icon" aria-hidden="true"></span>';
         const openTarget = linkTargetAttr();
         const openRel = linkRelAttr();
-        return `<a class="recent-link" href="${escapeHTML(safeUrl)}" target="${openTarget}"${openRel ? ` rel="${openRel}"` : ''} title="${name}" data-link-id="${link.ID}">${icon}<span>${name}</span></a>`;
+        return `<a class="recent-link" href="${escapeHTML(safeUrl)}" target="${openTarget}"${openRel ? ` rel="${openRel}"` : ''} title="${name}" data-link-id="${escapeHTML(String(link.ID))}">${icon}<span>${name}</span></a>`;
     }).join('');
 
     // 拦截点击：记录最近使用并复用统一的打开逻辑
-    container.querySelectorAll('.recent-link').forEach(el => {
+    container.querySelectorAll('.recent-link').forEach((el, index) => {
+        const link = items[index];
+        paintLinkIcon(el.querySelector('.recent-link-icon'), link);
         el.addEventListener('click', event => {
-            const link = byId.get(String(el.getAttribute('data-link-id')));
-            if (!link) return;
             const firstUrl = getPreferredUrlInfo(link);
             if (!firstUrl) return;
             event.preventDefault();
@@ -498,7 +489,6 @@ function createHomeLinkElement(link, preferredType = '') {
     listItem.dataset.linkId = link.ID;
     const safeUrls = getSafeLinkUrls(link);
     let preferredUrlInfo = getPreferredUrlInfo(link, safeUrls, preferredType);
-    const preferredMeta = getUrlChoiceMeta(preferredUrlInfo);
     const shell = document.createElement('div');
     shell.className = 'shortcut-card';
     const linkCard = document.createElement('a');
@@ -516,44 +506,8 @@ function createHomeLinkElement(link, preferredType = '') {
     thumbCol.className = 'thumb-col';
     const thumbnail = document.createElement('div');
     thumbnail.className = 'link-card-thumbnail';
-    // 图片加载期间显示本地占位图；图片不可用时仍可识别。
     thumbnail.classList.add('placeholder', 'letter');
-    paintLinkFallback(thumbnail, link);
-
-    // 图标候选链：自定义图片 → 服务自身 Logo（/api/favicon 同源代理）→ 在线截图/favicon → 本地图标。
-    // 内网与 Tailscale 服务也能显示它自己的 logo，不再依赖第三方服务能否访问内网。
-    const iconSources = typeof buildLinkIconSources === 'function'
-        ? buildLinkIconSources(link, preferredUrlInfo.address, {
-            mode: getSetting('linkIconMode', 'auto'),
-            faviconProvider: getSetting('faviconProvider', 'google'),
-            isRemote: preferredMeta.type === 'remote',
-            cacheBust: typeof getLinkIconCacheBust === 'function' ? getLinkIconCacheBust() : 0
-        })
-        : [];
-    if (iconSources.length) {
-        const img = document.createElement('img');
-        img.className = 'link-card-favicon';
-        img.alt = '';
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        img.width = 48;
-        img.height = 48;
-        let iconIndex = 0;
-        const tryNextIcon = () => {
-            if (iconIndex >= iconSources.length) {
-                img.remove();
-                return;
-            }
-            const candidate = iconSources[iconIndex++];
-            img.dataset.iconKind = candidate.kind;
-            img.src = candidate.src;
-        };
-        img.addEventListener('load', () => thumbnail.classList.add('has-icon'));
-        img.addEventListener('error', tryNextIcon);
-        thumbnail.appendChild(img);
-        tryNextIcon();
-    }
-
+    paintLinkIcon(thumbnail, link, preferredUrlInfo.address);
 
     const content = document.createElement('div');
     content.className = 'link-card-content';

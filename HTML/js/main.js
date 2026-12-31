@@ -553,8 +553,10 @@ document.addEventListener("DOMContentLoaded", function () {
         addUrlBtn.addEventListener('click', addUrl);
     }
     
+    let previewEntry;
     function prepareLinkEditor(link) {
         clearTimeout(linkModal._closeTimer);
+        previewEntry = link;
         const inherited = link?.model && link.serviceId != null;
         const service = link?.kind === 'service';
         const locked = Boolean(inherited || service);
@@ -657,7 +659,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const dev1 = document.getElementById('edit-device'); if (dev1) dev1.value = getLinkHostName(link);
         const rm1 = document.getElementById('edit-remarks'); if (rm1) rm1.value = link.remarks || '';
         document.getElementById('edit-thumbnail').value = link.thumbnail || '';
-        renderThumbnailPreview(link.thumbnail || '');
+        if (link.kind !== 'service') renderThumbnailPreview(link.thumbnail || '');
         
         // 填充 URL 列表 - 支持新旧格式兼容
         if (link.urls && Array.isArray(link.urls)) {
@@ -688,6 +690,7 @@ document.addEventListener("DOMContentLoaded", function () {
     
     // 关闭弹窗
     function closeModal() {
+        previewEntry = undefined;
         linkModal.classList.remove('show');
         clearTimeout(linkModal._closeTimer);
         linkModal._closeTimer = setTimeout(() => {
@@ -1039,7 +1042,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (thumbnail && !isSafeUrl(thumbnail, ['http:', 'https:'])) {
-            showMessage('缩略图地址只支持 HTTP 或 HTTPS', 'error');
+            showMessage('Logo 图标地址只支持 HTTP 或 HTTPS', 'error');
             return;
         }
 
@@ -1130,42 +1133,53 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         window.editingLinkId = savedLinkId;
         closeModal();
-        // 重新渲染
-        renderLinksByCategory(links);
-        renderLinksInSettingsIfVisible(links);
+        refreshLinkIcons();
         updateCategoryDatalist();
         updateStorageInfo();
     });
 
-    // 缩略图预览功能
-    const thumbnailInput = document.getElementById('edit-thumbnail');
-    const thumbnailPreview = document.getElementById('thumbnail-preview');
-
-    function renderThumbnailPreview(url) {
-        if (!thumbnailPreview) return;
-
-        thumbnailPreview.replaceChildren();
-        const safeUrl = sanitizeUrl(url, '', ['http:', 'https:']);
-
-        if (!safeUrl) {
-            thumbnailPreview.innerHTML = '<i class="ri-image-add-line"></i><span>预览</span>';
-            thumbnailPreview.classList.remove('has-image');
-            return;
-        }
-
-        const img = document.createElement('img');
-        img.src = safeUrl;
-        img.alt = '预览';
-        img.addEventListener('error', () => {
-            thumbnailPreview.innerHTML = '<i class="ri-image-off-line"></i><span>图片加载失败</span>';
-            thumbnailPreview.classList.remove('has-image');
-        });
-        thumbnailPreview.appendChild(img);
-        thumbnailPreview.classList.add('has-image');
+    function refreshLinkIcons() {
+        renderLinksByCategory(links);
+        renderRecentLinks(links);
+        window.renderHomeIconGrid?.();
+        renderLinksInSettingsIfVisible(links);
     }
 
-    thumbnailInput.addEventListener('input', function() {
-        renderThumbnailPreview(this.value.trim());
+    // 只用已登记的线路预览服务原图，尚未保存的新地址不提交给图标代理。
+    const thumbnailInput = document.getElementById('edit-thumbnail');
+    const thumbnailPreview = document.getElementById('thumbnail-preview');
+    const sourceLabels = {
+        custom: '自定义图片', service: '服务原图', provider: '在线图标',
+        thumbnail: '网页缩略图', fallback: '本地占位图'
+    };
+    function renderThumbnailPreview(url) {
+        const link = previewEntry;
+        if (!thumbnailPreview) return;
+        if (!link && !url) {
+            thumbnailPreview.textContent = '保存后自动读取服务图标';
+            return;
+        }
+        const slot = document.createElement('span');
+        slot.className = 'thumbnail-preview-icon';
+        const status = document.createElement('span');
+        status.textContent = '正在读取图标…';
+        thumbnailPreview.replaceChildren(slot, status);
+        const custom = url && !isMshotsThumbnail(url);
+        const entry = { ...link, name: link?.name || document.getElementById('edit-name').value, thumbnail: url };
+        paintLinkIcon(slot, entry, undefined, {
+            eager: true,
+            onResolved(kind) {
+                const mode = getSetting('linkIconMode', 'auto');
+                if (mode === 'letter') status.textContent = '已设置为仅显示首字母';
+                else if (custom && kind !== 'custom' && mode !== 'legacy') {
+                    status.textContent = '自定义图片加载失败，当前显示' + sourceLabels[kind];
+                } else status.textContent = sourceLabels[kind];
+            }
+        });
+    }
+
+    thumbnailInput.addEventListener('input', () => {
+        renderThumbnailPreview(thumbnailInput.value.trim());
     });
 
     // 更新分类数据列表
@@ -1621,7 +1635,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.99.0';
+    const currentVersion = '1.99.1';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -2411,8 +2425,7 @@ document.addEventListener("DOMContentLoaded", function () {
             iconModeSel.value = getSetting('linkIconMode', 'auto');
             iconModeSel.addEventListener('change', () => {
                 setSetting('linkIconMode', iconModeSel.value);
-                renderLinksByCategory(links);
-                renderRecentLinks(links);
+                refreshLinkIcons();
                 const labels = { auto: '服务自身优先', service: '仅服务自身 Logo', legacy: '仅在线服务', letter: '仅首字母方块' };
                 showMessage('链接图标来源：' + (labels[iconModeSel.value] || ''));
             });
@@ -2422,7 +2435,7 @@ document.addEventListener("DOMContentLoaded", function () {
             fpSel.value = getSetting('faviconProvider', 'google');
             fpSel.addEventListener('change', () => {
                 setSetting('faviconProvider', fpSel.value);
-                renderLinksByCategory(links);
+                refreshLinkIcons();
                 showMessage('在线图标服务已切换');
             });
         }
@@ -2430,8 +2443,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (refreshIconsBtn) {
             refreshIconsBtn.addEventListener('click', () => {
                 window.bumpLinkIconCacheBust?.();
-                renderLinksByCategory(links);
-                renderRecentLinks(links);
+                refreshLinkIcons();
                 showMessage('已重新获取服务图标');
             });
         }

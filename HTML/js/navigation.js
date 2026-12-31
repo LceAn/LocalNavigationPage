@@ -118,7 +118,7 @@ function createCatalogTile(item) {
     }
     const icon = document.createElement('div');
     icon.className = 'link-card-thumbnail letter-avatar';
-    paintLinkFallback(icon, item);
+    paintLinkIcon(icon, item);
     const content = document.createElement('div');
     content.className = 'link-card-content';
     const title = document.createElement('div');

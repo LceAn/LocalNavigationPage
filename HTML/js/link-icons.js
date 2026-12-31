@@ -10,7 +10,7 @@
  * 内网拓扑也不会泄露给第三方。
  *
  * 渲染层按顺序尝试候选地址。自动模式缺图时先按用途显示本地图标，未知用途仍用首字母。
- * 地址和图标选择逻辑均为纯函数，最后由 paintLinkFallback 负责节点渲染。
+ * 首页、卡片、详情和搜索结果共用 paintLinkIcon。
  */
 (function (global) {
     'use strict';
@@ -19,7 +19,7 @@
     var LNP_MSHOTS_HOST = 's0.wp.com';
     var LNP_PROXY_PATH = '/api/favicon';
 
-    // 「重新获取图标」时递增，作为代理 URL 的 r 参数绕过服务端与浏览器缓存。
+    // 刷新时使用递增时间戳，避免重载页面后再次命中上次刷新的 URL。
     var lnpIconCacheBust = 0;
 
     function lnpBaseHref() {
@@ -38,16 +38,21 @@
         catch (_) { return false; }
     }
 
-    function lnpOriginOf(address) {
+    function httpUrl(address) {
+        const value = String(address || '').trim();
+        if (!value || value.startsWith('#')) return null;
         try {
-            var parsed = new URL(String(address || ''), lnpBaseHref());
-            return ['http:', 'https:'].indexOf(parsed.protocol) >= 0 ? parsed.origin : '';
-        } catch (_) { return ''; }
+            const url = new URL(value, lnpBaseHref());
+            return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url : null;
+        } catch { return null; }
+    }
+
+    function lnpOriginOf(address) {
+        return httpUrl(address)?.origin || '';
     }
 
     function lnpHostOf(address) {
-        try { return new URL(String(address || ''), lnpBaseHref()).hostname; }
-        catch (_) { return ''; }
+        return httpUrl(address)?.hostname || '';
     }
 
     // 同源代理地址：只传 origin，不带路径，避免把目标 URL 当成一个可任意填写的抓取入口。
@@ -69,8 +74,8 @@
     /* 构造有序图标候选链。
      * link            : 链接对象（读 thumbnail）
      * preferredAddress: 当前默认访问地址
-     * options         : { mode, faviconProvider, isRemote, cacheBust }
-     *   mode = auto    服务自身 logo → mshots 截图（公网）→ 在线 favicon（公网）  [默认]
+     * options         : { mode, faviconProvider, isRemote, cacheBust, addresses }
+     *   mode = auto    服务自身 logo → 在线 favicon（公网）→ mshots 截图（公网）  [默认]
      *          service 只用服务自身 logo
      *          legacy  旧行为：mshots 截图（公网）→ 在线 favicon（公网），内网只有首字母
      *          letter  只用首字母（返回空数组）
@@ -89,8 +94,11 @@
         }
 
         var custom = String((link && link.thumbnail) || '').trim();
-        var isRemote = Boolean(opts.isRemote);
+        if (!httpUrl(custom)) custom = '';
         var host = lnpHostOf(preferredAddress);
+        // 私网名称、隧道地址和无地址条目不会交给在线图标服务。
+        var isRemote = Boolean(opts.isRemote && host && host.includes('.') &&
+            !/^[\d.]+$/.test(host) && !global.isPrivateHost?.(host) && !global.isTunnelHost?.(host));
 
         if (mode === 'legacy') {
             if (custom && isRemote) push(custom, 'thumbnail');
@@ -100,11 +108,15 @@
 
         // 用户手动填写的图片最高优先；自动生成的 mshots 不算手动指定。
         if (custom && !lnpIsMshotsUrl(custom)) push(custom, 'custom');
-        // 服务自身的 logo：内网 / 隧道 / 公网一视同仁，服务端同源代理去取。
-        push(lnpFaviconProxyUrl(preferredAddress, opts.cacheBust || lnpIconCacheBust), 'service');
-        if (mode === 'auto') {
-            if (custom && lnpIsMshotsUrl(custom) && isRemote) push(custom, 'thumbnail');
-            if (isRemote) push(lnpThirdPartyFaviconUrl(host, opts.faviconProvider), 'provider');
+        // 浏览器和服务器常在不同网络。首选地址取不到图标时只尝试同一条目的其他已登记线路。
+        const addresses = [preferredAddress, ...(opts.addresses || [])].filter(value => lnpOriginOf(value));
+        const network = addresses.filter(value => !/^(?:localhost|127\.[\d.]+|\[::1\])$/i.test(lnpHostOf(value)));
+        for (const address of network.length ? network : addresses) {
+            push(lnpFaviconProxyUrl(address, opts.cacheBust || lnpIconCacheBust), 'service');
+        }
+        if (mode === 'auto' && isRemote) {
+            push(lnpThirdPartyFaviconUrl(host, opts.faviconProvider), 'provider');
+            if (custom && lnpIsMshotsUrl(custom)) push(custom, 'thumbnail');
         }
         return out;
     }
@@ -163,8 +175,60 @@
         }
     }
 
+    // 懒加载图片必须先插入页面，浏览器才能判断它是否进入视口。
+    // 加载期间沿用占位图，成功后只保留原图。详情切换设备后忽略旧图片事件。
+    function paintLinkIcon(element, item, preferredAddress, options = {}) {
+        element.replaceChildren();
+        element.classList.remove('has-icon');
+        element.classList.add('link-icon-slot');
+        paintLinkFallback(element, item);
+        const urls = global.getSafeLinkUrls?.(item) || item.urls || [];
+        const address = preferredAddress ?? global.getPreferredUrlInfo?.(item, urls)?.address ?? item.url;
+        const meta = urls.find(url => url.address === address) || { address };
+        const sources = lnpBuildLinkIconSources(item, address, {
+            mode: global.getSetting?.('linkIconMode', 'auto'),
+            faviconProvider: global.getSetting?.('faviconProvider', 'google'),
+            isRemote: Boolean(address && global.getUrlChoiceMeta?.(meta)?.type === 'remote'),
+            addresses: urls.map(url => url.address)
+        });
+        if (!sources.length) {
+            options.onResolved?.('fallback');
+            return;
+        }
+
+        const img = global.document.createElement('img');
+        img.className = 'link-logo';
+        img.alt = '';
+        img.loading = options.eager ? 'eager' : 'lazy';
+        img.decoding = 'async';
+        img.draggable = false;
+        img.referrerPolicy = 'no-referrer';
+        let index = 0;
+        function tryNext() {
+            if (!element.contains(img)) return;
+            const candidate = sources[index++];
+            if (!candidate) {
+                img.remove();
+                options.onResolved?.('fallback');
+                return;
+            }
+            img.dataset.iconKind = candidate.kind;
+            img.src = candidate.src;
+        }
+        img.addEventListener('load', () => {
+            if (!element.contains(img)) return;
+            element.classList.add('has-icon');
+            element.classList.remove('has-glyph');
+            element.replaceChildren(img);
+            options.onResolved?.(img.dataset.iconKind);
+        }, { once: true });
+        img.addEventListener('error', tryNext);
+        element.append(img);
+        tryNext();
+    }
+
     function lnpBumpIconCacheBust() {
-        lnpIconCacheBust += 1;
+        lnpIconCacheBust = Math.max(Date.now(), lnpIconCacheBust + 1);
         return lnpIconCacheBust;
     }
 
@@ -179,7 +243,7 @@
         faviconProxyUrl: lnpFaviconProxyUrl,
         thirdPartyFaviconUrl: lnpThirdPartyFaviconUrl,
         buildLinkIconSources: lnpBuildLinkIconSources,
-        linkFallbackGlyph, tileHueClass, paintLinkFallback,
+        linkFallbackGlyph, tileHueClass, paintLinkFallback, paintLinkIcon,
         bumpLinkIconCacheBust: lnpBumpIconCacheBust,
         getLinkIconCacheBust: lnpGetIconCacheBust
     });

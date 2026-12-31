@@ -97,47 +97,10 @@
         return picked.map(entry => entry.item);
     }
 
-    function firstLetter(name) {
-        return String(name || '?').trim().charAt(0).toUpperCase() || '?';
-    }
-
     function buildTile(item, address) {
         const tile = document.createElement('span');
         tile.className = 'home-icon-tile';
-        if (typeof paintLinkFallback === 'function') paintLinkFallback(tile, item);
-        else tile.textContent = firstLetter(item.name);
-
-        const sources = typeof buildLinkIconSources === 'function'
-            ? buildLinkIconSources(item, address, {
-                mode: typeof getSetting === 'function' ? getSetting('linkIconMode', 'auto') : 'auto',
-                faviconProvider: typeof getSetting === 'function' ? getSetting('faviconProvider', 'google') : 'google',
-                isRemote: typeof getUrlChoiceMeta === 'function' && address
-                    ? getUrlChoiceMeta({ address }).type === 'remote'
-                    : false,
-                cacheBust: typeof getLinkIconCacheBust === 'function' ? getLinkIconCacheBust() : 0
-            })
-            : [];
-
-        if (sources.length) {
-            const img = new Image();
-            img.alt = '';
-            img.loading = 'lazy';
-            img.decoding = 'async';
-            img.width = 28;
-            img.height = 28;
-            let index = 0;
-            const tryNext = () => {
-                if (index >= sources.length) { img.remove(); return; }
-                img.src = sources[index++].src;
-            };
-            img.addEventListener('load', () => {
-                tile.textContent = '';
-                tile.classList.add('has-icon');
-                if (!img.isConnected) tile.append(img);
-            });
-            img.addEventListener('error', tryNext);
-            tryNext();
-        }
+        paintLinkIcon(tile, item, address);
         return tile;
     }
 

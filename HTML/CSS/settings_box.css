@@ -419,38 +419,27 @@
     opacity: 0.6;
 }
 
-/* 缩略图预览 */
+/* 编辑入口时使用和首页相同的图标，并注明实际来源。 */
 .thumbnail-preview {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 12px;
+    gap: 10px;
+    padding: 8px 12px;
     background: var(--bg-secondary);
-    border: 2px dashed var(--bg-tertiary);
     border-radius: var(--rounded-md);
-    color: var(--text-tertiary);
+    color: var(--text-secondary);
     font-size: 13px;
-    transition: all var(--transition-fast) ease;
-    min-height: 60px;
+    min-height: 52px;
 }
-
-.thumbnail-preview.has-image {
-    border-style: solid;
-    border-color: var(--primary-light);
+.thumbnail-preview-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 36px;
+    height: 36px;
+    border-radius: 10px;
     background: var(--primary-light);
-}
-
-.thumbnail-preview img {
-    max-width: 100%;
-    max-height: 80px;
-    border-radius: var(--rounded-sm);
-    object-fit: cover;
-}
-
-.thumbnail-preview i {
-    font-size: 20px;
-    opacity: 0.5;
+    color: var(--primary-color);
+    font-size: 18px;
 }
 
 /* 表单操作按钮 */
@@ -1014,11 +1003,6 @@
     flex-shrink: 0;
     font-size: 16px;
     font-weight: 500;
-}
-
-#links-tab .link-favicon.has-image {
-    border: 1px solid #edf0f2;
-    color: transparent;
 }
 
 #links-tab .link-details {
@@ -2289,19 +2273,12 @@ body.dark-mode #link-modal .url-item {
 }
 
 .about-hero-icon {
-    display: grid;
-    place-items: center;
+    display: block;
     width: 64px;
     height: 64px;
     margin: 0 auto 14px;
-    border-radius: 20px;
-    background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
-    box-shadow: 0 10px 26px -12px rgb(var(--primary-rgb) / .55), inset 0 1px 0 rgb(255 255 255 / .35);
-}
-
-.about-hero-icon i {
-    font-size: 34px;
-    color: #fff;
+    border-radius: 24%;
+    box-shadow: 0 10px 26px -12px rgb(var(--primary-rgb) / .55);
 }
 
 .about-hero h2 {

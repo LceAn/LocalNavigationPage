@@ -840,7 +840,7 @@
         refresh.hidden = isModelEntry;
         const avatar = document.getElementById('resource-avatar');
         avatar.className = 'resource-avatar';
-        paintLinkFallback(avatar, entry);
+        paintLinkIcon(avatar, entry, address, { eager: true });
         if (!dialog.open) dialog.showModal();
         document.body.classList.add('resource-detail-open');
         content.scrollTop = 0;

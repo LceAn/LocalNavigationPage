@@ -67,13 +67,17 @@ function renderLauncherResults(query) {
         const meta = getUrlChoiceMeta(item.preferredUrl);
         const resource = ['mcp', 'skill'].includes(getNavigationItemKind(link));
         const routeLabel = resource ? '' : { local: '内网', tunnel: '隧道', remote: '公网' }[meta.type] || '';
-        const icon = isSafeUrl(link.thumbnail) ? `<img class="launcher-item-icon" src="${sanitizeUrl(link.thumbnail,'',['http:','https:'])}" alt="" loading="lazy">` : `<i class="ri-links-line launcher-item-icon" aria-hidden="true"></i>`;
+        const icon = '<span class="launcher-item-icon" aria-hidden="true"></span>';
         return `<li class="launcher-item ${idx === launcherSelected ? 'selected' : ''}" role="option" data-idx="${idx}" tabindex="-1">
             ${icon}
             <div class="launcher-item-main"><span class="launcher-item-name">${name}</span><span class="launcher-item-meta">${cat}${routeLabel ? ' · ' + routeLabel : ''}</span></div>
             <kbd class="launcher-item-route route-${resource ? 'resource' : meta.type}">${resource ? '详情' : routeLabel}</kbd>
         </li>`;
     }).join('');
+    launcherResults.querySelectorAll('.launcher-item-icon').forEach((icon, index) => {
+        const item = launcherItems[index];
+        paintLinkIcon(icon, item.link, item.preferredUrl.address);
+    });
 }
 
 function selectLauncherItem(idx) {

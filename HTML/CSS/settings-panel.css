@@ -454,7 +454,7 @@ body.liquid-home #links-tab .link-actions { gap: 3px; }
     body.liquid-home #links-tab .link-actions { gap: 1px; }
 }
 @media (max-width: 360px) {
-    body.liquid-home #links-tab .link-favicon { display: none; }
+    body.liquid-home #links-tab .link-favicon { width: 24px; height: 24px; border-radius: 7px; }
     #links-tab .links-list-toolbar select { font-size: 11px; }
 }
 
