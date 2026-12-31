@@ -135,6 +135,21 @@ body.liquid-home.clock-layout-default #current-time.clock-style-default .clock-s
 body.liquid-home #current-time.clock-style-default .clock-period { font-size: .32em; letter-spacing: 0; }
 body.liquid-home #current-time.clock-style-default .clock-seconds .clock-colon { margin-right: .04em; }
 body.liquid-home:not(.navigation-open).clock-layout-default #weather-info { gap: 7px; }
+/* 离线时先截断过长的天气描述，保留观测时间和缓存标志。 */
+#weather-text:has(.weather-cache-time) {
+    display: inline-flex;
+    align-items: baseline;
+    min-width: 0;
+    max-width: min(230px, 100%);
+}
+#weather-text .weather-condition { overflow: hidden; text-overflow: ellipsis; }
+#weather-text .weather-cache-time {
+    flex: none;
+    white-space: pre;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+}
 body.liquid-home:not(.navigation-open)[data-weather-look="simple"] #weather-info > i { font-size: 18px; color: var(--tone-active); }
 body.liquid-home:not(.navigation-open) .datetime-chip.is-widget-editable { cursor: pointer; transition: color .18s; }
 body.liquid-home:not(.navigation-open) .datetime-display .datetime-chip.is-widget-editable:hover { color: var(--tone-active); }

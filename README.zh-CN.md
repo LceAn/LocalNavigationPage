@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.99.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.100.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-441-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-447-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -248,7 +248,9 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 ### 外观与快捷面板
 
-在 **设置 → 界面 → 主题与质感** 中预览五种背景。新增的晴海背景随浅色和深色模式变化，背景图形、服务缺图时的图标和 Manrope 字体都随应用分发。浏览器中保存的选择继续生效。
+在 **设置 → 界面 → 主题与质感 → 界面主题** 点选预览图即可切换。**经典** 延续 1.98 的柔和渐变、横排小钟和紧凑图标，**晴海** 沿用 1.99 的海浪背景、大时钟和宽松布局。也可以在设置里搜索“旧版”或“新版”。
+
+首次升级保留现有晴海外观和已保存的自定义设置。每套主题在当前浏览器分别记住背景、玻璃效果、主色和时间排列。浅色、深色或跟随系统的选择、组件可见性和图标样式在两套主题间共用。切换外观不会修改服务器上的链接、分组、Logo 或线路，也不会改变其他设备的界面。
 
 点击底部箭头，在原页面展开快捷面板。筛选框、网络和设置吸附在顶部。窄屏上可左右滑动类型标签，也能用方向键移动焦点，右侧的默认线路选择始终可见。按 Esc 清除筛选，再按一次收起面板。
 
@@ -294,7 +296,7 @@ curl -X POST http://127.0.0.1:8080/api/links \
 <details>
 <summary><b>外观</b></summary>
 
-- 日 / 夜模式，8 组预设主题色，自定义 CSS & JS
+- 晴海和经典两套界面，浅色、深色或跟随系统，5 种背景、8 组主题色，自定义 CSS & JS
 - 6 种时钟布局、6 种搜索框布局 + 5 种外观（玻璃 / 纯色 / 描边 / 下划线 / 方角）、3 档密度
 - 快捷方式面板：用缩略图选择器在卡片网格 / 紧凑列表 / 图标磁贴之间切换，可搭配玻璃 / 纯色 / 无框三种材质
 - 视图标签可隐藏、排序、嵌入页面；每条链接可选打开方式（新标签页 / 当前页面），见下文「Homelab，不只是书签」
@@ -341,7 +343,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 441 项单元测试
+npm test               # 447 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描（含 AI/MCP 发现）

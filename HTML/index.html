@@ -14,20 +14,21 @@
     <meta property="og:locale" content="zh_CN">
     <meta property="og:image" content="https://raw.githubusercontent.com/LceAn/LocalNavigationPage/main/assets/home-day.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="CSS/tokens.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/styles.css?v=1.99.1">
-	<link rel="stylesheet" href="CSS/search_input.css?v=1.99.1">
-	<link rel="stylesheet" href="CSS/settings_box.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/tokens.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/styles.css?v=1.100.0">
+	<link rel="stylesheet" href="CSS/search_input.css?v=1.100.0">
+	<link rel="stylesheet" href="CSS/settings_box.css?v=1.100.0">
     <!-- 字体与图标本地化：断网/纯内网环境图标字体不缺失 -->
-    <link rel="stylesheet" href="CSS/fonts.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/remixicon.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/navigation.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/resource-details.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/toolbar.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/settings-panel.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/home-customization.css?v=1.99.1">
-    <link rel="stylesheet" href="CSS/home-scene.css?v=1.99.1">
+    <link rel="stylesheet" href="CSS/fonts.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/remixicon.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/navigation.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/resource-details.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/toolbar.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/weather-effects.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/settings-panel.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/home-customization.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/home-scene.css?v=1.100.0">
+    <link rel="stylesheet" href="CSS/classic.css?v=1.100.0">
     <!-- 缩略图与 favicon 服务：链接卡片首屏就会请求 -->
     <link rel="preconnect" href="https://s0.wp.com">
     <link rel="dns-prefetch" href="https://s0.wp.com">
@@ -35,12 +36,12 @@
     <link rel="dns-prefetch" href="https://www.google.com">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101d32">
     <meta name="theme-color" content="#e5f1ff">
-    <link rel="manifest" href="manifest.webmanifest?v=1.99.1">
+    <link rel="manifest" href="manifest.webmanifest?v=1.100.0">
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
     <link rel="apple-touch-icon" href="assets/logo.svg">
 </head>
 
-<body class="liquid-home">
+<body class="liquid-home" data-interface-theme="tide">
     <!-- 背景只有矢量曲面，颜色跟随界面模式；保持中央的文字区通透。 -->
     <svg class="tide-landscape" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <defs>
@@ -106,12 +107,19 @@
     <!-- 常驻漂浮物层（流星/萤火虫/落叶/樱花/尘埃，与天气无关） -->
     <canvas id="ambient-particles" aria-hidden="true"></canvas>
     <script>
-        // 首帧前应用夜间主题，避免 darkMode.js 在 DOMContentLoaded 才执行导致的闪白
+        // 首帧就用保存的主题、背景和明暗模式，避免旧配色短暂闪现。
         (function () {
             var dark = false;
             try {
                 var s = JSON.parse(localStorage.getItem('lnp:settings') || '{}');
-                var theme = s.theme || (s.darkMode === 'enabled' ? 'dark' : 'light');
+                var classic = s.interfaceTheme === 'classic';
+                if (classic) document.body.dataset.interfaceTheme = 'classic';
+                var visuals = classic ? s.classicHomeVisualSettings : s.homeVisualSettings;
+                var scene = visuals && visuals.backgroundStyle;
+                if (!['tide', 'clean', 'soft', 'mesh', 'focus'].includes(scene)) scene = classic ? 'soft' : 'tide';
+                document.body.classList.add('homepage-background-' + scene);
+                var theme = ['light', 'dark', 'auto'].includes(s.theme)
+                    ? s.theme : (s.darkMode === 'enabled' ? 'dark' : 'light');
                 if (theme === 'auto') {
                     theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
                 }
@@ -682,40 +690,49 @@
                         <i class="ri-palette-line"></i>
                         <div>
                             <h3>主题与质感</h3>
-                            <p>主题模式、主色、首页背景与玻璃质感</p>
+                            <p>各主题分别记住背景、主色和时间排列，仅在此浏览器生效。</p>
                         </div>
                     </div>
 
-                    <!-- 主题模式 -->
+                    <!-- 界面主题与昼夜模式彼此独立。两种风格共用导航数据。 -->
                     <div class="settings-section" data-section-id="appearance.theme">
                         <div class="section-title">
                             <div class="section-title-left">
-                                <i class="ri-sun-line"></i>
-                                <span>主题模式</span>
+                                <i class="ri-palette-line"></i>
+                                <span>界面主题</span>
                             </div>
                             <i class="ri-arrow-down-s-line section-collapse-icon"></i>
                         </div>
                         <div class="section-content">
-                        <div class="theme-selector">
-                            <div class="theme-option" data-theme="light">
-                                <div class="theme-preview light-preview" aria-hidden="true"><span class="preview-time"></span><span class="preview-search"></span><span class="preview-icons"></span></div>
-                                <span class="theme-name">浅色模式</span>
-                                <i class="ri-check-line theme-check"></i>
+                            <div class="theme-selector" role="group" aria-label="界面主题">
+                                <button type="button" class="theme-option" data-interface-choice="tide" aria-pressed="false">
+                                    <span class="theme-preview tide-preview" aria-hidden="true">
+                                        <span class="preview-time"></span><span class="preview-meta"></span>
+                                        <span class="preview-search"></span><span class="preview-icons"></span>
+                                        <i class="ri-check-line theme-check"></i>
+                                    </span>
+                                    <span class="theme-name">晴海<small>新版</small></span>
+                                </button>
+                                <button type="button" class="theme-option" data-interface-choice="classic" aria-pressed="false">
+                                    <span class="theme-preview classic-preview" aria-hidden="true">
+                                        <span class="preview-time"></span><span class="preview-meta"></span>
+                                        <span class="preview-search"></span><span class="preview-icons"></span>
+                                        <i class="ri-check-line theme-check"></i>
+                                    </span>
+                                    <span class="theme-name">经典<small>旧版</small></span>
+                                </button>
                             </div>
-                            <div class="theme-option" data-theme="dark">
-                                <div class="theme-preview dark-preview" aria-hidden="true"><span class="preview-time"></span><span class="preview-search"></span><span class="preview-icons"></span></div>
-                                <span class="theme-name">深色模式</span>
-                                <i class="ri-check-line theme-check"></i>
+                            <div class="appearance-mode-row">
+                                <span>显示模式</span>
+                                <div class="appearance-modes" role="group" aria-label="显示模式">
+                                    <button type="button" data-theme="light" aria-pressed="false"><i class="ri-sun-line"></i>浅色</button>
+                                    <button type="button" data-theme="dark" aria-pressed="false"><i class="ri-moon-line"></i>深色</button>
+                                    <button type="button" data-theme="auto" aria-pressed="false"><i class="ri-contrast-2-line"></i>跟随系统</button>
+                                </div>
                             </div>
-                            <div class="theme-option" data-theme="auto">
-                                <div class="theme-preview auto-preview" aria-hidden="true"><i class="ri-contrast-2-line"></i></div>
-                                <span class="theme-name">跟随系统</span>
-                                <i class="ri-check-line theme-check"></i>
-                            </div>
-                        </div>
                         </div>
                     </div>
-                    
+
                     <!-- 首页视觉 -->
                     <div class="settings-section" data-section-id="appearance.visual">
                         <div class="section-title">
@@ -733,7 +750,7 @@
                                         <span>背景风格</span>
                                     </div>
                                     <select id="home-background-style" class="format-select" aria-label="背景风格">
-                                        <option value="tide">晴海</option>
+                                        <option value="tide">海浪</option>
                                         <option value="clean">清爽纯色</option>
                                         <option value="soft">柔和渐变</option>
                                         <option value="mesh">流体网格</option>
@@ -2625,7 +2642,7 @@
                             <h2>本地导航页</h2>
                             <p class="about-tagline">本地与内网的资源入口 · 零依赖 · 零构建 · 断网可用</p>
                             <div class="about-version-row">
-                                <span class="about-version">v<span id="current-version">1.99.1</span></span>
+                                <span class="about-version">v<span id="current-version">1.100.0</span></span>
                                 <span id="version-check-status" class="about-update-status">
                                     <span class="version-checking"><i class="ri-loader-4-line ri-spin"></i> 检查更新中...</span>
                                 </span>
@@ -2700,7 +2717,7 @@
                             <h4 class="about-section-title"><i class="ri-shield-check-line" aria-hidden="true"></i>工程与隐私</h4>
                             <div class="about-badges">
                                 <span class="about-badge"><i class="ri-box-3-line" aria-hidden="true"></i>零依赖 · 零构建</span>
-                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>441 项单元测试</span>
+                                <span class="about-badge"><i class="ri-flask-line" aria-hidden="true"></i>447 项单元测试</span>
                                 <span class="about-badge"><i class="ri-download-cloud-2-line" aria-hidden="true"></i>PWA 离线缓存</span>
                                 <span class="about-badge"><i class="ri-lock-line" aria-hidden="true"></i>http(s) 协议白名单</span>
                                 <span class="about-badge"><i class="ri-eye-off-line" aria-hidden="true"></i>robots 禁止索引</span>
@@ -2762,46 +2779,47 @@
     <footer class="resource-footer"><span id="resource-status" role="status" aria-live="polite"></span><span id="resource-checked"></span></footer>
 </dialog>
 
-<script src="js/storage.js?v=1.99.1" defer></script>
-<script src="js/hosts.js?v=1.99.1" defer></script>
-<script src="js/service-meta.js?v=1.99.1" defer></script>
-<script src="js/links-data.js?v=1.99.1" defer></script>
-<script src="js/device-merge.js?v=1.99.1" defer></script>
-<script src="js/view-tabs.js?v=1.99.1" defer></script>
-<script src="js/link-icons.js?v=1.99.1" defer></script>
-<script src="js/ai-models.js?v=1.99.1" defer></script>
-<script src="js/scan-panel.js?v=1.99.1" defer></script>
-<script src="js/server-panel.js?v=1.99.1" defer></script>
-<script src="js/api-panel.js?v=1.99.1" defer></script>
-<script src="js/network-environments.js?v=1.99.1" defer></script>
-<script src="js/navigation.js?v=1.99.1" defer></script>
-<script src="js/nav-overview.js?v=1.99.1" defer></script>
-<script src="js/host-status.js?v=1.99.1" defer></script>
-<script src="js/home-grid.js?v=1.99.1" defer></script>
-<script src="js/widget-editor.js?v=1.99.1" defer></script>
-<script src="js/context-menu.js?v=1.99.1" defer></script>
-<script src="js/about-changelog.js?v=1.99.1" defer></script>
-<script src="js/unified-search.js?v=1.99.1" defer></script>
-<script src="js/server-sync.js?v=1.99.1" defer></script>
-<script src="js/catalog.js?v=1.99.1" defer></script>
-<script src="js/resource-details.js?v=1.99.1" defer></script>
-<script src="js/home-render.js?v=1.99.1" defer></script>
-<script src="js/settings-links.js?v=1.99.1" defer></script>
-<script src="js/settings-search.js?v=1.99.1" defer></script>
-<script src="js/hosts-settings.js?v=1.99.1" defer></script>
-<script src="js/weather-effects.js?v=1.99.1" defer></script>
-<script src="js/display.js?v=1.99.1" defer></script>
-<script src="js/search-engines.js?v=1.99.1" defer></script>
-<script src="js/launcher.js?v=1.99.1" defer></script>
-<script src="js/skills-repo.js?v=1.99.1" defer></script>
-<script src="js/main.js?v=1.99.1" defer></script>
-<script src="js/address-pick.js?v=1.99.1" defer></script>
-<script src="js/ai-collect-prompt.js?v=1.99.1" defer></script>
-<script src="js/ai-collect.js?v=1.99.1" defer></script>
-<script src="js/interaction-settings.js?v=1.99.1" defer></script>
-<script src="js/ambient-particles.js?v=1.99.1" defer></script>
-<script src="js/atmosphere-settings.js?v=1.99.1" defer></script>
-<script src="js/toolbar.js?v=1.99.1" defer></script>
-<script src="js/darkMode.js?v=1.99.1" defer></script>
+<script src="js/storage.js?v=1.100.0" defer></script>
+<script src="js/hosts.js?v=1.100.0" defer></script>
+<script src="js/service-meta.js?v=1.100.0" defer></script>
+<script src="js/links-data.js?v=1.100.0" defer></script>
+<script src="js/device-merge.js?v=1.100.0" defer></script>
+<script src="js/view-tabs.js?v=1.100.0" defer></script>
+<script src="js/link-icons.js?v=1.100.0" defer></script>
+<script src="js/ai-models.js?v=1.100.0" defer></script>
+<script src="js/scan-panel.js?v=1.100.0" defer></script>
+<script src="js/server-panel.js?v=1.100.0" defer></script>
+<script src="js/api-panel.js?v=1.100.0" defer></script>
+<script src="js/network-environments.js?v=1.100.0" defer></script>
+<script src="js/navigation.js?v=1.100.0" defer></script>
+<script src="js/nav-overview.js?v=1.100.0" defer></script>
+<script src="js/host-status.js?v=1.100.0" defer></script>
+<script src="js/home-grid.js?v=1.100.0" defer></script>
+<script src="js/appearance.js?v=1.100.0" defer></script>
+<script src="js/widget-editor.js?v=1.100.0" defer></script>
+<script src="js/context-menu.js?v=1.100.0" defer></script>
+<script src="js/about-changelog.js?v=1.100.0" defer></script>
+<script src="js/unified-search.js?v=1.100.0" defer></script>
+<script src="js/server-sync.js?v=1.100.0" defer></script>
+<script src="js/catalog.js?v=1.100.0" defer></script>
+<script src="js/resource-details.js?v=1.100.0" defer></script>
+<script src="js/home-render.js?v=1.100.0" defer></script>
+<script src="js/settings-links.js?v=1.100.0" defer></script>
+<script src="js/settings-search.js?v=1.100.0" defer></script>
+<script src="js/hosts-settings.js?v=1.100.0" defer></script>
+<script src="js/weather-effects.js?v=1.100.0" defer></script>
+<script src="js/display.js?v=1.100.0" defer></script>
+<script src="js/search-engines.js?v=1.100.0" defer></script>
+<script src="js/launcher.js?v=1.100.0" defer></script>
+<script src="js/skills-repo.js?v=1.100.0" defer></script>
+<script src="js/main.js?v=1.100.0" defer></script>
+<script src="js/address-pick.js?v=1.100.0" defer></script>
+<script src="js/ai-collect-prompt.js?v=1.100.0" defer></script>
+<script src="js/ai-collect.js?v=1.100.0" defer></script>
+<script src="js/interaction-settings.js?v=1.100.0" defer></script>
+<script src="js/ambient-particles.js?v=1.100.0" defer></script>
+<script src="js/atmosphere-settings.js?v=1.100.0" defer></script>
+<script src="js/toolbar.js?v=1.100.0" defer></script>
+<script src="js/darkMode.js?v=1.100.0" defer></script>
 </body>
 </html>

@@ -62,6 +62,7 @@
     const infoParts = ['show-time-toggle', 'show-date-toggle', 'show-weather-toggle'];
     const byId = id => document.getElementById(id);
     const storageKey = 'homeWidgetLayout';
+    const isClassic = () => document.body.dataset.interfaceTheme === 'classic';
     let layout, panel, dock, studio, anchor, active;
     let selected = 'layout';
     const editing = () => document.body.classList.contains('home-editing');
@@ -70,7 +71,8 @@
         const next = {};
         for (const [key, options] of Object.entries(OPTIONS)) {
             const value = values?.[key];
-            next[key] = Object.keys(options).includes(value) ? value : Object.keys(options)[0];
+            const fallback = key === 'infoFlow' && isClassic() ? 'row' : Object.keys(options)[0];
+            next[key] = Object.keys(options).includes(value) ? value : fallback;
         }
         return next;
     }
@@ -97,7 +99,11 @@
             write('search-layout-select', 'default');
         }
         applyLayout({ ...layout, [key]: value });
-        setSetting(storageKey, layout);
+        // 仅信息条的默认排列随主题变化。其余布局、组件可见性和拖动位置始终共享。
+        const saved = getSetting(storageKey, {});
+        const infoFlow = isClassic() ? saved?.infoFlow : layout.infoFlow;
+        const classicInfoFlow = isClassic() ? layout.infoFlow : saved?.classicInfoFlow;
+        setSetting(storageKey, { ...layout, infoFlow, classicInfoFlow });
         sync();
     }
 
@@ -304,7 +310,11 @@
     }
 
     function bind() {
-        const reload = () => applyLayout(getSetting(storageKey, {}));
+        const reload = () => {
+            const saved = getSetting(storageKey, {});
+            applyLayout(isClassic() ? { ...saved, infoFlow: saved?.classicInfoFlow } : saved);
+        };
+        global.addEventListener('lnp:interface-theme', () => { reload(); sync(); });
         reload();
         dock = element('div', 'widget-dock');
         dock.hidden = true;

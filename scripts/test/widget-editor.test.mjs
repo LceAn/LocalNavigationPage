@@ -54,10 +54,11 @@ function fixture(prefs = {}) {
         querySelector: () => Object.assign(new Node(), { parentElement: new Node() }),
         addEventListener() {}
     };
+    const listeners = {};
     const env = vm.createContext({
-        document, Event, getSetting: () => prefs,
+        document, Event, getSetting: () => saved ?? prefs,
         setSetting(key, value) { assert.equal(key, 'homeWidgetLayout'); saved = value; },
-        addEventListener() {}, requestAnimationFrame: fn => fn()
+        addEventListener(type, fn) { listeners[type] = fn; }, requestAnimationFrame: fn => fn()
     });
     vm.runInContext(read('js/widget-editor.js'), env);
     const root = controls.get('widget-studio');
@@ -71,7 +72,11 @@ function fixture(prefs = {}) {
         else clone.value = value;
         (clone.listeners.input || clone.listeners.change)();
     };
-    return { controls, body, tab, choose, input, events, saved: () => saved };
+    const theme = id => {
+        body.dataset.interfaceTheme = id;
+        listeners['lnp:interface-theme']();
+    };
+    return { controls, body, tab, choose, input, events, theme, saved: () => saved };
 }
 
 test('读取布局仅接受声明的选项，旧设置和无效值不触发写入', () => {
@@ -81,6 +86,29 @@ test('读取布局仅接受声明的选项，旧设置和无效值不触发写�
     assert.equal(page.body.dataset.weatherLook, 'simple');
     assert.equal(page.body.dataset.other, undefined);
     assert.equal(page.saved(), undefined);
+    assert.deepEqual(page.events, []);
+});
+
+test('切换经典和晴海保留各自信息条以及共用的图标布局', () => {
+    const page = fixture({ gridLook: 'round' });
+    const layout = page.body.dataset;
+    assert.equal(layout.infoFlow, 'stack');
+    page.theme('classic');
+    assert.equal(layout.infoFlow, 'row');
+    assert.equal(page.saved(), undefined);
+    page.choose('infoFlow', 'column');
+    page.theme('tide');
+    assert.equal(layout.infoFlow, 'stack');
+    assert.equal(layout.gridLook, 'round');
+    page.choose('infoFlow', 'row');
+    page.theme('classic');
+    assert.equal(layout.infoFlow, 'column');
+    page.tab('grid');
+    page.choose('gridLook', 'square');
+    page.theme('tide');
+    assert.equal(layout.infoFlow, 'row');
+    assert.equal(layout.gridLook, 'square');
+    assert.equal(page.saved().classicInfoFlow, 'column');
     assert.deepEqual(page.events, []);
 });
 

@@ -1650,124 +1650,6 @@ body.dark-mode #link-modal .url-item {
     }
 }
 
-/* 主题选择器 - 优化网格布局 */
-.theme-selector {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
-}
-
-.theme-option {
-    position: relative;
-    padding: 16px;
-    background: var(--bg-secondary);
-    border: 2px solid transparent;
-    border-radius: var(--rounded-lg);
-    cursor: pointer;
-    transition: all var(--transition-fast) cubic-bezier(0.16, 1, 0.3, 1);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-}
-
-.theme-option:hover {
-    transform: translateY(-2px);
-    border-color: var(--primary-light);
-}
-
-.theme-option.selected {
-    border-color: var(--primary-color);
-    background: var(--primary-light);
-}
-
-.theme-option .theme-check {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 20px;
-    height: 20px;
-    background: var(--primary-color);
-    color: white;
-    border-radius: var(--rounded-full);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    opacity: 0;
-    transform: scale(0);
-    transition: all var(--transition-fast) ease;
-}
-
-.theme-option.selected .theme-check {
-    opacity: 1;
-    transform: scale(1);
-}
-
-.theme-preview {
-    width: 100%;
-    height: 60px;
-    border-radius: var(--rounded-md);
-    overflow: hidden;
-    position: relative;
-}
-
-.light-preview {
-    background: #f8fafc;
-}
-
-.light-preview .preview-header {
-    height: 12px;
-    background: linear-gradient(90deg, #5D5FEF, #818CF8);
-}
-
-.light-preview .preview-content {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 20px;
-    background: white;
-    border-top: 1px solid rgba(0,0,0,0.05);
-}
-
-.dark-preview {
-    background: #1e293b;
-}
-
-.dark-preview .preview-header {
-    height: 12px;
-    background: linear-gradient(90deg, #818CF8, #5D5FEF);
-}
-
-.dark-preview .preview-content {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 20px;
-    background: #334155;
-    border-top: 1px solid rgba(255,255,255,0.05);
-}
-
-.auto-preview {
-    background: linear-gradient(135deg, #f8fafc 50%, #1e293b 50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.auto-preview .preview-icon {
-    font-size: 24px;
-    color: var(--primary-color);
-}
-
-.theme-name {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-primary);
-}
-
 /* 布局选项：2 列网格；下拉/输入型 option-item-stacked 跨满整行（§4.3 按控件类型定列数） */
 .layout-options {
     display: grid;
@@ -3355,10 +3237,6 @@ body.dark-mode .settings-tabs {
         grid-template-columns: 1fr;
     }
 
-    .theme-selector {
-        grid-template-columns: 1fr;
-    }
-
     .visual-options-grid {
         grid-template-columns: 1fr;
     }
@@ -4230,8 +4108,7 @@ body.dark-mode .search-hint {
 .visual-options-grid,
 .button-settings-grid,
 .weather-settings,
-.data-actions,
-.theme-selector {
+.data-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
@@ -4313,113 +4190,6 @@ body.dark-mode .toggle-slider {
     box-shadow: inset 0 0 0 1px rgb(226 240 255 / .08);
 }
 body.dark-mode .toggle-switch input:checked + .toggle-slider { background: var(--primary-color); }
-
-/* ---- 5. 主题预览卡片重画 ---- */
-.theme-selector > .theme-option {
-    box-sizing: border-box;
-    flex: 1 1 calc((100% - 26px) / 3);
-    min-width: min(100%, 112px);
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 8px;
-    border-radius: 13px;
-    border: 1px solid var(--glass-line);
-    background: color-mix(in srgb, var(--bg-tertiary) 55%, transparent);
-    position: relative;
-    cursor: pointer;
-    transition: border-color var(--transition-fast) ease, background var(--transition-fast) ease;
-}
-.theme-selector > .theme-option:hover {
-    transform: none;
-    border-color: color-mix(in srgb, var(--primary-color) 30%, transparent);
-}
-.theme-selector > .theme-option.selected {
-    border-color: color-mix(in srgb, var(--primary-color) 52%, transparent);
-    background: rgb(var(--primary-rgb) / .08);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-color) 26%, transparent);
-}
-.theme-name {
-    font-size: 12px;
-    font-weight: 550;
-    text-align: center;
-    color: var(--text-secondary);
-}
-.theme-option.selected .theme-name { color: var(--primary-color); }
-
-.theme-preview {
-    width: 100%;
-    height: 56px;
-    border-radius: 8px;
-    overflow: hidden;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--glass-line);
-    background: #f8fafc;
-}
-.theme-preview .preview-header {
-    flex: 0 0 13px;
-    height: 13px;
-    border-radius: 0;
-}
-.theme-preview .preview-content {
-    position: static;
-    flex: 1;
-    display: block;
-    padding: 7px;
-    height: auto;
-    border: 0;
-    background: transparent;
-}
-/* 两行「文本条」，让缩略图读起来像一页界面而不是两块色块 */
-.theme-preview .preview-content::before,
-.theme-preview .preview-content::after {
-    content: '';
-    display: block;
-    height: 6px;
-    border-radius: 3px;
-}
-.theme-preview .preview-content::before { width: 62%; margin-bottom: 5px; }
-.theme-preview .preview-content::after { width: 88%; }
-.light-preview { background: #f8fafc; }
-.light-preview .preview-header { background: linear-gradient(90deg, #5D5FEF, #818CF8); }
-.light-preview .preview-content::before,
-.light-preview .preview-content::after { background: #e2e8f0; }
-.dark-preview { background: #0f172a; }
-.dark-preview .preview-header { background: linear-gradient(90deg, #818CF8, #5D5FEF); }
-.dark-preview .preview-content::before,
-.dark-preview .preview-content::after { background: #334155; }
-
-/* 跟随系统：左右对半分色 + 中间圆环，代替缺字形的图标字体 */
-.auto-preview {
-    background: linear-gradient(90deg, #f8fafc 0 50%, #0f172a 50% 100%);
-    display: block;
-}
-.auto-preview .preview-icon { display: none; }
-.auto-preview::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 20px;
-    height: 20px;
-    margin: -10px 0 0 -10px;
-    border-radius: 50%;
-    background: linear-gradient(90deg, #ffffff 0 50%, #1e293b 50% 100%);
-    box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgb(15 23 42 / .24);
-}
-
-.theme-option .theme-check {
-    top: 6px;
-    right: 6px;
-    width: 16px;
-    height: 16px;
-    font-size: 11px;
-    border: 2px solid #fff;
-    box-shadow: 0 1px 3px rgb(15 23 42 / .28);
-}
 
 /* ---- 6. 快捷方式：筛选下拉此前继承原生外观（白底下拉 + 黑边） ---- */
 #links-tab .links-list-toolbar select,
@@ -4503,14 +4273,6 @@ body.dark-mode #links-tab .links-filter select {
     }
     .option-item:not(.option-item-stacked):has(> .format-select) > .format-select { max-width: none; }
 }
-/* 主题卡片始终三列并排：竖排会把首屏撑掉 300px，缩略图本身仍可读 */
-@media (max-width: 519px) {
-    .theme-selector { gap: 6px; }
-    .theme-selector > .theme-option { padding: 6px; gap: 6px; min-width: min(100%, 88px); }
-    .theme-selector .theme-name { font-size: 11px; }
-    .theme-preview { height: 46px; }
-}
-
 /* ---- 11. 服务监听地址：长网卡名不再顶到卡片边 ---- */
 .server-address-row { flex-wrap: wrap; row-gap: 6px; }
 .server-address-row .server-address-url { flex: 1 1 220px; min-width: 0; }

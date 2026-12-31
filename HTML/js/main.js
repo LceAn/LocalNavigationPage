@@ -1232,7 +1232,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const current = getAllSettings();
         // 新格式：settings 就是 lnp:settings 容器；老格式：key→rawString 散值
         // 这里一律按"已知 key 才合并"处理，避免脏数据写入
-        const knownKeys = new Set(V1_KEYS_TO_MIGRATE);
+        const knownKeys = new Set([
+            ...V1_KEYS_TO_MIGRATE, 'interfaceTheme', 'homeWidgetLayout',
+            'customPrimary', 'classicCustomPrimary', 'classicHomeVisualSettings'
+        ]);
         Object.entries(settings).forEach(([key, value]) => {
             if (!knownKeys.has(key) || value == null) return;
             // 老格式是字符串，尝试解析；新格式已是对象
@@ -1635,7 +1638,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.99.1';
+    const currentVersion = '1.100.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -1730,57 +1733,6 @@ document.addEventListener("DOMContentLoaded", function () {
         return 0;
     }
 
-    // 主题选择功能
-    const themeOptions = document.querySelectorAll('.theme-option');
-    const savedTheme = getSetting('theme', 'light');
-
-    themeOptions.forEach(option => {
-        option.classList.toggle('selected', option.dataset.theme === savedTheme);
-        // §5.3：自定义可点 div 补 ARIA + 可聚焦，便于屏幕阅读器与键盘
-        option.setAttribute('role', 'button');
-        option.setAttribute('tabindex', '0');
-        option.setAttribute('aria-label', option.textContent.trim());
-        option.setAttribute('aria-pressed', String(option.dataset.theme === savedTheme));
-        option.addEventListener('click', () => applyThemeOption(option));
-        // 键盘可达：Enter / Space 触发与点击相同的效果
-        option.addEventListener('keydown', event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                applyThemeOption(option);
-            }
-        });
-    });
-
-    function applyThemeOption(option) {
-            themeOptions.forEach(item => {
-                item.classList.toggle('selected', item === option);
-                item.setAttribute('aria-pressed', String(item === option));
-            });
-            const theme = option.dataset.theme;
-            setSetting('theme', theme);
-
-            const body = document.body;
-            if (theme === 'dark') {
-                body.classList.add('dark-mode');
-            } else if (theme === 'light') {
-                body.classList.remove('dark-mode');
-            } else if (theme === 'auto') {
-                if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                    body.classList.add('dark-mode');
-                } else {
-                    body.classList.remove('dark-mode');
-                }
-            }
-            const isDark = body.classList.contains('dark-mode');
-            setSetting('darkMode', isDark ? 'enabled' : 'disabled');
-            const themeIcon = document.getElementById('theme-icon');
-            if (themeIcon) {
-                themeIcon.classList.toggle('ri-sun-line', !isDark);
-                themeIcon.classList.toggle('ri-moon-line', isDark);
-            }
-            showMessage('主题已切换');
-    }
-
     // 网站标题设置
     const siteTitleInput = document.getElementById('site-title-input');
     const savedTitle = getSetting('siteTitle', '我的导航');
@@ -1850,157 +1802,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 { showSearch: this.checked },
                 this.checked ? '已显示搜索框' : '已隐藏搜索框'
             );
-        });
-    }
-
-    // 首页视觉设置
-    const homeBackgroundStyleSelect = document.getElementById('home-background-style');
-    const homeGlassEffectToggle = document.getElementById('home-glass-effect');
-    const homeLiquidEffectToggle = document.getElementById('home-liquid-effect');
-    const homeDeepShadowToggle = document.getElementById('home-deep-shadow');
-    const homeBlurStrengthInput = document.getElementById('home-blur-strength');
-    const homeBlurValue = document.getElementById('home-blur-value');
-    const homeVisualClassNames = [
-        'homepage-background-tide',
-        'homepage-background-clean',
-        'homepage-background-soft',
-        'homepage-background-mesh',
-        'homepage-background-focus',
-        'home-glass-enabled',
-        'home-liquid-enabled',
-        'home-shadow-deep'
-    ];
-    const defaultHomeVisualSettings = {
-        backgroundStyle: 'tide',
-        glassEffect: true,
-        liquidEffect: false,
-        deepShadow: false,
-        blurStrength: 12
-    };
-
-    function loadHomeVisualSettings() {
-        const saved = getSetting('homeVisualSettings', {}) || {};
-        const settings = { ...defaultHomeVisualSettings, ...saved };
-        if (!['tide', 'clean', 'soft', 'mesh', 'focus'].includes(settings.backgroundStyle)) {
-            settings.backgroundStyle = defaultHomeVisualSettings.backgroundStyle;
-        }
-        const blurStrength = Number.parseInt(settings.blurStrength, 10);
-        settings.blurStrength = Number.isFinite(blurStrength)
-            ? Math.min(24, Math.max(0, blurStrength))
-            : defaultHomeVisualSettings.blurStrength;
-        settings.glassEffect = settings.glassEffect !== false;
-        settings.liquidEffect = Boolean(settings.liquidEffect);
-        settings.deepShadow = Boolean(settings.deepShadow);
-        return settings;
-    }
-
-    function saveHomeVisualSettings(settings) {
-        setSetting('homeVisualSettings', settings);
-    }
-
-    function applyHomeVisualSettings(settings = loadHomeVisualSettings()) {
-        const body = document.body;
-        body.classList.remove(...homeVisualClassNames);
-        body.classList.add(`homepage-background-${settings.backgroundStyle}`);
-        body.classList.toggle('home-glass-enabled', settings.glassEffect);
-        body.classList.toggle('home-liquid-enabled', settings.liquidEffect);
-        body.classList.toggle('home-shadow-deep', settings.deepShadow);
-        document.documentElement.style.setProperty('--home-glass-blur', `${settings.blurStrength}px`);
-        if (homeBlurValue) {
-            homeBlurValue.textContent = `${settings.blurStrength}px`;
-        }
-    }
-
-    // 缩略图与原选择框共用选项、变更事件及设置存储。选项加载成功后再隐藏原控件。
-    function createBackgroundChoices(select) {
-        if (!select?.options?.length) return [];
-        const group = document.createElement('div');
-        group.className = 'background-options';
-        group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', select.getAttribute('aria-label'));
-        const choices = Array.from(select.options, option => {
-            const button = document.createElement('button');
-            button.className = 'background-option';
-            button.type = 'button';
-            button.dataset.scene = option.value;
-            const preview = document.createElement('span');
-            preview.className = 'background-preview';
-            preview.setAttribute('aria-hidden', 'true');
-            const check = document.createElement('i');
-            check.className = 'ri-check-line';
-            preview.append(check);
-            button.append(preview, option.textContent);
-            button.addEventListener('click', () => {
-                if (select.value === option.value) return;
-                select.value = option.value;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-            group.append(button);
-            return button;
-        });
-        select.after(group);
-        select.hidden = true;
-        return choices;
-    }
-
-    const backgroundChoices = createBackgroundChoices(homeBackgroundStyleSelect);
-    function syncHomeVisualControls(settings = loadHomeVisualSettings()) {
-        if (homeBackgroundStyleSelect) homeBackgroundStyleSelect.value = settings.backgroundStyle;
-        backgroundChoices.forEach(button => {
-            button.setAttribute('aria-pressed', String(button.dataset.scene === settings.backgroundStyle));
-        });
-        if (homeGlassEffectToggle) homeGlassEffectToggle.checked = settings.glassEffect;
-        if (homeLiquidEffectToggle) homeLiquidEffectToggle.checked = settings.liquidEffect;
-        if (homeDeepShadowToggle) homeDeepShadowToggle.checked = settings.deepShadow;
-        if (homeBlurStrengthInput) homeBlurStrengthInput.value = settings.blurStrength;
-        if (homeBlurValue) homeBlurValue.textContent = `${settings.blurStrength}px`;
-    }
-
-    function updateHomeVisualSettings(patch, message) {
-        const settings = { ...loadHomeVisualSettings(), ...patch };
-        saveHomeVisualSettings(settings);
-        applyHomeVisualSettings(settings);
-        syncHomeVisualControls(settings);
-        if (message) showMessage(message);
-    }
-
-    applyHomeVisualSettings();
-    syncHomeVisualControls();
-
-    if (homeBackgroundStyleSelect) {
-        homeBackgroundStyleSelect.addEventListener('change', function() {
-            updateHomeVisualSettings({ backgroundStyle: this.value }, '已更新首页背景');
-        });
-    }
-
-    if (homeGlassEffectToggle) {
-        homeGlassEffectToggle.addEventListener('change', function() {
-            updateHomeVisualSettings({ glassEffect: this.checked }, this.checked ? '已启用首页玻璃质感' : '已关闭首页玻璃质感');
-        });
-    }
-
-    if (homeLiquidEffectToggle) {
-        homeLiquidEffectToggle.addEventListener('change', function() {
-            updateHomeVisualSettings({ liquidEffect: this.checked }, this.checked ? '已启用液态背景' : '已关闭液态背景');
-        });
-    }
-
-    if (homeDeepShadowToggle) {
-        homeDeepShadowToggle.addEventListener('change', function() {
-            updateHomeVisualSettings({ deepShadow: this.checked }, this.checked ? '已增强首页阴影' : '已恢复柔和阴影');
-        });
-    }
-
-    if (homeBlurStrengthInput) {
-        homeBlurStrengthInput.addEventListener('input', function() {
-            const blurStrength = Number.parseInt(this.value, 10) || 0;
-            document.documentElement.style.setProperty('--home-glass-blur', `${blurStrength}px`);
-            if (homeBlurValue) {
-                homeBlurValue.textContent = `${blurStrength}px`;
-            }
-        });
-        homeBlurStrengthInput.addEventListener('change', function() {
-            updateHomeVisualSettings({ blurStrength: Number.parseInt(this.value, 10) || 0 }, '已更新玻璃模糊强度');
         });
     }
 
@@ -2315,70 +2116,6 @@ document.addEventListener("DOMContentLoaded", function () {
             });
         } else {
             applyCustomCss(getSetting('customCss', ''));
-        }
-    }
-
-    // 主题色板:预设主色,写 :root / .dark-mode 主色变量(color-mix 派生色自动联动)
-    const PRIMARY_PRESETS = [
-        { id: 'indigo',  name: '靛蓝', light: 'oklch(62% 0.19 268)', dark: 'oklch(73% 0.14 268)', rgbLight: '93 95 239',   rgbDark: '129 140 248' },
-        { id: 'violet',  name: '紫',   light: 'oklch(60% 0.20 300)', dark: 'oklch(72% 0.15 300)', rgbLight: '124 77 255',  rgbDark: '167 139 250' },
-        { id: 'teal',    name: '青',   light: 'oklch(64% 0.13 195)', dark: 'oklch(74% 0.11 195)', rgbLight: '13 148 166',  rgbDark: '103 198 212' },
-        { id: 'green',   name: '绿',   light: 'oklch(64% 0.16 150)', dark: 'oklch(74% 0.13 150)', rgbLight: '34 160 94',   rgbDark: '110 200 150' },
-        { id: 'orange',  name: '橙',   light: 'oklch(70% 0.16 55)',  dark: 'oklch(78% 0.13 55)',  rgbLight: '235 130 52',  rgbDark: '246 166 90' },
-        { id: 'pink',    name: '粉',   light: 'oklch(66% 0.19 350)', dark: 'oklch(75% 0.15 350)', rgbLight: '225 60 130',  rgbDark: '240 130 170' },
-        { id: 'red',     name: '红',   light: 'oklch(60% 0.20 25)',  dark: 'oklch(70% 0.16 25)',  rgbLight: '220 60 60',   rgbDark: '235 110 110' },
-        { id: 'blue',    name: '蓝',   light: '#196be4', dark: '#7fb7ff', rgbLight: '25 107 228', rgbDark: '127 183 255' }
-    ];
-
-    function applyCustomPrimary(id) {
-        const preset = PRIMARY_PRESETS.find(p => p.id === id);
-        let el = document.getElementById('custom-primary-css');
-        if (!preset) {
-            el?.remove();
-            return;
-        }
-        if (!el) {
-            el = document.createElement('style');
-            el.id = 'custom-primary-css';
-            document.head.appendChild(el);
-        }
-        el.textContent = [
-            ':root { --primary-color: ' + preset.light + '; --primary-rgb: ' + preset.rgbLight + '; --primary-dark: ' + preset.dark + '; }',
-            '.dark-mode { --primary-color: ' + preset.dark + '; --primary-rgb: ' + preset.rgbDark + '; --primary-dark: ' + preset.light + '; }'
-        ].join('\n');
-
-        // 浏览器外壳主题色跟随主色(移动端状态栏)
-        const metaLight = document.querySelector('meta[name="theme-color"]:not([media])');
-        const metaDark = document.querySelector('meta[name="theme-color"][media]');
-        if (metaLight) metaLight.content = preset.light;
-        if (metaDark) metaDark.content = preset.dark;
-    }
-
-    {
-        const swatches = document.getElementById('theme-swatches');
-        if (swatches) {
-            const saved = getSetting('customPrimary', 'blue');
-            swatches.innerHTML = PRIMARY_PRESETS.map(p =>
-                '<button type="button" class="theme-swatch" data-preset="' + p.id + '" title="' + p.name +
-                '" aria-label="主题色 ' + p.name + '"><span class="swatch-dot" style="background:' + p.light + '"></span><span class="swatch-name">' + p.name + (p.id === 'blue' ? '（默认）' : '') + '</span></button>'
-            ).join('');
-            applyCustomPrimary(saved);
-            const buttons = swatches.querySelectorAll('.theme-swatch');
-            const updateSwatches = id => buttons.forEach(button => {
-                const active = button.dataset.preset === id;
-                button.classList.toggle('active', active);
-                button.setAttribute('aria-pressed', String(active));
-            });
-            updateSwatches(saved);
-            buttons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const id = btn.dataset.preset;
-                    applyCustomPrimary(id);
-                    setSetting('customPrimary', id);
-                    updateSwatches(id);
-                    showMessage('主题色已切换');
-                });
-            });
         }
     }
 

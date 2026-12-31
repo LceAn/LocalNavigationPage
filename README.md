@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.99.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.100.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-441-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-447-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -248,7 +248,9 @@ Use the pencil on the icon grid, right-click a blank area, or go to **Settings �
 
 ### Appearance and shortcuts
 
-Preview five backgrounds in **Settings → Interface → Theme & texture**. The default Tide scene follows light and dark mode. The illustration, service fallback icons and Manrope typeface ship with the app. Existing choices are preserved.
+Choose a preview in **Settings → Interface → Theme & texture → Interface theme**. **Classic** brings back the soft gradient, inline clock and compact icons from 1.98. **Tide** keeps the waves, large clock and spacious layout from 1.99. You can also search settings for “旧版” or “新版”.
+
+Upgrades keep the current Tide layout and any saved customizations. Each theme remembers its background, glass effects, accent color and clock arrangement in this browser. Both themes share the light, dark or system mode, widget visibility and icon styles. Switching themes leaves server links, groups, logos, routes and other devices’ preferences intact.
 
 Use the bottom arrow to open shortcuts on the same page. The search field, network status and settings stay at the top. On small screens, swipe through the type filters or use the left and right arrow keys. The route picker stays in place. Press Esc to clear a filter, then Esc again to return to the home page.
 
@@ -294,7 +296,7 @@ Filter shortcuts by group, type and enabled state. Select a group icon to change
 <details>
 <summary><b>Appearance</b></summary>
 
-- Day/night, 8 theme colors, custom CSS & JS injection
+- Tide and Classic themes, light/dark/system modes, 5 backgrounds, 8 accent colors and custom CSS & JS
 - 6 clock layouts, 6 search box layouts + 5 visual styles (glass / solid / outline / underline / square), 3 density levels
 - Shortcut panel: pick card grid / compact list / icon tiles from a thumbnail picker, with glass / solid / borderless surfaces
 - Configurable view tabs (hide, reorder, embed pages) and per-link open mode — see [Homelab, Not Just Bookmarks](#homelab-not-just-bookmarks)
@@ -341,7 +343,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 441 unit tests
+npm test               # 447 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

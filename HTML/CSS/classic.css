@@ -1,0 +1,151 @@
+/* 经典主题沿用 1.98 的柔光背景、信息条和图标间距。面板和编辑器仍使用同一份组件。 */
+body.liquid-home {
+    --classic-scene: radial-gradient(ellipse at 80% 0%, #d9d0f6, transparent 48%),
+        radial-gradient(ellipse at 4% 58%, #b6d9f0, transparent 55%),
+        radial-gradient(ellipse at 94% 100%, #c6e9dc, transparent 54%),
+        linear-gradient(125deg, #edf4fc, #e7e9f8 48%, #eaf6f0);
+}
+body.liquid-home.dark-mode {
+    --classic-scene: radial-gradient(ellipse at 80% 0%, #333252, transparent 50%),
+        radial-gradient(ellipse at 0% 60%, #183650, transparent 58%),
+        radial-gradient(ellipse at 95% 100%, #193b3e, transparent 50%), #111c30;
+}
+body.liquid-home[data-interface-theme="classic"] {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-figures: var(--font-mono);
+    --scene-soft: var(--classic-scene);
+    --text-primary: #25334e;
+    --text-secondary: #4e607c;
+    --text-tertiary: #586c88;
+    --glass-surface: rgb(255 255 255 / .34);
+    --glass-card: rgb(255 255 255 / .4);
+    --glass-edge: rgb(255 255 255 / .78);
+    --glass-line: rgb(59 82 123 / .1);
+    --glass-shadow: 0 24px 70px -28px rgb(55 80 128 / .3), inset 0 1px 0 rgb(255 255 255 / .9), inset 0 -1px 0 rgb(255 255 255 / .25);
+    --drawer-width: min(100%, 1200px);
+}
+body.liquid-home:where(.dark-mode)[data-interface-theme="classic"] {
+    --text-primary: #e5edf9;
+    --text-secondary: #becde2;
+    --text-tertiary: #9db4d2;
+    --glass-surface: rgb(22 35 59 / .6);
+    --glass-card: rgb(45 62 91 / .34);
+    --glass-edge: rgb(205 226 255 / .16);
+    --glass-line: rgb(190 213 246 / .12);
+    --glass-shadow: 0 24px 70px -28px rgb(0 0 0 / .7), inset 0 1px 0 rgb(225 239 255 / .16), inset 0 -1px 0 rgb(225 239 255 / .04);
+}
+body.liquid-home[data-interface-theme="classic"].home-shadow-deep {
+    --glass-shadow: 0 18px 46px -15px rgb(18 31 79 / .36), inset 0 1px 0 var(--glass-edge);
+}
+body[data-interface-theme="classic"][data-home-gap="regular"] { --widget-gap: 24px; }
+
+/* 首页保持原版的横排小钟，也允许在组件设置中改成上下排列或悬浮时钟。 */
+body.liquid-home[data-interface-theme="classic"]:not(.navigation-open,.home-editing) > .container:not(.content-position-top,.content-position-bottom) {
+    padding-block: clamp(90px, 29svh, 380px) 80px;
+    justify-content: flex-start;
+}
+body.liquid-home[data-interface-theme="classic"]:not(.navigation-open).clock-layout-default .datetime-display { gap: 10px 14px; }
+body.liquid-home[data-interface-theme="classic"]:not(.navigation-open).clock-layout-default .datetime-chip:not(#current-time) {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: normal;
+}
+body.liquid-home[data-interface-theme="classic"]:not(.navigation-open).clock-layout-default #current-time.clock-style-default {
+    font: 450 34px/1.2 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.04em;
+    gap: 6px;
+}
+body[data-interface-theme="classic"] #current-time.clock-style-default > .clock-colon { margin: 0; transform: none; }
+body.liquid-home[data-interface-theme="classic"].clock-layout-default #current-time.clock-style-default .clock-seconds {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    margin: 0;
+}
+body[data-interface-theme="classic"] .search-leading { display: none; }
+body.liquid-home[data-interface-theme="classic"] .search-container #search-input { padding-left: 20px; }
+body.liquid-home[data-interface-theme="classic"]:not(.navigation-open).search-style-glass .search-container {
+    border-radius: 20px;
+}
+body.liquid-home[data-interface-theme="classic"].home-glass-enabled.search-style-glass .search-container:not(:focus-within) {
+    background: var(--glass-surface);
+    box-shadow: var(--glass-shadow);
+}
+body.liquid-home[data-interface-theme="classic"].search-style-glass .home-header .search-buttons {
+    background: var(--tone-neutral);
+    background: color-mix(in srgb, var(--bg-secondary) 26%, transparent);
+    border: 1px solid color-mix(in srgb, var(--glass-edge) 48%, transparent);
+}
+body.liquid-home[data-interface-theme="classic"].search-style-glass .search-button.is-default {
+    background: transparent;
+    color: var(--text-primary);
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-rgb) / .23), 0 1px 3px var(--glass-line);
+}
+@media (min-width: 769px) {
+    body.liquid-home[data-interface-theme="classic"].search-layout-default .search-button:not(.search-button-icon-only) {
+        min-width: 96px;
+        font-size: 14px;
+        padding-inline: 16px;
+        font-weight: 600;
+    }
+    body.liquid-home[data-interface-theme="classic"].search-style-glass .search-buttons { gap: 4px; }
+}
+
+/* 仅接管自动列数。显式设置的 4、6、8 列与横向卡片继续由网格控制。 */
+body.liquid-home[data-interface-theme="classic"]:not([data-grid-look="row"]) #home-icon-grid {
+    width: min(var(--search-width, 600px), 100%);
+    gap: 8px 4px;
+}
+body.liquid-home[data-interface-theme="classic"]:not([data-grid-look="row"]) #home-icon-grid:not(.cols-4,.cols-6,.cols-8) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(74px, 100%), 1fr));
+}
+body.liquid-home[data-interface-theme="classic"] #home-icon-grid .home-icon { gap: 7px; padding-block: 8px 6px; }
+body.liquid-home[data-interface-theme="classic"] #home-icon-grid .home-icon-name {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 500;
+}
+body.liquid-home[data-interface-theme="classic"] #home-icon-grid:not(.size-sm,.size-lg) .home-icon-tile {
+    width: 46px;
+    height: 46px;
+    box-shadow: 0 6px 16px -6px rgb(15 23 42 / .22), inset 0 1px 0 rgb(255 255 255 / .7);
+}
+body.liquid-home[data-interface-theme="classic"][data-grid-look="square"] #home-icon-grid:not(.size-sm) .home-icon-tile {
+    border-radius: 14px;
+}
+body.liquid-home[data-interface-theme="classic"] .navigation-dock > i { font-size: 17px; }
+
+/* 经典快捷面板。沿用当前的菜单定位、线路滚动和小屏分栏。 */
+body[data-interface-theme="classic"].panel-surface-glass #navigation-view :is(.shortcut-card,.navigation-grid > li > .link-card):not(:hover) {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .20);
+}
+body[data-interface-theme="classic"] #navigation-view .route-chip:not(:hover) { border-color: var(--glass-line); border-radius: 9px; }
+body[data-interface-theme="classic"] #navigation-view .route-chip.is-default:not(:hover) {
+    border-color: rgb(var(--primary-rgb) / .24);
+    background: rgb(var(--primary-rgb) / .07);
+}
+@media (min-width: 901px) {
+    body[data-interface-theme="classic"].panel-layout-cards #navigation-view .navigation-grid { gap: 12px; }
+    body[data-interface-theme="classic"].panel-layout-cards #navigation-view .route-chip { font-size: 10px; }
+}
+@media (max-width: 620px), (max-height: 615px) {
+    body.liquid-home[data-interface-theme="classic"]:not(.navigation-open,.home-editing) > .container:not(.content-position-top,.content-position-bottom) {
+        padding-block: max(82px, 10svh) max(76px, 12svh);
+        justify-content: center;
+    }
+    body.liquid-home[data-interface-theme="classic"]:not(.navigation-open).clock-layout-default #current-time.clock-style-default { font-size: 28px; }
+    body.liquid-home[data-interface-theme="classic"]:not(.navigation-open).clock-layout-default .datetime-display { gap: 7px 10px; }
+    body.liquid-home[data-interface-theme="classic"] .search-container #search-input { padding-left: 12px; }
+}
+@media (max-width: 480px) {
+    body.liquid-home[data-interface-theme="classic"]:not([data-grid-look="row"]) #home-icon-grid:not(.cols-4,.cols-6,.cols-8) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    body.liquid-home[data-interface-theme="classic"] { --glass-surface: var(--bg-secondary); --glass-card: var(--bg-secondary); }
+}

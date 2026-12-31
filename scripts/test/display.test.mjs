@@ -7,7 +7,12 @@ function displayApi(fetchOverride) {
   const observations = [];
   const intervals = [];
   let settings = {showWeather:false,weatherEffects:false};
-  const element = () => ({ style:{}, textContent:'', className:'', children:[], classList:{add(){},remove(){}}, appendChild(child){this.children.push(child);}, querySelector(){return null;} });
+  const element = () => ({
+    style:{}, className:'', children:[], classList:{add(){},remove(){}},
+    set textContent(value) { this.text = value; this.children = []; },
+    get textContent() { return (this.text || '') + this.children.map(child => child.textContent).join(''); },
+    appendChild(child){this.children.push(child);}, querySelector(){return null;}
+  });
   const nodes = Object.fromEntries(['current-time','current-date','weather-info','weather-glyph','weather-text','weather-locations','weather-location-text'].map(id => [id,element()]));
   const document = {getElementById:id => nodes[id] || null, createElement:element,addEventListener(){}};
   const localStorage = {getItem:key => storage.get(key) || null,setItem:(key,value) => storage.set(key,value)};
@@ -128,8 +133,15 @@ test('天气服务暂时离线时只显示同城同单位两小时内的带时�
   assert.equal(api.getCachedWeather(['shanghai'], 'C'), null, '正常刷新周期仍为 15 分钟');
   await api.fetchWeatherForCity('shanghai', 'C', 'weather-text');
   assert.match(nodes['weather-text'].textContent, /^小雨 7°C · \d\d:\d\d 缓存$/);
+  const text = nodes['weather-text'];
+  assert.equal(text.children[1].dateTime, new Date(sample.ts).toISOString());
+  assert.equal(text.title, text.textContent);
   assert.equal(observations.at(-1), null);
   assert.deepEqual(JSON.parse(storage.get('weatherCache')), sample, '失败时不会延长缓存时间');
+  api.renderWeatherTextFromCache({ ...sample, ts: Date.now(), text: 'Smoky 霾 8°C' });
+  assert.equal(text.textContent, '烟霾 8°C');
+  assert.equal(text.title, '');
+  assert.equal(text.children.length, 0);
   for (const invalid of [{ cities:'beijing' }, { unit:'F' }, { ts:Date.now() - 121*60000 }, { ts:Date.now() + 30000 }]) {
     storage.set('weatherCache', JSON.stringify({...sample, ...invalid}));
     await api.fetchWeatherForCity('shanghai', 'C', 'weather-text');

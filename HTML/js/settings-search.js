@@ -24,6 +24,7 @@ function initSettingsSearch({ activate, reveal }) {
         'homecontent.network': '网络环境 家里 公司 局域网 内网穿透 公网 tailscale 线路 延迟 ping',
         'weatherfx.master': '动态天气 雨雪 雾天 降温 天气特效',
         'weatherfx.preview': '雨 雪 雾 降温 特效预览',
+        'appearance.theme': '主题模式 界面风格 经典 旧版 老版 晴海 新版 皮肤 浅色模式 深色模式 昼夜 夜间 跟随系统',
         'data.import-export': '导入 导出 备份 恢复',
         'interaction.keys': '键盘 快捷键',
         'api.token': 'api key token 密钥',
@@ -47,7 +48,7 @@ function initSettingsSearch({ activate, reveal }) {
             for (const section of panel.querySelectorAll('.settings-section')) {
                 const title = section.querySelector('.section-title-left span, .section-title span')?.textContent.trim();
                 if (!title) continue;
-                const fields = [...section.querySelectorAll('.option-header span, .data-action-btn span, label[for], .option-item [aria-label], .theme-option')]
+                const fields = [...section.querySelectorAll('.option-header span, .data-action-btn span, label[for], .option-item [aria-label], .theme-option, .appearance-modes button')]
                     .map(el => ({ name: (el.getAttribute('aria-label') || el.textContent).trim(), target: el.closest('.option-item, .data-action-btn') || el }))
                     .filter(field => field.name && field.name.length < 56);
                 for (const tabButton of section.querySelectorAll('.widget-tab[data-keywords]')) {

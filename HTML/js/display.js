@@ -421,6 +421,11 @@ function updateWeatherGlyph(observation) {
     glyph.className = 'ri-' + name + '-line';
 }
 
+// 部分天气源及旧缓存会混用英文和中文。
+function weatherLabel(text) {
+    return String(text ?? '').replace(/\bsmoky\s+(?:haze\b|霾)/gi, '烟霾');
+}
+
 function fetchWeatherForCity(city, unit, elementId) {
     const requestId = ++weatherRequestId;
     const weatherInfo = document.getElementById('weather-info');
@@ -434,12 +439,25 @@ function fetchWeatherForCity(city, unit, elementId) {
         updateWeatherGlyph(null);
         if (!weatherText) return;
         const lastTime = previous?.text && new Date(previous.ts).toTimeString().slice(0, 5);
-        weatherText.textContent = lastTime ? `${previous.text} · ${lastTime} 缓存` : '天气暂不可用';
+        weatherText.textContent = lastTime ? '' : '天气暂不可用';
+        if (lastTime) {
+            const condition = document.createElement('span');
+            condition.className = 'weather-condition';
+            condition.textContent = weatherLabel(previous.text);
+            const stamp = document.createElement('time');
+            stamp.className = 'weather-cache-time';
+            stamp.dateTime = new Date(previous.ts).toISOString();
+            stamp.textContent = ` · ${lastTime} 缓存`;
+            weatherText.appendChild(condition);
+            weatherText.appendChild(stamp);
+            weatherText.title = weatherText.textContent;
+        }
         weatherText.classList.remove('loading');
         weatherText.classList.add('loaded');
     }
     if (weatherText) {
-        weatherText.textContent = previous?.text || '加载中…';
+        weatherText.title = '';
+        weatherText.textContent = weatherLabel(previous?.text) || '加载中…';
         weatherText.classList.add('loading');
         weatherText.classList.remove('loaded');
     }
@@ -498,7 +516,7 @@ function fetchWeatherForCity(city, unit, elementId) {
         ];
         // 先尝试整词替换（按短语长度从长到短，避免短词先命中）
         phrases.sort((a, b) => b[0].source.length - a[0].source.length);
-        let translated = text;
+        let translated = weatherLabel(text);
         for (const [re, cn] of phrases) {
             translated = translated.replace(re, cn);
         }
@@ -636,7 +654,8 @@ window.addEventListener('storage', event => {
 function renderWeatherTextFromCache(cached) {
     const weatherText = document.getElementById('weather-text');
     if (weatherText) {
-        weatherText.textContent = cached.text;
+        weatherText.title = '';
+        weatherText.textContent = weatherLabel(cached.text);
         weatherText.classList.remove('loading');
         weatherText.classList.add('loaded');
     }
