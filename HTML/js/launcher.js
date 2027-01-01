@@ -61,21 +61,56 @@ function rankLauncherLinks(query, all, recent) {
     return hits.sort((a, b) => b.rank - a.rank || b.time - a.time).slice(0, 8).map(hit => hit.link);
 }
 
+const launcherMode = document.getElementById('launcher-mode');
+function launcherCommands(text) {
+    const actions = [];
+    const add = (name, icon, category, keywords, run) => actions.push({ name, icon, category, keywords, run });
+    const desk = window.homeDesk;
+    if (desk) {
+        for (const name of desk.savedNames()) {
+            add(name, 'layout-grid', '切换布局', '收藏 桌面 切换', () => desk.switchSaved(name));
+        }
+        add('编辑首页', 'edit', '桌面', '布局 自由桌面 网格 缩放', () => desk.start('layout', false));
+        add('打开组件库', 'apps-2', '桌面', '小组件 时钟 待办 便签', () => desk.start('library', false));
+    }
+    add('打开设置', 'settings-3', '偏好', '设置 选项', () => window.openSettingsPanel());
+    add('网络环境', 'wifi', '偏好', '访问 线路 网络 延迟', () => window.openSettingsPanel('homecontent.network'));
+    for (const [kind, name, icon, keywords] of [
+        ['ai', 'AI 与模型', 'robot-2', '智能'], ['mcp', 'MCP 工具', 'plug', '连接'],
+        ['skill', 'Skills 技能', 'flashlight', '能力'], ['', '全部快捷方式', 'compass', '导航 网站']
+    ]) add(name, icon, '快捷面板', keywords, () => window.openNavigation(kind));
+    const terms = text.toLowerCase().trim().split(/\s+/);
+    return actions.filter(item => {
+        const full = [item.name, item.category, item.keywords].join(' ').toLowerCase();
+        return terms.every(t => full.includes(t));
+    });
+}
 function renderLauncherResults(query, preserve = false) {
     const last = preserve ? launcherItems[launcherSelected]?.link?.ID : null;
-    const top = rankLauncherLinks(query, getNavigationItems(), getRecentLinks());
-    launcherItems = top.map(link => {
-        const preferred = getPreferredUrlInfo(link);
-        return { link, preferredUrl: preferred };
-    });
-    launcherSelected = top.length ? Math.max(0, top.findIndex(link => link.ID === last)) : -1;
+    const command = /^[>＞]/.test(query.trimStart());
+    const term = query.trimStart().slice(1);
+    if (launcherMode) {
+        launcherMode.setAttribute('aria-pressed', String(command));
+        launcherMode.textContent = command ? '返回链接' : '操作';
+    }
+    launcherInput.placeholder = command ? '输入操作名称' : '搜索链接、设备或模型，输入 > 查找操作';
+    launcherItems = command ? launcherCommands(term) :
+        rankLauncherLinks(query, getNavigationItems(), getRecentLinks()).map(link => ({
+            link, preferredUrl: getPreferredUrlInfo(link)
+        }));
+    launcherSelected = launcherItems.length ? Math.max(0, launcherItems.findIndex(i => i.link?.ID === last)) : -1;
     if (launcherSelected < 0) launcherInput.removeAttribute('aria-activedescendant');
     else launcherInput.setAttribute('aria-activedescendant', 'launcher-option-' + launcherSelected);
     if (!launcherItems.length) {
-        launcherResults.innerHTML = `<li class="launcher-empty">没有匹配的链接</li>`;
+        launcherResults.innerHTML = command ? '<li class="launcher-empty">没有匹配的操作</li>' :
+            '<li class="launcher-empty">没有匹配的链接</li>';
         return;
     }
     launcherResults.innerHTML = launcherItems.map((item, idx) => {
+        if (item.run) return `<li class="launcher-item launcher-action ${idx === launcherSelected ? 'selected' : ''}" role="option" id="launcher-option-${idx}" aria-selected="${idx === launcherSelected}" data-idx="${idx}" tabindex="-1">
+            <span class="launcher-item-icon" aria-hidden="true"><i class="ri-${item.icon}-line"></i></span>
+            <span class="launcher-item-name">${escapeHTML(item.name)}</span>
+            <span class="launcher-action-meta">${item.category}</span></li>`;
         const link = item.link;
         const name = escapeHTML(link.name || '未命名');
         const cat = escapeHTML(link.category || '未分组');
@@ -91,7 +126,7 @@ function renderLauncherResults(query, preserve = false) {
     }).join('');
     launcherResults.querySelectorAll('.launcher-item-icon').forEach((icon, index) => {
         const item = launcherItems[index];
-        paintLinkIcon(icon, item.link, item.preferredUrl.address);
+        if (item.link) paintLinkIcon(icon, item.link, item.preferredUrl.address);
     });
 }
 
@@ -110,6 +145,7 @@ function launchSelectedItem() {
     const item = launcherItems[launcherSelected];
     if (item) {
         closeLauncher();
+        if (item.run) return item.run();
         if (['mcp', 'skill'].includes(getNavigationItemKind(item.link))) openResourceDetails(item.link);
         else if (!getSafeLinkUrls(item.link).length && item.link.copyValue) createCatalogTile(item.link).querySelector('button').click();
         else openLinkUrl(item.link, item.preferredUrl.address);
@@ -134,6 +170,12 @@ function launchSelectedItem() {
     }
 }
 
+launcherMode?.addEventListener('click', () => {
+    const query = launcherInput.value.trimStart();
+    launcherInput.value = /^[>＞]/.test(query) ? query.slice(1).trimStart() : '> ' + query;
+    renderLauncherResults(launcherInput.value);
+    launcherInput.focus();
+});
 if (launcherInput) {
     launcherInput.addEventListener('input', () => renderLauncherResults(launcherInput.value));
 }
@@ -163,7 +205,10 @@ if (launcherEl) {
     launcherEl.addEventListener('click', e => { if (e.target === launcherEl) closeLauncher(); });
     launcherEl.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-        if (e.key === 'Tab') { e.preventDefault(); launcherInput.focus(); }
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            (document.activeElement === launcherInput && launcherMode ? launcherMode : launcherInput).focus();
+        } else if (e.target === launcherMode && e.key !== 'Escape') return;
         else if (e.key === 'Escape') { e.preventDefault(); closeLauncher(); }
         else if (e.key === 'ArrowDown') { e.preventDefault(); selectLauncherItem(Math.min(launcherSelected + 1, launcherItems.length - 1)); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); selectLauncherItem(Math.max(launcherSelected - 1, 0)); }

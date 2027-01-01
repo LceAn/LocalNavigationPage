@@ -80,3 +80,21 @@ test('中文选词时不触发回车，关闭后归还焦点，快速重开不�
     t.flush();
     assert.equal(t.overlay.hidden, true);
 });
+
+test('按 > 或全角符号查找桌面操作，用户确认前不切换，中文名字可匹配', () => {
+    const t = fixture();
+    const calls = [];
+    t.env.homeDesk = { savedNames: () => ['居家', '服务桌面'], switchSaved: name => calls.push(name) };
+    t.env.openLauncher('＞ 居家');
+    t.flush();
+    assert.match(t.results.innerHTML, /切换布局/);
+    assert.deepEqual(calls, []);
+    t.env.launchSelectedItem();
+    assert.deepEqual(calls, ['居家']);
+    t.env.openNavigation = kind => calls.push(kind);
+    t.env.openLauncher('> mcp');
+    t.flush();
+    t.env.launchSelectedItem();
+    assert.deepEqual(calls, ['居家', 'mcp']);
+    assert.equal(t.env.launcherCommands('不存在的名字').length, 0);
+});

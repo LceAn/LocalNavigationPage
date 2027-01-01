@@ -3637,3 +3637,45 @@ body.minimal-mode .home-icon-grid,
 .ctx-menu-item.is-danger i { color: #dc2626; }
 .ctx-menu-item.is-danger:hover { background: rgb(220 38 38 / .08); color: #b91c1c; }
 .ctx-menu-item.is-danger:hover i { color: #b91c1c; }
+
+/* 键盘启动器与触控操作共用同一个结果列表。 */
+#launcher-mode {
+    border: 1px solid var(--glass-line);
+    border-radius: 12px;
+    min-height: 34px;
+    padding: 6px 13px;
+    color: var(--tone-active);
+    background: rgb(var(--primary-rgb) / .08);
+    cursor: pointer;
+    font: 580 13px/1 var(--font-sans);
+    white-space: nowrap;
+}
+#launcher-mode[aria-pressed="true"] { color: white; background: var(--tone-fill); }
+.launcher-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: min(78dvh, 680px);
+    background: color-mix(in srgb, var(--bg-secondary) 96%, transparent);
+    border-radius: 26px;
+    border-color: var(--glass-edge);
+    box-shadow: 0 26px 90px -32px rgb(5 19 52 / .42);
+}
+.launcher-input { min-width: 0; }
+.launcher-item-name, .launcher-item-meta { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.launcher-results { overscroll-behavior: contain; padding: 8px; }
+.launcher-item { border-radius: 15px; min-height: 48px; }
+.launcher-item.selected { background: rgb(var(--primary-rgb) / .13); }
+.launcher-action .launcher-item-icon { color: var(--tone-active); background: rgb(var(--primary-rgb) / .1); border-radius: 10px; font-size: 16px; }
+.launcher-action-meta { font-size: 12px; margin-inline-start: auto; color: var(--text-secondary); white-space: nowrap; }
+.launcher-footer { flex-wrap: wrap; gap: 8px 13px; }
+@media (max-width: 580px), (max-height: 500px) {
+    .launcher-overlay { padding-top: max(12px,env(safe-area-inset-top)); }
+    .launcher-panel { max-height: calc(100dvh - 26px); border-radius: 20px; }
+    .launcher-input-wrap { padding: 10px; }
+    .launcher-input::placeholder { font-size: 13px; }
+    .launcher-item { padding-inline: 9px; }
+    .launcher-footer { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .launcher-overlay, .launcher-panel, .launcher-item { transition: none; }
+}

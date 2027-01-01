@@ -1099,7 +1099,21 @@
         }, true);
     }
 
-    global.homeDesk = { fill, start, motion, capture, animate, setEditing, select, reveal, board, setMode,
+    function switchSaved(name) {
+        const index = page.saved.findIndex(entry => entry.name === name);
+        if (index < 0) return global.showMessage?.('该布局已更改，请重新选择');
+        if (body.classList.contains('minimal-mode')) {
+            const toggle = $('#minimal-mode-toggle');
+            toggle.checked = false;
+            toggle.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (body.classList.contains('navigation-open')) global.closeNavigation();
+        if (useLayout(index)) {
+            global.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
+            global.showMessage?.('已应用「' + name + '」');
+        }
+    }
+    global.homeDesk = { savedNames: () => page.saved.map(s => s.name), switchSaved, fill, start, motion, capture, animate, setEditing, select, reveal, board, setMode,
         isActive: () => page.enabled, settleClock, followClock, rememberStyle, externalChange };
     document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(bind), { once: true });
 })(window);
