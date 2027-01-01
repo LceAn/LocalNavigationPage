@@ -16,6 +16,9 @@
     const prefix = 'lnp:desk:';
     // 在快捷抽屉、布局切换之间保留未提交的草稿，关闭页面时自动释放。
     let taskDraft = '';
+    let taskEdit = null;
+    let removedTasks = [];
+    let onlyPending = false;
     let noteDraft = null;
     let eventDraft = null;
     const day = 86400000;
@@ -133,16 +136,45 @@
         return { refresh() { if (printed !== civilDate(new Date())) render(); } };
     }
     function tasks(node, head) {
-        const count = make('small', 'desk-count');
-        head.append(count);
+        const count = action('只看未完成', null, () => { onlyPending = !onlyPending; render(); });
+        count.className += ' desk-count desk-task-count';
+        const restore = action('撤销上次删除', 'arrow-go-back', () => {
+            const items = current();
+            const missing = removedTasks.filter(({ item }) => !items.some(t => t.id === item.id));
+            if (items.length + missing.length > 80) return global.showMessage?.('先留出足够的待办位置');
+            for (const { item, index } of missing) items.splice(index, 0, item);
+            if (save('tasks', items)) {
+                removedTasks = [];
+                onlyPending = false;
+                render();
+            }
+        });
+        const clear = action('清理已完成待办', 'delete-bin-6', () => discard(item => item.done));
+        head.append(count, clear, restore);
         const form = make('form', 'desk-task-entry');
         const field = input('添加待办');
         field.maxLength = 160;
-        field.value = taskDraft;
-        field.addEventListener('input', () => { taskDraft = field.value; });
+        field.value = taskEdit?.draft ?? taskDraft;
+        field.addEventListener('input', () => {
+            if (taskEdit) taskEdit.draft = field.value;
+            else taskDraft = field.value;
+        });
         const add = action('加入待办', 'add', () => {});
         add.type = 'submit';
-        form.append(field, add);
+        function finishEdit() {
+            taskEdit = null;
+            field.value = taskDraft;
+            render();
+        }
+        const cancel = action('取消编辑待办', 'close', finishEdit);
+        form.append(field, add, cancel);
+        field.addEventListener('keydown', e => {
+            if (taskEdit && !e.isComposing && e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                finishEdit();
+            }
+        });
         const list = make('div', 'desk-task-list');
         node.append(form, list);
         function current() {
@@ -154,22 +186,55 @@
             render();
             return true;
         }
+        function discard(matches) {
+            const items = current();
+            const removed = items.map((item, index) => ({ item, index })).filter(({ item }) => matches(item));
+            if (!removed.length || !save('tasks', items.filter(item => !matches(item)))) return;
+            removedTasks = removed;
+            if (taskEdit && removed.some(({ item }) => item.id === taskEdit.id)) finishEdit();
+            else render();
+            global.showMessage?.('移除 ' + removed.length + ' 条待办，可在卡片右上角撤销');
+        }
         form.addEventListener('submit', event => {
             event.preventDefault();
             const text = field.value.trim();
             if (!text) return field.focus();
             const items = current();
-            if (items.length >= 80) return global.showMessage?.('已达 80 条，请先清理已完成项');
-            items.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, done: false });
-            if (update(items)) field.value = taskDraft = '';
+            if (taskEdit) {
+                const item = items.find(t => t.id === taskEdit.id);
+                if (!item || item.text !== taskEdit.original) {
+                    global.showMessage?.('此待办已在另一页修改或移除，当前草稿已保留', 'error');
+                    return field.focus();
+                }
+                item.text = text;
+                if (save('tasks', items)) finishEdit();
+            } else {
+                if (items.length >= 80) return global.showMessage?.('已达 80 条，请先清理已完成项');
+                items.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, done: false });
+                if (update(items)) field.value = taskDraft = '';
+            }
             field.focus();
         });
         function render() {
             const items = current();
-            count.textContent = items.filter(i => i.done).length + ' / ' + items.length;
+            const done = items.filter(i => i.done).length;
+            count.textContent = done + ' / ' + items.length;
+            count.title = onlyPending ? '显示全部待办' : '只看未完成';
+            count.setAttribute('aria-label', count.title);
+            count.setAttribute('aria-pressed', String(onlyPending));
+            clear.hidden = !done;
+            restore.hidden = !removedTasks.length;
+            cancel.hidden = !taskEdit;
+            add.firstElementChild.className = taskEdit ? 'ri-check-line' : 'ri-add-line';
+            add.title = taskEdit ? '保存待办' : '加入待办';
+            add.setAttribute('aria-label', add.title);
+            field.placeholder = taskEdit ? '编辑待办' : '添加待办';
+            field.setAttribute('aria-label', field.placeholder);
             list.replaceChildren();
-            if (!items.length) list.append(make('span', 'desk-muted', '写下今天的第一件事'));
-            for (const item of items) {
+            const shown = items.filter(item => !onlyPending || !item.done)
+                .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+            if (!shown.length) list.append(make('span', 'desk-muted', items.length ? '待办已全部完成' : '写下今天的第一件事'));
+            for (const item of shown) {
                 const row = make('div', 'desk-task');
                 const check = document.createElement('input');
                 check.type = 'checkbox';
@@ -179,9 +244,23 @@
                 check.addEventListener('change', () => {
                     const next = current().map(t => t.id === item.id ? { ...t, done: check.checked } : t);
                     if (!update(next)) check.checked = !check.checked;
-                    else list.querySelectorAll('input')[next.findIndex(t => t.id === item.id)]?.focus({ preventScroll: true });
+                    else if (!onlyPending) list.querySelectorAll('input')[shown.indexOf(item)]?.focus({ preventScroll: true });
+                    else count.focus({ preventScroll: true });
                 });
-                row.append(label, action('删除待办 ' + item.text, 'close', () => update(current().filter(t => t.id !== item.id))));
+                const pin = action((item.pinned ? '取消置顶 ' : '置顶待办 ') + item.text, 'pushpin', () => {
+                    update(current().map(t => t.id === item.id ? { ...t, pinned: !t.pinned } : t));
+                });
+                pin.setAttribute('aria-pressed', String(Boolean(item.pinned)));
+                const edit = action('编辑待办 ' + item.text, 'edit', () => {
+                    if (taskEdit?.id === item.id) return field.focus();
+                    if (taskEdit && taskEdit.draft !== taskEdit.original && !global.confirm('放弃当前待办的修改？')) return;
+                    taskEdit = { id: item.id, original: item.text, draft: item.text };
+                    field.value = item.text;
+                    render();
+                    field.focus();
+                    field.select?.();
+                });
+                row.append(label, pin, edit, action('删除待办 ' + item.text, 'close', () => discard(t => t.id === item.id)));
                 list.append(row);
             }
         }

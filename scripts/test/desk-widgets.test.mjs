@@ -166,3 +166,43 @@ test('线路卡复用浏览器已有探测结果，自动排除本地路径和�
     assert.deepEqual(card.querySelectorAll('strong').slice(1).map(n => n.textContent), [1, 0, 1]);
     assert.equal(page.data.size, 0);
 });
+
+test('待办可改名与置顶，保留输入草稿，跳过并发更改', () => {
+    const page = fixture();
+    const t = page.mount('tasks');
+    const form = t.querySelectorAll('form')[0];
+    for (const label of ['阅读', '旅行']) {
+        t.get('添加待办').input(label);
+        form.fire('submit');
+    }
+    t.get('置顶待办 阅读').fire('click');
+    assert.equal(t.querySelectorAll('label')[0].children[1].textContent, '阅读');
+    t.get('添加待办').input('未提交的草稿');
+    t.get('编辑待办 阅读').fire('click');
+    t.get('编辑待办').input('阅读半小时');
+    form.fire('submit');
+    assert.equal(t.get('添加待办').value, '未提交的草稿');
+    t.get('编辑待办 阅读半小时').fire('click');
+    t.get('编辑待办').input('新草稿');
+    page.storage('tasks', []);
+    form.fire('submit');
+    assert.equal(page.data.get('lnp:desk:tasks'), '[]');
+    assert.equal(t.get('编辑待办').value, '新草稿');
+});
+
+test('只看未完成、清理和撤销保留原顺序，存储失败时可以再次撤销', () => {
+    const page = fixture();
+    const rows = ['甲','乙','丙'].map((text, i) => ({ text, done: i !== 1, id: text }));
+    page.storage('tasks', rows);
+    const t = page.mount('tasks');
+    t.get('只看未完成').fire('click');
+    assert.equal(t.querySelectorAll('label').length, 1);
+    t.get('清理已完成待办').fire('click');
+    assert.equal(JSON.parse(page.data.get('lnp:desk:tasks')).length, 1);
+    page.block(true);
+    t.get('撤销上次删除').fire('click');
+    assert.equal(JSON.parse(page.data.get('lnp:desk:tasks')).length, 1);
+    page.block(false);
+    t.get('撤销上次删除').fire('click');
+    assert.deepEqual(JSON.parse(page.data.get('lnp:desk:tasks')), rows);
+});

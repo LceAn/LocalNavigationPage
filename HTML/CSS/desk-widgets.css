@@ -482,3 +482,25 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
         padding-inline: 5px;
     }
 }
+
+[data-piece="tasks"] .desk-tool-head .desk-action:not(.desk-count) { margin-left: 0; padding: 0 3px; min-width: 26px; }
+.desk-tool .desk-task-count { min-width: 44px; padding: 2px 7px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.desk-task .desk-action[aria-pressed="true"], .desk-tool .desk-task-count[aria-pressed="true"] {
+    background: rgb(var(--primary-rgb) / .12);
+    color: var(--tone-active);
+}
+.desk-task .desk-action[aria-pressed="true"] i { transform: rotate(-25deg); }
+.desk-task { gap: 2px; }
+.desk-task label { min-width: 0; }
+.desk-task .desk-action { min-width: 26px; padding-inline: 4px; }
+.desk-task .desk-action i { font-size: 15px; }
+.desk-task-entry .desk-action:last-child { background: var(--glass-line); color: var(--text-primary); }
+@media (hover: hover) {
+    .desk-task:not(:hover,:focus-within) .desk-action:not([aria-pressed="true"]) { opacity: .26; }
+}
+@container desk (max-width: 220px) {
+    .desk-task { flex-wrap: wrap; }
+    .desk-task label { flex-basis: 100%; }
+    .desk-task > button:first-of-type { margin-left: auto; }
+    [data-piece="tasks"] .desk-tool-head > i { display: none; }
+}
