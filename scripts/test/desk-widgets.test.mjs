@@ -141,12 +141,13 @@ test('AI 工具箱显示分类数量并使用现有导航入口', () => {
     const page = fixture();
     const opened = [];
     Object.assign(page.host, {
-        getNavigationItems: () => ['web', 'mcp', 'mcp', 'ai', 'skill'],
+        getNavigationItems: () => ['web', 'mcp', 'mcp', 'ai', 'skill', 'model'],
         getNavigationItemKind: key => key,
         openNavigation: key => opened.push(key)
     });
     const box = page.mount('tools');
     assert.equal(box.get('打开 MCP').querySelectorAll('small')[0].textContent, 2);
+    assert.equal(box.get('打开 AI').querySelectorAll('small')[0].textContent, 2);
     for (const key of ['AI', 'MCP', 'Skills']) box.get('打开 ' + key).fire('click');
     assert.deepEqual(opened, ['ai', 'mcp', 'skill']);
     assert.equal(page.data.size, 0);
@@ -398,4 +399,36 @@ test('静态组件不计时，时区与进度只在整分刷新，专注只在�
     host.document.hidden = true;
     host.DeskWidgets.schedule();
     assert.equal(timeouts.size, 0);
+});
+
+test('线路可按内网、隧道和公网查看本机最快响应，切换分布不触发探测', async () => {
+    const page = fixture();
+    let probes = 0;
+    let enabled = true;
+    const items = ['local', 'local', 'tunnel', 'remote', 'loop', 'local2'];
+    Object.assign(page.host, {
+        getNavigationItems: () => items,
+        getSafeLinkUrls: label => [{ address: 'https://' + label, label }],
+        getUrlChoiceMeta: url => ({ type: url.label.replace('2', '') }),
+        isClientLoopback: address => address.endsWith('loop'),
+        getCachedStatusForUrl: address => address.endsWith('remote') ? { online: false, ms: 1 }
+            : address.endsWith('tunnel') ? null : { online: null, ms: address.endsWith('2') ? 8 : 27 },
+        getProbeIntervalMs: () => enabled ? 60000 : 0,
+        probeLinkStatuses: async links => { assert.equal(links, items); probes++; }
+    });
+    const card = page.mount('network');
+    card.get('按访问方式查看线路').fire('click');
+    const speeds = () => card.querySelectorAll('b').map(node => node.textContent);
+    assert.deepEqual(speeds(), ['8 ms', '待测', '离线']);
+    assert.equal(card.querySelectorAll('small')[1].textContent, '2/2 可达');
+    assert.equal(probes, 0);
+    const retry = card.get('刷新本机线路');
+    await Promise.all([retry.listeners.click(), retry.listeners.click()]);
+    assert.equal(probes, 1);
+    enabled = false;
+    page.host.DeskWidgets.refresh();
+    assert.ok(retry.hidden);
+    assert.deepEqual(speeds(), ['—', '—', '—']);
+    await retry.listeners.click();
+    assert.equal(probes, 1);
 });

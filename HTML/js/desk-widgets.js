@@ -661,9 +661,29 @@
         refresh();
         return { refresh };
     }
+    let showRoutes = false;
     function network(node, head) {
         const caption = make('small', 'desk-count');
-        head.append(caption);
+        const toggle = action('按访问方式查看线路', 'list-check', () => {
+            showRoutes = !showRoutes;
+            refresh();
+        });
+        const retry = action('刷新本机线路', 'refresh', async () => {
+            if (checking || !global.getProbeIntervalMs()) return;
+            checking = true;
+            refresh();
+            try {
+                await global.probeLinkStatuses(global.getNavigationItems());
+            } catch {
+                global.showMessage?.('线路刷新失败，请稍后再试', 'error');
+            } finally {
+                checking = false;
+                refresh();
+            }
+        });
+        const actions = make('div', 'desk-route-actions');
+        actions.append(caption, retry, toggle);
+        head.append(actions);
         const stats = make('div', 'desk-stats');
         const cells = ['可达', '离线', '未检测'].map(label => {
             const cell = make('span', '');
@@ -674,13 +694,54 @@
         });
         const strip = make('div', 'desk-route-strip');
         strip.setAttribute('aria-hidden', 'true');
-        node.append(stats, strip);
+        const list = make('div', 'desk-route-list');
+        const groups = [['local', '内网', 'home-wifi'], ['tunnel', '隧道', 'shield-keyhole'], ['remote', '公网', 'global']].map(([key, label, icon]) => {
+            const row = make('div', 'desk-route-line');
+            const count = make('small', '');
+            const speed = make('b', '');
+            row.append(glyph(icon), make('span', '', label), count, speed);
+            list.append(row);
+            return { key, count, speed, row, label };
+        });
+        node.append(stats, strip, list);
+        let checking = false;
         function refresh() {
-            const addresses = global.getNavigationItems().flatMap(item =>
-                global.getSafeLinkUrls(item).map(url => url.address)).filter(url => /^https?:\/\//i.test(url));
-            const { online, offline, unknown, fastest } = routeSummary(addresses, global.getCachedStatusForUrl);
-            caption.textContent = global.getProbeIntervalMs() === 0 ? '探测已关' :
-                fastest == null ? '按地址' : '最快 ' + Math.round(fastest) + ' ms';
+            const disabled = global.getProbeIntervalMs() === 0;
+            const urls = new Map();
+            for (const item of global.getNavigationItems()) {
+                for (const url of global.getSafeLinkUrls(item)) {
+                    if (!/^https?:\/\//i.test(url.address) || urls.has(url.address) || global.isClientLoopback?.(url.address)) continue;
+                    urls.set(url.address, url);
+                }
+            }
+            const lookup = disabled ? () => null : global.getCachedStatusForUrl;
+            toggle.setAttribute('aria-pressed', String(showRoutes));
+            toggle.title = showRoutes ? '返回线路概览' : '按访问方式查看线路';
+            toggle.firstElementChild.className = showRoutes ? 'ri-bar-chart-line' : 'ri-list-check';
+            stats.hidden = strip.hidden = showRoutes;
+            list.hidden = !showRoutes;
+            caption.hidden = showRoutes && !disabled;
+            retry.hidden = !showRoutes || disabled;
+            retry.disabled = checking;
+            retry.setAttribute('aria-busy', String(checking));
+            if (disabled) caption.textContent = '探测已关';
+            if (showRoutes) {
+                const byType = { local: [], tunnel: [], remote: [] };
+                for (const url of urls.values()) byType[global.getUrlChoiceMeta(url).type]?.push(url.address);
+                for (const { key, count, speed, row, label } of groups) {
+                    const addresses = byType[key];
+                    const { online, offline, unknown, fastest } = routeSummary(addresses, lookup);
+                    count.textContent = addresses.length ? online + '/' + addresses.length + ' 可达' : '未配置';
+                    speed.textContent = fastest != null ? Math.round(fastest) + ' ms'
+                        : !addresses.length || disabled ? '—' : unknown ? '待测' : online ? '有响应' : '离线';
+                    row.title = label + ' · ' + online + ' 个有响应，' + offline + ' 个离线，' + unknown + ' 个未检测' +
+                        (fastest != null ? ' · 最快 ' + speed.textContent : '');
+                    row.dataset.online = String(Boolean(online));
+                }
+                return;
+            }
+            const { online, offline, unknown, fastest } = routeSummary(urls.keys(), lookup);
+            if (!disabled) caption.textContent = fastest == null ? '按地址' : '最快 ' + Math.round(fastest) + ' ms';
             cells.forEach((el, i) => { el.textContent = [online, offline, unknown][i]; });
             const total = online + offline + unknown || 1;
             strip.style.setProperty('--online', online / total * 100 + '%');
@@ -688,6 +749,9 @@
         }
         refresh();
         return { refresh };
+    }
+    function refreshRoutes() {
+        if (!paused()) mounted.get('network')?.refresh();
     }
     function tools(node) {
         const rows = [['ai', 'AI', 'robot-2'], ['mcp', 'MCP', 'plug'], ['skill', 'Skills', 'flashlight']].map(([kind, label, icon]) => {
@@ -701,7 +765,10 @@
         node.append(box);
         function refresh() {
             const items = global.getNavigationItems();
-            for (const row of rows) row.count.textContent = items.filter(item => global.getNavigationItemKind(item) === row.kind).length;
+            const kinds = items.map(item => global.getNavigationItemKind(item));
+            for (const row of rows) {
+                row.count.textContent = kinds.filter(kind => kind === row.kind || (kind === 'model' && row.kind === 'ai')).length;
+            }
         }
         refresh();
         return { refresh };
@@ -777,5 +844,5 @@
         });
 
     }
-    global.DeskWidgets = { catalog, mount, unmount, refresh, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary, zoneTime };
+    global.DeskWidgets = { catalog, mount, unmount, refresh, refreshRoutes, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary, zoneTime };
 })(typeof window !== 'undefined' ? window : globalThis);

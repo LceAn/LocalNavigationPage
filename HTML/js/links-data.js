@@ -466,6 +466,7 @@ async function probeLinkStatuses(allLinks) {
     const update = setInterval(() => {
         if (displayed === completed) return;
         displayed = completed;
+        window.DeskWidgets?.refreshRoutes?.();
         window.refreshAutomaticRoutes?.();
         window.refreshNetworkEnvironmentIndicator?.();
     }, 1000);
@@ -475,6 +476,7 @@ async function probeLinkStatuses(allLinks) {
         clearInterval(update);
     }
     window.refreshAutomaticRoutes?.();
+    window.DeskWidgets?.refreshRoutes?.();
     window.refreshNetworkEnvironmentIndicator?.();
     window.refreshHostStatusBadges?.();
 }
@@ -500,6 +502,7 @@ function startStatusMonitor(allLinks) {
     window.refreshLinkStatusDots?.();
     window.refreshNetworkEnvironmentIndicator?.();
     window.refreshAutomaticRoutes?.();
+    window.DeskWidgets?.refreshRoutes?.();
     const interval = getProbeIntervalMs();
     if (interval === 0) return;
     const run = () => {
