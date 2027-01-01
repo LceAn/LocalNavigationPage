@@ -358,7 +358,7 @@
             if (kind === 'library') {
                 tab.dataset.keywords += '|便签|待办|月历|日历|番茄钟|计时|倒数日|时区|时间进度|线路概览|AI 工具箱';
             }
-            if (kind === 'layout') tab.dataset.keywords += '|自由桌面|拖动|网格|模板|缩放';
+            if (kind === 'layout') tab.dataset.keywords += '|自由桌面|拖动|网格|模板|缩放|固定|整理空位|微调|导入布局|导出布局|我的布局|收藏布局';
             if (kind === 'clock') tab.dataset.keywords += '|字号|指针表盘|环形刻度';
             tab.title = config.title;
             tab.setAttribute('aria-label', config.title);

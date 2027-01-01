@@ -878,3 +878,26 @@ body.desk-dragging:not(.animations-off) .desk-ghost { transition: background-col
 }
 .desk-revise .widget-chip { padding-inline: 8px; }
 .desk-save-row .desk-mini[class] { display: grid; }
+
+.desk-transfer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 7px;
+    margin: 8px 0;
+}
+.desk-transfer > button { margin: 0; }
+.desk-transfer-preview:not([hidden]) {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 8px;
+    align-items: center;
+    grid-template-columns: 74px 1fr 1fr;
+    padding: 10px;
+    border-radius: 14px;
+    background: rgb(var(--primary-rgb) / .07);
+    color: var(--tone-active);
+}
+.desk-transfer-preview strong { grid-column: 2 / -1; font-size: 12px; }
+.desk-transfer-preview .desk-mini { grid-row: 1 / 3; width: 72px; height: 54px; }
+.desk-transfer-preview .widget-chip:first-of-type { color: white; background: var(--tone-fill); }

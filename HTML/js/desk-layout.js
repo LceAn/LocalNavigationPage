@@ -360,6 +360,26 @@
         return Math.round(value) || 0;
     }
 
+    // 仅携带一套布局。用字段白名单重建，导出时不遍历设置容器或组件私人存储。
+    function pack(page, showTitle = false) {
+        const layout = normalize(page, false, showTitle, false);
+        return { format: 'lnp.home-desk', version: 1, layout };
+    }
+    function unpack(input, mobile = false, showTitle = false) {
+        const raw = input?.layout;
+        if (input?.format !== 'lnp.home-desk' || input.version !== 1 || !grids.includes(raw?.grid) ||
+            !Array.isArray(raw.extras) || !raw.rects || typeof raw.rects !== 'object' || Array.isArray(raw.rects)) return null;
+        const required = [...builtins, ...raw.extras.filter(key => extras.includes(key))];
+        if (!required.every(key => ['x', 'y', 'w', 'h'].every(k => Number.isInteger(raw.rects[key]?.[k])))) return null;
+        let layout = normalize(raw, false, showTitle, false);
+        layout.enabled = true;
+        layout = adaptTitle(layout, showTitle);
+        const keys = [...builtins.filter(k => k !== 'title' || showTitle), ...layout.extras];
+        if (mobile && dimensions(layout.grid).cols > 5) layout = changeGrid(layout, '4x6', keys, showTitle);
+        layout.rects = arrange(layout, keys);
+        return layout;
+    }
+
     function reviseSaved(page, index, newName, replace, mobile, showTitle) {
         const name = typeof newName === 'string' && newName.trim().slice(0, 20);
         if (!name || !Number.isInteger(index) || index < 0 || index > page.saved.length || index >= 4 ||
@@ -391,5 +411,5 @@
         return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
     }
 
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved, pack, unpack };
 })(typeof window !== 'undefined' ? window : globalThis);

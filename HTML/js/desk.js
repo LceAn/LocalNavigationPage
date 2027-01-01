@@ -734,6 +734,57 @@
         box.append(element('p', 'widget-tip', '保存组件、占格、底色和间距。表盘样式与组件内容沿用当前设置。'));
         host.append(box);
     }
+    function transfer(host) {
+        const actions = element('div', 'desk-transfer');
+        const input = element('input', '');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.hidden = true;
+        const download = button('desk-secondary', '导出当前桌面布局', 'download-2', () => {
+            const json = JSON.stringify(L.pack(page, titleShown()), null, 2);
+            const data = new Blob([json], { type: 'application/json' });
+            const a = element('a', '');
+            a.download = 'home-' + page.grid + '-' + new Date().toISOString().slice(0, 10) + '.json';
+            a.href = URL.createObjectURL(data);
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        }, '导出布局');
+        const pick = button('desk-secondary', '从文件导入桌面布局', 'upload-2', () => input.click(), '导入布局');
+        const preview = element('div', 'desk-transfer-preview');
+        preview.hidden = true;
+        let selection = 0;
+        input.addEventListener('change', async () => {
+            const file = input.files?.[0];
+            input.value = '';
+            if (!file) return;
+            const request = ++selection;
+            preview.hidden = true;
+            let layout;
+            try {
+                if (file.size <= 128 * 1024) layout = L.unpack(JSON.parse((await file.text()).replace(/^\uFEFF/, '')), narrow.matches, titleShown());
+            } catch { /* 格式提示与版本提示统一在下方给出 */ }
+            if (!host.isConnected || !input.isConnected || request !== selection) return;
+            if (!layout) return global.showMessage?.('请选择由「导出布局」生成的 JSON 文件，最大 128 KB', 'error');
+            const text = '预览 ' + layout.grid.replace('x', ' × ') + ' · ' + layout.extras.length + ' 个小组件';
+            const accept = button('widget-chip', '应用导入的桌面布局', '', () => {
+                if (commit({ ...layout, saved: page.saved, clockSize: page.clockSize })) {
+                    preview.hidden = true;
+                    global.showMessage?.('已应用布局，收藏与个人内容已保留');
+                }
+            }, '应用');
+            const cancel = button('widget-chip', '取消导入桌面布局', '', () => {
+                preview.hidden = true;
+                pick.focus();
+            }, '取消');
+            preview.replaceChildren(miniature(layout), element('strong', '', text), accept, cancel);
+            preview.hidden = false;
+            preview.scrollIntoView({ block: 'nearest' });
+            accept.focus({ preventScroll: true });
+        });
+        actions.append(download, pick, input, preview);
+        host.append(actions, element('p', 'widget-tip', '只迁移当前排列和卡片外观。链接、其他收藏、便签和待办都留在原处。'));
+    }
+
     function addTool(key) {
         const base = { ...page, enabled: true, extras: [...new Set([...page.extras, key])] };
         const rects = L.arrange(base, visible(base));
@@ -834,6 +885,7 @@
                 host.append(element('p', 'widget-tip', '模板会重新布局并解除固定。切换网格时按新规格排列，宽窄屏分别保存。'));
                 host.append(button('desk-secondary', '添加小组件', 'add', () => choosePanel('library'), '添加小组件'));
                 savedLayouts(host);
+                transfer(host);
             } else {
                 host.append(element('p', 'widget-tip', '切换到自由桌面后，可拖动各个组件和右下角的缩放手柄。'));
             }

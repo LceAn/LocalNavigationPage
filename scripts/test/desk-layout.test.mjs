@@ -364,3 +364,34 @@ test('收藏可原位改名与更新，防止重复名称、递归嵌套和覆�
     assert.deepEqual(plain(updated.saved[2]), before[2]);
     assert.deepEqual(plain(page.saved), before);
 });
+
+test('布局迁移只携带位置与外观，跳过收藏、链接、私有内容和未知字段', () => {
+    const page = layout.normalize(layout.template('12x6', 'work'));
+    page.pinned = ['focus'];
+    page.looks.tasks.surface = 'pine';
+    page.notes = 'private';
+    page.saved = [{ name: 'private', layout: page }];
+    page.links = [{ url: 'private' }];
+    page.looks.clock.unknown = 'private';
+    const file = layout.pack(page);
+    assert.ok(!JSON.stringify(file).includes('private'));
+    assert.deepEqual(plain(layout.unpack(plain(file))), plain(file.layout));
+    const phone = layout.unpack(file, true);
+    assert.equal(phone.grid, '4x6');
+    assert.deepEqual(plain(phone.pinned), ['focus']);
+    assert.equal(phone.looks.tasks.surface, 'pine');
+    check(phone, shown(phone, false));
+});
+
+test('导入布局拒绝其他配置、空数据、破损几何和未来版本，过滤未知外观', () => {
+    const file = layout.pack(layout.template('8x6', 'today'));
+    for (const raw of [null, {}, { ...file, version: 2 }, { ...file, format: 'unrelated' },
+        { ...file, layout: { rects: {}, extras: [], grid: '8x6' } }]) assert.equal(layout.unpack(raw), null);
+    file.layout.looks.calendar.surface = 'url(https://example.org)';
+    file.layout.extras.push('constructor');
+    const restored = layout.unpack(file);
+    assert.equal(restored.looks.calendar.surface, 'glass');
+    assert.ok(!restored.extras.includes('constructor'));
+    delete file.layout.rects.countdown.x;
+    assert.equal(layout.unpack(file), null);
+});
