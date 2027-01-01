@@ -349,3 +349,53 @@ test('跨月定位、闰日和更新冲突不会覆盖另一个窗口的倒数�
     assert.equal(again.get('目标日期').value, '2032-03-05');
     assert.equal(countdown.get('事件名称').value, '周日');
 });
+
+test('世界时钟按设备所在日历计算跨日时差，包含夏令时与四十五分时区', () => {
+    const { host, mount } = fixture();
+    const at = (timeZone, now) => {
+        const format = new Intl.DateTimeFormat('en-GB', {
+            timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+            year: 'numeric', month: '2-digit', day: '2-digit'
+        });
+        // 固定本机为 UTC，使断言和运行 CI 的时区无关。
+        for (const key of ['FullYear', 'Month', 'Date', 'Hours', 'Minutes']) now['get' + key] = now['getUTC' + key];
+        return host.DeskWidgets.zoneTime(format, now);
+    };
+    const winter = new Date('2027-01-01T03:20:00Z');
+    const summer = new Date('2027-07-01T19:20:00Z');
+    assert.equal(at('America/New_York', winter).hint, '昨天 · −5h');
+    assert.equal(at('America/New_York', summer).hint, '−4h');
+    assert.equal(at('Asia/Shanghai', summer).hint, '明天 · +8h');
+    assert.equal(at('Asia/Kathmandu', winter).hint, '+5:45');
+    assert.equal(at('Asia/Kathmandu', winter).text, '09:05');
+    assert.equal(at('UTC', winter).hint, '同本地');
+    const world = mount('world');
+    assert.equal(world.querySelectorAll('small').length, 2);
+    assert.ok(world.get('时区 1').children.length > 22);
+});
+
+test('静态组件不计时，时区与进度只在整分刷新，专注只在运行时每秒刷新', () => {
+    const page = fixture();
+    const timeouts = new Map();
+    let id = 0;
+    const base = Date.parse('2027-01-01T12:01:21.000Z');
+    const { host } = page;
+    host.Date = class extends Date { static now() { return base; } };
+    host.document.hidden = false;
+    host.setTimeout = (fn, ms) => { timeouts.set(++id, ms); return id; };
+    host.clearTimeout = id => timeouts.delete(id);
+    page.mount('tasks');
+    page.mount('notes');
+    const focus = page.mount('focus');
+    assert.equal(timeouts.size, 0);
+    page.mount('world');
+    page.mount('progress');
+    assert.deepEqual([...timeouts.values()], [39008]);
+    focus.get('开始专注').fire('click');
+    assert.deepEqual([...timeouts.values()], [39008, 1000]);
+    focus.get('暂停专注').fire('click');
+    assert.deepEqual([...timeouts.values()], [39008]);
+    host.document.hidden = true;
+    host.DeskWidgets.schedule();
+    assert.equal(timeouts.size, 0);
+});

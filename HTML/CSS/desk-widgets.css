@@ -592,3 +592,26 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
     .desk-cal-nav .desk-action { min-width: 24px; padding-inline: 2px; }
     .desk-cal-nav .desk-action:nth-child(2) { font-size: 11px; }
 }
+
+.desk-zone-info {
+    display: grid;
+    justify-items: start;
+    flex: 1;
+    line-height: 1.2;
+}
+.desk-zone .desk-zone-info select.desk-time-pick {
+    max-width: 100%;
+    padding: 2px 0;
+    font-weight: 610;
+    color: var(--text-primary);
+}
+.desk-zone-info small { font-size: clamp(10px, 4cqw, 13px); color: var(--text-secondary); white-space: nowrap; }
+@container desk (max-width: 188px) {
+    .desk-zone strong { font-size: 18px; }
+    .desk-zone { gap: 2px; }
+    .desk-zone-info small { font-size: 10px; letter-spacing: -.025em; }
+}
+@container desk (max-height: 158px) {
+    [data-piece="world"] .desk-tool { padding-block: 9px; gap: 3px; }
+    .desk-zone .desk-zone-info select.desk-time-pick { font-size: 12px; }
+}

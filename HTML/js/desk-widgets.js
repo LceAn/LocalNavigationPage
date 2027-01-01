@@ -472,7 +472,7 @@
         row.append(text, play, resetButton);
         node.append(row, bar, form);
         if (durationDraft !== null) field.value = durationDraft;
-        let running;
+        let running, deadline;
         function render() {
             const value = timer(read('focus'));
             const label = value.until ? '暂停专注' : !value.left ? '重新专注'
@@ -491,6 +491,7 @@
                 text.dataset.long = String(next.length > 5);
             }
             if (running && !value.left) global.showMessage?.('专注计时结束');
+            deadline = value.until;
             running = Boolean(value.until);
             play.firstElementChild.className = running ? 'ri-pause-line' : 'ri-play-line';
             play.title = label;
@@ -500,7 +501,7 @@
             text.style.setProperty('--timer-angle', (bar.value / bar.max * 360) + 'deg');
         }
         render();
-        return { refresh: render, reload: render };
+        return { refresh: render, reload: render, deadline: () => deadline };
     }
     function countdown(node, head) {
         const content = make('div', 'desk-countdown');
@@ -577,8 +578,22 @@
         ['迪拜', 'Asia/Dubai'], ['新德里', 'Asia/Kolkata'], ['伦敦', 'Europe/London'],
         ['巴黎', 'Europe/Paris'], ['柏林', 'Europe/Berlin'], ['莫斯科', 'Europe/Moscow'],
         ['纽约', 'America/New_York'], ['洛杉矶', 'America/Los_Angeles'], ['芝加哥', 'America/Chicago'],
-        ['温哥华', 'America/Vancouver'], ['UTC', 'UTC']
+        ['温哥华', 'America/Vancouver'], ['多伦多', 'America/Toronto'],
+        ['台北', 'Asia/Taipei'], ['曼谷', 'Asia/Bangkok'], ['雅加达', 'Asia/Jakarta'], ['加德满都', 'Asia/Kathmandu'],
+        ['奥克兰', 'Pacific/Auckland'], ['圣保罗', 'America/Sao_Paulo'], ['开普敦', 'Africa/Johannesburg'], ['UTC', 'UTC']
     ];
+    // 直接比较两个地点的日历和表盘，包含夏令时及非整点时区。
+    function zoneTime(format, now) {
+        const p = Object.fromEntries(format.formatToParts(now).map(part => [part.type, part.value]));
+        const dayOffset = (Date.UTC(+p.year, +p.month - 1, +p.day) - civilDate(now)) / day;
+        const minutes = dayOffset * 1440 + (+p.hour - now.getHours()) * 60 + (+p.minute - now.getMinutes());
+        const hours = Math.floor(Math.abs(minutes) / 60);
+        const rest = Math.abs(minutes) % 60;
+        const delta = minutes === 0 ? '同本地' : (minutes < 0 ? '−' : '+') + hours +
+            (rest ? ':' + String(rest).padStart(2, '0') : 'h');
+        const date = ['前天', '昨天', '', '明天', '后天'][dayOffset + 2];
+        return { text: p.hour + ':' + p.minute, daylight: +p.hour >= 6 && +p.hour < 18, hint: [date, delta].filter(Boolean).join(' · ') };
+    }
     function world(node) {
         const rows = [0, 1].map(i => {
             const row = make('div', 'desk-zone');
@@ -587,23 +602,27 @@
             for (const [name, zone] of zones) select.add(new Option(name, zone));
             const label = make('strong', '');
             const icon = glyph('sun');
-            row.append(icon, select, label);
+            const info = make('div', 'desk-zone-info');
+            const hint = make('small', '');
+            info.append(select, hint);
+            row.append(icon, info, label);
             node.append(row);
             select.addEventListener('change', () => {
                 save('world', rows.map(r => r.select.value));
                 reload();
             });
-            return { icon, select, label };
+            return { icon, select, label, hint };
         });
         function refresh() {
             const now = new Date();
-            for (const { icon, label, format } of rows) {
-                const value = format.format(now);
-                if (value !== label.textContent) {
-                    label.textContent = value;
-                    const hour = Number(value.slice(0, 2));
-                    icon.className = hour >= 6 && hour < 18 ? 'ri-sun-line' : 'ri-moon-line';
+            for (const { icon, label, format, hint } of rows) {
+                const value = zoneTime(format, now);
+                if (label.textContent !== value.text) label.textContent = value.text;
+                if (hint.textContent !== value.hint) {
+                    hint.textContent = value.hint;
+                    hint.title = '与设备当前时间对比 · ' + value.hint;
                 }
+                icon.className = value.daylight ? 'ri-sun-line' : 'ri-moon-line';
             }
         }
         function reload() {
@@ -611,7 +630,10 @@
             rows.forEach((row, i) => {
                 const timeZone = zones.find(z => z[1] === saved?.[i])?.[1] || (i ? 'America/New_York' : 'Asia/Shanghai');
                 row.select.value = timeZone;
-                row.format = new Intl.DateTimeFormat('zh-CN', { timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+                row.format = new Intl.DateTimeFormat('en-GB', {
+                    timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+                    year: 'numeric', month: '2-digit', day: '2-digit'
+                });
             });
             refresh();
         }
@@ -687,7 +709,8 @@
 
     const factories = { calendar, tasks, notes, focus, countdown, world, progress, network, tools };
     const mounted = new Map();
-    let tick;
+    const minuteKeys = ['calendar', 'countdown', 'world', 'progress', 'network'];
+    let minuteTick, secondTick;
     function mount(key, host) {
         const [title, icon] = catalog[key];
         const node = make('section', 'desk-tool');
@@ -708,19 +731,41 @@
     function refresh() {
         for (const entry of mounted.values()) entry.refresh?.();
     }
+    function paused() {
+        return document.hidden || document.body.classList.contains('navigation-open');
+    }
+    function scheduleMinute() {
+        clearTimeout(minuteTick);
+        if (paused() || !minuteKeys.some(key => mounted.has(key))) return;
+        minuteTick = setTimeout(() => {
+            if (paused()) return;
+            for (const key of minuteKeys) mounted.get(key)?.refresh();
+            scheduleMinute();
+        }, 60000 - Date.now() % 60000 + 8);
+    }
+    function scheduleSecond() {
+        clearTimeout(secondTick);
+        const until = mounted.get('focus')?.deadline();
+        if (paused() || !until) return;
+        const left = until - Date.now();
+        secondTick = setTimeout(() => {
+            if (paused()) return;
+            mounted.get('focus')?.refresh();
+            scheduleSecond();
+        }, left > 0 ? (left - 1) % 1000 + 1 : 0);
+    }
     function schedule() {
-        clearTimeout(tick);
-        if (!mounted.size || document.hidden || document.body.classList.contains('navigation-open')) return;
-        const fast = mounted.has('focus') && timer(read('focus')).until;
-        tick = setTimeout(() => {
-            if (fast) mounted.get('focus')?.refresh();
-            if (!fast || Date.now() % 10000 < 1100) refresh();
-            schedule();
-        }, fast ? 1000 : 10000);
+        scheduleMinute();
+        scheduleSecond();
     }
     if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); schedule(); });
-        global.addEventListener('navigation-config-applied', refresh);
+        function resume() {
+            if (!paused()) refresh();
+            schedule();
+        }
+        document.addEventListener('visibilitychange', resume);
+        global.addEventListener('pageshow', resume);
+        global.addEventListener('navigation-config-applied', resume);
         global.addEventListener('storage', event => {
             if (event.key?.startsWith(prefix)) {
                 const key = event.key.slice(prefix.length);
@@ -732,5 +777,5 @@
         });
 
     }
-    global.DeskWidgets = { catalog, mount, unmount, refresh, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary };
+    global.DeskWidgets = { catalog, mount, unmount, refresh, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary, zoneTime };
 })(typeof window !== 'undefined' ? window : globalThis);
