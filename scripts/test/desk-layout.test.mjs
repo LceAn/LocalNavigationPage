@@ -346,3 +346,21 @@ test('九种材质可随布局保存，统一外观只更新可见卡片的底�
     }
     assert.ok(!layout.normalize({ looks: { date: { strength: 'url(...)' } } }).looks.date.strength);
 });
+
+test('收藏可原位改名与更新，防止重复名称、递归嵌套和覆盖其他条目', () => {
+    let page = layout.normalize(layout.template('12x6', 'work'));
+    for (let i = 0; i < 4; i++) page = layout.reviseSaved(page, i, '  示例' + i, true);
+    assert.equal(page.saved[0].name, '示例0');
+    assert.equal(layout.reviseSaved(page, 4, '满额', true), null);
+    assert.equal(layout.reviseSaved(page, 1, '示例2', false), null);
+    assert.equal(layout.reviseSaved(page, 0, '  ', false), null);
+    const before = plain(page.saved);
+    page.gap = 'wide';
+    const renamed = layout.reviseSaved(page, 1, '阅读', false);
+    assert.equal(renamed.saved[1].layout.gap, 'normal');
+    const updated = layout.reviseSaved(renamed, 1, '阅读', true);
+    assert.equal(updated.saved[1].layout.gap, 'wide');
+    assert.ok(!('saved' in updated.saved[1].layout));
+    assert.deepEqual(plain(updated.saved[2]), before[2]);
+    assert.deepEqual(plain(page.saved), before);
+});

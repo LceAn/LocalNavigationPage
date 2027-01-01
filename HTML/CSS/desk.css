@@ -860,3 +860,21 @@ body.desk-dragging:not(.animations-off) .desk-ghost { transition: background-col
         backdrop-filter: none;
     }
 }
+
+.desk-save-row .desk-mini { width: 38px; height: 26px; flex: 0 0 38px; overflow: hidden; }
+.desk-save-row .widget-chip[aria-pressed="true"] small { color: inherit; }
+.desk-save-row .widget-chip[aria-expanded] { min-width: 34px; justify-content: center; }
+.desk-revise[hidden] { display: none !important; }
+.desk-revise .desk-rename {
+    border-radius: 10px;
+    padding: 7px;
+    border: 1px solid var(--glass-line);
+    background: var(--glass-card);
+    font-size: 13px;
+    color: var(--text-primary);
+    flex: 1;
+    min-width: 42px;
+    height: 35px;
+}
+.desk-revise .widget-chip { padding-inline: 8px; }
+.desk-save-row .desk-mini[class] { display: grid; }

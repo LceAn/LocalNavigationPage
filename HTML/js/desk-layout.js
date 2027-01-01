@@ -360,6 +360,16 @@
         return Math.round(value) || 0;
     }
 
+    function reviseSaved(page, index, newName, replace, mobile, showTitle) {
+        const name = typeof newName === 'string' && newName.trim().slice(0, 20);
+        if (!name || !Number.isInteger(index) || index < 0 || index > page.saved.length || index >= 4 ||
+            page.saved.some((item, i) => i !== index && item.name === name)) return null;
+        const saved = [...page.saved];
+        const layout = replace || !saved[index] ? normalize(page, mobile, showTitle, false) : saved[index].layout;
+        saved[index] = { name, layout };
+        return { ...page, saved };
+    }
+
     function matchSurfaces(page, from, keys) {
         const next = { ...page.looks };
         if (!Object.hasOwn(next, from)) return next;
@@ -381,5 +391,5 @@
         return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
     }
 
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved };
 })(typeof window !== 'undefined' ? window : globalThis);

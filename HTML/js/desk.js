@@ -624,41 +624,86 @@
         commit({ ...value, looks: page.looks, gap: page.gap, clockSize: page.clockSize, saved: page.saved });
         if (editing()) global.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
     }
+    function miniature(layout) {
+        const { cols, rows } = L.dimensions(layout.grid);
+        const keys = visible(layout);
+        const drawing = element('span', 'desk-mini');
+        drawing.setAttribute('aria-hidden', 'true');
+        drawing.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        const height = Math.max(rows, ...keys.map(k => layout.rects[k].y + layout.rects[k].h));
+        drawing.style.gridTemplateRows = `repeat(${height}, minmax(0,1fr))`;
+        if (height >= 15) drawing.style.rowGap = '0px';
+        for (const key of keys) {
+            const block = element('b', 'desk-mini-' + key);
+            place(block, layout.rects[key]);
+            drawing.append(block);
+        }
+        return drawing;
+    }
     function templates(host) {
         const cards = chips(host, '桌面模板', [
             ['home', '轻盈'], ['work', '专注'], ['today', '日程'], ['overview', '服务']
         ], L.templateName(page, titleShown()), changePreset, 'desk-templates');
         for (const card of cards.children) {
-            const template = L.template(page.grid, card.dataset.value);
-            const { cols } = L.dimensions(page.grid);
-            const drawing = element('span', 'desk-mini');
-            drawing.setAttribute('aria-hidden', 'true');
-            drawing.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-            drawing.style.gridTemplateRows = `repeat(${rowsOf(template.rects, [...L.builtins, ...template.extras])}, 1fr)`;
-            for (const key of ['clock', 'date', 'weather', 'search', 'grid', ...template.extras]) {
-                const block = element('b', 'desk-mini-' + key);
-                place(block, template.rects[key]);
-                drawing.append(block);
-            }
-            card.prepend(drawing);
+            card.prepend(miniature(L.template(page.grid, card.dataset.value, titleShown())));
         }
+    }
+    function useLayout(index) {
+        const entry = page.saved[index];
+        if (!entry) return false;
+        return commit({ ...entry.layout, enabled: true, saved: page.saved, clockSize: page.clockSize });
     }
     function savedLayouts(host) {
         const box = element('div', 'desk-saved');
         box.append(element('span', 'widget-editor-label', '我的布局 · ' + page.saved.length + '/4'));
-        for (const entry of page.saved) {
+        const snapshot = L.normalize(page, narrow.matches, titleShown(), false);
+        for (const [index, entry] of page.saved.entries()) {
             const row = element('div', 'desk-save-row');
-            const restore = button('widget-chip', '应用布局 ' + entry.name, 'layout-grid', () => {
-                commit({ ...entry.layout, enabled: true, saved: page.saved, clockSize: page.clockSize });
-            }, entry.name);
+            const restore = button('widget-chip', '应用布局 ' + entry.name, '', () => useLayout(index), entry.name);
+            const same = JSON.stringify(snapshot) === JSON.stringify(entry.layout);
+            restore.setAttribute('aria-pressed', String(same));
+            restore.prepend(miniature(entry.layout));
             restore.append(element('small', '', entry.layout.grid.replace('x', ' × ')));
-            const remove = button('widget-chip', '移除布局 ' + entry.name, 'close', () => {
-                if (commit({ ...page, saved: page.saved.filter(item => item !== entry) })) {
-                    global.showMessage?.('已移除布局，可撤销');
+            const actions = element('form', 'desk-save-row desk-revise');
+            actions.hidden = true;
+            const more = button('widget-chip', '管理布局 ' + entry.name, 'more', () => {
+                actions.hidden = !actions.hidden;
+                more.setAttribute('aria-expanded', String(!actions.hidden));
+                if (!actions.hidden) {
+                    field.focus();
+                    field.select();
                 }
             });
-            row.append(restore, remove);
-            box.append(row);
+            more.setAttribute('aria-expanded', 'false');
+            const field = element('input', 'desk-rename');
+            field.setAttribute('aria-label', '新名称 ' + entry.name);
+            field.maxLength = 20;
+            field.value = entry.name;
+            const rename = button('widget-chip', '重命名布局 ' + entry.name, '', null, '改名');
+            rename.type = 'submit';
+            function revise(replace) {
+                const next = L.reviseSaved(page, index, field.value, replace, narrow.matches, titleShown());
+                if (!next) {
+                    field.focus();
+                    return global.showMessage?.('请填写未使用的布局名称');
+                }
+                if (replace && !global.confirm('用当前桌面更新「' + entry.name + '」？')) return;
+                if (commit(next)) {
+                    global.showMessage?.(replace ? '已更新布局' : '已重命名');
+                    actions.hidden = true;
+                    more.setAttribute('aria-expanded', 'false');
+                }
+            }
+            actions.addEventListener('submit', e => { e.preventDefault(); revise(false); });
+            const update = button('widget-chip', '用当前桌面更新布局 ' + entry.name, 'save', () => revise(true), '更新');
+            update.disabled = same;
+            const remove = button('widget-chip', '移除布局 ' + entry.name, 'delete-bin', () => {
+                if (!global.confirm('移除收藏的布局「' + entry.name + '」？当前桌面和个人内容将保留。')) return;
+                if (commit({ ...page, saved: page.saved.filter(item => item !== entry) })) global.showMessage?.('已移除收藏');
+            });
+            row.append(restore, more);
+            actions.append(field, rename, update, remove);
+            box.append(row, actions);
         }
         if (page.saved.length < 4) {
             const form = element('form', 'desk-save-row');
@@ -678,8 +723,8 @@
                     name.focus();
                     return;
                 }
-                const layout = L.normalize(page, narrow.matches, titleShown(), false);
-                if (commit({ ...page, saved: [...page.saved, { name: label, layout }] })) {
+                const next = L.reviseSaved(page, page.saved.length, label, true, narrow.matches, titleShown());
+                if (next && commit(next)) {
                     global.showMessage?.('已保存当前布局');
                 }
             });
