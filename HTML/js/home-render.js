@@ -266,6 +266,7 @@ function createNavCategorySection(category, items, options) {
 }
 
 function renderLinksByCategory(allLinks) {
+    window.refreshOpenLauncher?.();
     const container = document.getElementById('link-container');
     if (!container) return;
     closeRoutePopover(false);

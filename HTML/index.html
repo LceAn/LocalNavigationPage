@@ -138,10 +138,10 @@
         <div class="launcher-panel">
             <div class="launcher-input-wrap">
                 <i class="ri-search-line launcher-input-icon" aria-hidden="true"></i>
-                <input type="text" id="launcher-input" class="launcher-input" placeholder="搜索链接（名称 / URL / 分组 / 标签）…" autocomplete="off" aria-label="搜索链接">
+                <input type="text" id="launcher-input" class="launcher-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="launcher-results" placeholder="搜索链接（名称 / URL / 分组 / 标签）…" autocomplete="off" aria-label="搜索链接">
                 <kbd class="launcher-hint">Esc</kbd>
             </div>
-            <ul id="launcher-results" class="launcher-results" role="listbox"></ul>
+            <ul id="launcher-results" class="launcher-results" role="listbox" aria-label="启动器结果"></ul>
             <div class="launcher-hint">
                 <span><kbd>↑↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span><span><kbd>/g 词</kbd> 指定引擎</span>
             </div>

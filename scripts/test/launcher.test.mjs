@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+const src = readFileSync(new URL('../../HTML/js/launcher.js', import.meta.url), 'utf8');
+
+function fixture(search = '') {
+    const frames = new Set(), timers = new Set(), events = {};
+    let hidden = true;
+    function node() {
+        return {
+            hidden, classList: { add() {}, remove() {} },
+            value: '', setAttribute(k, val) { this[k] = val; }, removeAttribute(k) { delete this[k]; },
+            focus() { env.document.activeElement = this; }, contains(el) { return el === input; },
+            addEventListener(type, handler) { events[type] = handler; },
+            querySelectorAll() { return []; }, querySelector() { return null; }
+        };
+    }
+    const overlay = node(), input = node(), results = node(), prior = node();
+    const dom = { launcher: overlay, 'launcher-input': input, 'launcher-results': results };
+    const links = [{ name: '文件', ID: 1 }, { name: '工作台', ID: 2 }];
+    const env = {
+        document: { getElementById: id => dom[id], activeElement: prior },
+        requestAnimationFrame(fn) { frames.add(fn); return fn; },
+        cancelAnimationFrame(fn) { frames.delete(fn); },
+        setTimeout(fn) { timers.add(fn); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
+        getNavigationItems: () => links, getRecentLinks: () => ({}),
+        getPreferredUrlInfo: () => ({ address: 'https://example.org' }),
+        getNavigationItemKind: l => l.kind || 'site', getUrlChoiceMeta: () => ({ type: 'remote' }),
+        escapeHTML: String, URLSearchParams, location: { search }
+    };
+    env.window = env;
+    vm.runInNewContext(src, env);
+    return { env, overlay, input, results, links, prior, events,
+        flush() { for (const group of [frames, timers]) { group.forEach(fn => fn()); group.clear(); } } };
+}
+
+test('启动器按名称精确和前缀匹配优先，支持全角、多词、设备与模型字段，跳过停用项', () => {
+    const { env } = fixture();
+    const input = [
+        { ID: 1, name: '云盘', device: 'NAS', model: 'Alpha' },
+        { ID: 2, name: 'NAS 服务' }, { ID: 3, name: 'NAS' },
+        { ID: 4, name: 'NAS', enabled: false }
+    ];
+    const ids = term => Array.from(env.rankLauncherLinks(term, input, { 1: 10, 2: 5 }), l => l.ID);
+    assert.deepEqual(ids('Ｎａｓ'), [3, 2, 1]);
+    assert.deepEqual(ids('NAS  ALPHA'), [1]);
+    assert.deepEqual(ids(''), [1, 2, 3]);
+    assert.deepEqual(ids('missing'), []);
+    assert.equal(input[0].ID, 1);
+});
+
+test('地址栏预填保留到首帧之后，异步加载的链接会补上候选', () => {
+    const t = fixture('?q=' + encodeURIComponent('项目'));
+    t.flush();
+    assert.equal(t.input.value, '项目');
+    assert.match(t.results.innerHTML, /没有匹配/);
+    t.links.push({ name: '项目组', ID: 3 });
+    t.env.refreshOpenLauncher();
+    assert.match(t.results.innerHTML, /项目组/);
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-0');
+});
+
+test('中文选词时不触发回车，关闭后归还焦点，快速重开不会被上次的超时隐藏', () => {
+    const t = fixture();
+    t.env.openLauncher();
+    t.flush();
+    assert.equal(t.env.document.activeElement, t.input);
+    t.events.keydown({ key: 'Enter', isComposing: true });
+    t.events.keydown({ key: 'Enter', keyCode: 229 });
+    t.env.closeLauncher();
+    assert.equal(t.env.document.activeElement, t.prior);
+    t.env.openLauncher('工作');
+    t.flush();
+    assert.equal(t.overlay.hidden, false);
+    assert.equal(t.input.value, '工作');
+    t.env.closeLauncher();
+    t.flush();
+    assert.equal(t.overlay.hidden, true);
+});
