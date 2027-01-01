@@ -304,3 +304,48 @@ test('计时在另一页启动时收起编辑器，写入失败时保留自定�
     assert.ok(select.disabled);
     assert.equal(select.value, '21');
 });
+
+test('月历在倒数日挂载后可以选日，点击只更新草稿，确认才落盘并标记', () => {
+    const page = fixture();
+    const calendar = page.mount('calendar');
+    const days = () => calendar.findAll(el => el.className === 'desk-day' && el.tag === 'button');
+    assert.equal(days().length, 0);
+    const countdown = page.mount('countdown');
+    assert.ok(days().length >= 28);
+    assert.equal(days().filter(el => el.tabIndex === 0).length, 1);
+    countdown.get('事件名称').value = '出游';
+    days()[4].fire('click');
+    assert.equal(page.data.size, 0);
+    const iso = countdown.get('目标日期').value;
+    assert.ok(iso.endsWith('-05'));
+    countdown.querySelectorAll('form')[0].fire('submit');
+    const saved = { name: '出游', date: iso };
+    assert.deepEqual(JSON.parse(page.data.get('lnp:desk:countdown')), saved);
+    assert.equal(days()[4].dataset.event, 'true');
+    days()[8].fire('click');
+    countdown.get('取消修改倒数日').fire('click');
+    assert.equal(countdown.get('目标日期').value, iso);
+    assert.equal(countdown.querySelectorAll('form')[0].hidden, true);
+    page.host.DeskWidgets.unmount('countdown');
+    assert.equal(days().length, 0);
+    assert.equal(calendar.findAll(el => el.dataset.event === 'true').length, 1);
+});
+
+test('跨月定位、闰日和更新冲突不会覆盖另一个窗口的倒数日', () => {
+    const page = fixture();
+    page.storage('countdown', { date: '2032-02-29', name: '周日' });
+    const countdown = page.mount('countdown');
+    const calendar = page.mount('calendar');
+    calendar.get('查看倒数日所在月份').fire('click');
+    assert.equal(calendar.get('2032-02-29 周日 · 填入倒数日').tabIndex, 0);
+    calendar.get('2032-02-16 填入倒数日').fire('click');
+    page.storage('countdown', { date: '2032-03-05', name: '外出' });
+    assert.equal(calendar.findAll(el => el.dataset.event === 'true').length, 0);
+    const again = page.mount('countdown');
+    again.querySelectorAll('form')[0].fire('submit');
+    assert.equal(page.confirmations(), 1);
+    assert.equal(again.get('目标日期').value, '2032-02-16');
+    again.get('取消修改倒数日').fire('click');
+    assert.equal(again.get('目标日期').value, '2032-03-05');
+    assert.equal(countdown.get('事件名称').value, '周日');
+});

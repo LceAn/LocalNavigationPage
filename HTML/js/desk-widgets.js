@@ -120,9 +120,17 @@
     function calendar(node, head) {
         const nav = make('div', 'desk-cal-nav');
         const today = action('回到本月', null, () => { offset = 0; render(); });
+        const jump = action('查看倒数日所在月份', 'calendar-event', () => {
+            const iso = read('countdown')?.date;
+            if (daysUntil(iso) == null) return;
+            const now = new Date();
+            offset = (Number(iso.slice(0, 4)) - now.getFullYear()) * 12 + Number(iso.slice(5, 7)) - 1 - now.getMonth();
+            render();
+        });
         let offset = 0;
-        nav.append(action('上个月', 'arrow-left-s', () => { offset--; render(); }), today,
-            action('下个月', 'arrow-right-s', () => { offset++; render(); }));
+        const prev = action('上个月', 'arrow-left-s', () => { offset--; render(); });
+        const next = action('下个月', 'arrow-right-s', () => { offset++; render(); });
+        nav.append(prev, today, jump, next);
         const grid = make('div', 'desk-month');
         head.replaceChildren(nav);
         node.append(grid);
@@ -130,18 +138,52 @@
         function render() {
             const now = new Date();
             const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-            today.textContent = month.getFullYear() + ' 年 ' + (month.getMonth() + 1) + ' 月';
+            const year = month.getFullYear();
+            const index = month.getMonth();
+            prev.disabled = year <= 100 && index === 0;
+            next.disabled = year >= 9999 && index === 11;
+            const prefix = String(year).padStart(4, '0') + '-' + String(index + 1).padStart(2, '0') + '-';
+            const entry = read('countdown');
+            const target = daysUntil(entry?.date) !== null && Number(entry.date.slice(0, 4)) >= 100 ? entry.date : '';
+            jump.hidden = !target;
+            jump.title = target ? '定位到 ' + target : '查看倒数日所在月份';
+            today.textContent = year + ' 年 ' + (index + 1) + ' 月';
             const cells = Array.from('一二三四五六日', label => make('span', 'desk-weekday', label));
-            monthCells(month.getFullYear(), month.getMonth()).forEach(date => {
-                const cell = make('span', 'desk-day', date || '');
+            const linked = mounted.get('countdown');
+            const cursor = target.startsWith(prefix) ? Number(target.slice(8)) : !offset ? now.getDate() : 1;
+            const buttons = [];
+            monthCells(year, index).forEach(date => {
+                const iso = date && prefix + String(date).padStart(2, '0');
+                const cell = make(date && linked ? 'button' : 'span', 'desk-day', date || '');
                 if (date && !offset && date === now.getDate()) cell.setAttribute('aria-current', 'date');
+                if (date && iso === target) {
+                    cell.dataset.event = 'true';
+                    cell.title = entry.name || '倒数日';
+                }
+                if (date && linked) {
+                    cell.type = 'button';
+                    cell.tabIndex = date === cursor ? 0 : -1;
+                    cell.title = (cell.title ? cell.title + ' · ' : '') + '填入倒数日';
+                    cell.setAttribute('aria-label', iso + ' ' + cell.title);
+                    cell.addEventListener('click', () => linked.pick(iso));
+                    cell.addEventListener('keydown', e => {
+                        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 7, ArrowUp: -7 }[e.key];
+                        if (!step) return;
+                        e.preventDefault();
+                        const dest = buttons[date - 1 + step];
+                        if (!dest) return;
+                        buttons.forEach(button => { button.tabIndex = button === dest ? 0 : -1; });
+                        dest.focus();
+                    });
+                    buttons.push(cell);
+                }
                 cells.push(cell);
             });
             grid.replaceChildren(...cells);
             printed = civilDate(now);
         }
         render();
-        return { refresh() { if (printed !== civilDate(new Date())) render(); } };
+        return { reload: render, refresh() { if (printed !== civilDate(new Date())) render(); } };
     }
     function tasks(node, head) {
         const count = action('只看未完成', null, () => { onlyPending = !onlyPending; render(); });
@@ -466,22 +508,32 @@
         label.maxLength = 42;
         const date = input('目标日期', 'date');
         const form = make('form', 'desk-date-form');
-        const edit = action('修改倒数日', 'edit', () => { render(true); label.focus(); });
+        const edit = action('修改倒数日', 'edit', () => { render(true); remember(); label.focus(); });
+        const cancel = action('取消修改倒数日', 'close', () => {
+            eventDraft = null;
+            render();
+            (edit.hidden ? label : edit).focus();
+        });
         const done = action('保存倒数日', 'check', () => {});
         done.type = 'submit';
         date.required = true;
         form.append(label, date, done);
-        form.addEventListener('input', () => { eventDraft = { name: label.value, date: date.value }; });
-        head.append(edit);
+        head.append(edit, cancel);
         node.append(form, content);
-        let last;
+        let last, original;
+        function remember() {
+            eventDraft = { name: label.value, date: date.value, original };
+            cancel.hidden = false;
+        }
         function render(editing = false) {
             const value = read('countdown');
             const days = daysUntil(value?.date);
             const modify = editing || days == null;
+            original = JSON.stringify(value);
             last = civilDate(new Date());
             form.hidden = !modify;
             content.hidden = edit.hidden = modify;
+            cancel.hidden = !editing;
             label.value = typeof value?.name === 'string' ? value.name : '';
             date.value = days == null ? '' : value.date;
             if (modify) return;
@@ -490,19 +542,33 @@
             content.title = value.date;
             content.dataset.date = value.date.replaceAll('-', ' / ');
         }
+        function pick(iso) {
+            if (form.hidden) render(true);
+            date.value = iso;
+            remember();
+            node.scrollIntoView?.({ block: 'nearest' });
+            label.focus();
+        }
+        form.addEventListener('input', remember);
         form.addEventListener('submit', event => {
             event.preventDefault();
-            if (daysUntil(date.value) != null && save('countdown', { name: label.value.trim(), date: date.value })) {
+            if (daysUntil(date.value) == null) return;
+            if (original !== JSON.stringify(read('countdown')) &&
+                !global.confirm('其他标签页已修改倒数日。要覆盖它吗？取消将保留这份草稿。')) return;
+            if (save('countdown', { name: label.value.trim(), date: date.value })) {
                 eventDraft = null;
                 render();
+                mounted.get('calendar')?.reload();
+                edit.focus();
             }
         });
         render(Boolean(eventDraft));
         if (eventDraft) {
             label.value = eventDraft.name;
             date.value = eventDraft.date;
+            original = eventDraft.original;
         }
-        return { reload() { if (form.hidden) render(); }, refresh() { if (form.hidden && last !== civilDate(new Date())) render(); } };
+        return { pick, reload() { if (!eventDraft) render(); }, refresh() { if (form.hidden && last !== civilDate(new Date())) render(); } };
     }
 
     const zones = [
@@ -631,11 +697,12 @@
         node.append(head);
         host.append(node);
         mounted.set(key, factories[key](node, head));
+        if (key === 'countdown') mounted.get('calendar')?.reload();
         schedule();
         return node;
     }
     function unmount(key) {
-        mounted.delete(key);
+        if (mounted.delete(key) && key === 'countdown') mounted.get('calendar')?.reload();
         schedule();
     }
     function refresh() {
@@ -659,6 +726,7 @@
                 const key = event.key.slice(prefix.length);
                 if (noteKeys.includes(key) && key !== noteKeys[noteIndex]) return;
                 mounted.get(noteKeys.includes(key) ? 'notes' : key)?.reload?.();
+                if (key === 'countdown') mounted.get('calendar')?.reload();
                 schedule();
             }
         });

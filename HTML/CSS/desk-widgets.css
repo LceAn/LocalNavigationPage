@@ -563,3 +563,32 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
 .desk-tool [hidden] { display: none !important; }
 .desk-timer-row .desk-remaining[data-long="true"] { font-size: clamp(20px, min(13cqw, 23cqh), 71px); }
 [data-detail="true"] .desk-timer-row .desk-remaining[data-long="true"] { font-size: calc(var(--ring) * .213); }
+
+.desk-cal-nav { gap: 2px; }
+.desk-cal-nav .desk-action:nth-child(3) { color: var(--tone-active); }
+.desk-month .desk-day { position: relative; }
+.desk-month button.desk-day {
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+}
+.desk-month button.desk-day:not([aria-current]):hover { background: var(--glass-line); }
+.desk-month .desk-day[data-event]::after {
+    content: "";
+    position: absolute;
+    inset: auto auto 0 50%;
+    transform: translateX(-50%);
+    background: var(--tone-active);
+    width: 6px;
+    height: 3px;
+    border-radius: 4px;
+}
+.desk-month .desk-day[aria-current][data-event]::after { background: #fff; }
+@container desk (max-width: 210px) {
+    .desk-cal-nav .desk-action { min-width: 24px; padding-inline: 2px; }
+    .desk-cal-nav .desk-action:nth-child(2) { font-size: 11px; }
+}
