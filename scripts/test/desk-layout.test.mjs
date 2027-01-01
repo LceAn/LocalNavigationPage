@@ -395,3 +395,21 @@ test('导入布局拒绝其他配置、空数据、破损几何和未来版本�
     delete file.layout.rects.countdown.x;
     assert.equal(layout.unpack(file), null);
 });
+
+test('桌面总览按位置排序并折叠空白行，仍能定位远端和固定的组件', () => {
+    const page = layout.normalize({ enabled: true, extras: ['notes'], pinned: ['notes'] });
+    page.rects.notes = { x: 0, y: 120, w: 4, h: 8 };
+    const entries = layout.overview(page, ['notes', 'clock', 'clock', 'invalid', 'grid']);
+    assert.deepEqual(plain(entries.map(it => it.key)), ['clock', 'grid', 'notes']);
+    assert.equal(entries[2].actual.y, 120);
+    assert.equal(entries[2].map.y, 2);
+    for (const name of samples) for (const grid of layout.grids) {
+        const source = layout.template(grid, name);
+        const items = layout.overview(source, shown(source, false));
+        for (const [i, item] of items.entries()) {
+            assert.ok(item.map.h > 0 && item.map.y >= 0);
+            assert.ok(items.slice(0, i).every(prior => !layout.intersects(prior.map, item.map)));
+        }
+    }
+    assert.equal(layout.overview(page, []).length, 0);
+});

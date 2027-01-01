@@ -390,6 +390,19 @@
         return { ...page, saved };
     }
 
+    // 总览中只在有组件的边界处换行。导入带有大段空白的桌面也能轻松找到最下面的卡片。
+    function overview(page, visible) {
+        const keys = [...new Set(visible)].filter(k => builtins.includes(k) || page.extras.includes(k));
+        const rects = arrange(page, keys);
+        const levels = [...new Set(keys.flatMap(k => [rects[k].y, rects[k].y + rects[k].h]))].sort((a,b) => a - b);
+        const used = levels.filter(y => keys.some(k => rects[k].y <= y && rects[k].y + rects[k].h > y));
+        return keys.sort((a,b) => rects[a].y - rects[b].y || rects[a].x - rects[b].x).map(key => {
+            const { x, y, w, h } = rects[key];
+            const height = used.filter(row => row >= y && row < y + h).length;
+            return { key, actual: rects[key], map: box(x, used.indexOf(y), w, height) };
+        });
+    }
+
     function matchSurfaces(page, from, keys) {
         const next = { ...page.looks };
         if (!Object.hasOwn(next, from)) return next;
@@ -411,5 +424,5 @@
         return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
     }
 
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved, pack, unpack };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved, pack, unpack, overview };
 })(typeof window !== 'undefined' ? window : globalThis);

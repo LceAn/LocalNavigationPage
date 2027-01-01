@@ -624,6 +624,41 @@
         commit({ ...value, looks: page.looks, gap: page.gap, clockSize: page.clockSize, saved: page.saved });
         if (editing()) global.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
     }
+    function navigator(host, tidy) {
+        const links = L.overview(page, visible());
+        const tools = element('div', 'desk-map-actions');
+        const map = element('div', 'desk-map');
+        map.hidden = true;
+        map.setAttribute('role', 'group');
+        map.setAttribute('aria-label', '点击组件调整');
+        map.style.gridTemplateColumns = `repeat(${L.dimensions(page.grid).cols},minmax(0,1fr))`;
+        const open = button('desk-secondary', '组件总览', 'layout-masonry', () => {
+            map.hidden = !map.hidden;
+            open.setAttribute('aria-expanded', String(!map.hidden));
+            if (!map.hidden) map.scrollIntoView({ block: 'nearest' });
+        }, '组件总览 · ' + links.length);
+        open.setAttribute('aria-expanded', 'false');
+        open.disabled = tidy.disabled = !links.length;
+        for (const { key, actual, map: rect } of links) {
+            const label = keyName(key);
+            const dims = actual.w + ' × ' + actual.h;
+            const locked = page.pinned.includes(key);
+            const hint = '定位' + label + '，' + dims + (locked ? '，已固定' : '');
+            const tile = button('desk-map-tile', hint, '', () => {
+                choosePanel(key);
+                if (editing()) requestAnimationFrame(() => {
+                    frames.get(key)?.querySelector('.desk-grab')?.focus({ preventScroll: true });
+                });
+            }, label);
+            if (locked) tile.classList.add('is-pinned');
+            tile.dataset.module = key;
+            place(tile, rect);
+            map.append(tile);
+        }
+        tools.append(tidy, open);
+        host.append(tools, map);
+    }
+
     function miniature(layout) {
         const { cols, rows } = L.dimensions(layout.grid);
         const keys = visible(layout);
@@ -880,7 +915,7 @@
                     }
                 }, '整理空位');
                 tidy.title = '向上收拢组件，保留尺寸';
-                host.append(tidy);
+                navigator(host, tidy);
                 templates(host);
                 host.append(element('p', 'widget-tip', '模板会重新布局并解除固定。切换网格时按新规格排列，宽窄屏分别保存。'));
                 host.append(button('desk-secondary', '添加小组件', 'add', () => choosePanel('library'), '添加小组件'));
@@ -970,8 +1005,14 @@
             const name = active?.getAttribute('aria-label');
             const group = active?.closest('[role="group"]')?.getAttribute('aria-label');
             const draft = host.querySelector('.desk-save-input')?.value;
+            const mapOpen = host.querySelector('.desk-map')?.hidden === false;
             inspector(host, host.dataset.kind);
             const field = host.querySelector('.desk-save-input');
+            const map = host.querySelector('.desk-map');
+            if (mapOpen && map) {
+                map.hidden = false;
+                host.querySelector('.desk-map-actions [aria-expanded]')?.setAttribute('aria-expanded', 'true');
+            }
             if (field && draft && name !== '保存当前布局' && !page.saved.some(entry => entry.name === draft.trim())) field.value = draft;
             if (name) {
                 const nodes = Array.from(host.querySelectorAll('button,input'));
