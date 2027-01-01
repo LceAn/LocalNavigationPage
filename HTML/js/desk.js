@@ -483,7 +483,7 @@
         const keys = visible();
         if (!keys.includes(key)) return;
         const rects = L.arrange(page, keys, key, rect);
-        if (page.pinned.includes(key) || (page.pinned.length && JSON.stringify(rects[key]) !== JSON.stringify(L.fit(key, rect, L.dimensions(page.grid).cols)))) {
+        if (!L.sameBox(rects[key], L.fit(key, rect, L.dimensions(page.grid).cols)) || page.pinned.includes(key)) {
             global.showMessage?.('这里有固定组件，请先解锁或换个位置');
             return;
         }
@@ -724,6 +724,31 @@
         box.append(row, reset);
         host.append(box);
     }
+    function precision(host, key, locked) {
+        const box = element('div', 'desk-measure');
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', keyName(key) + '微调');
+        const labels = [
+            ['x', '列', '向左移动', '向右移动'], ['y', '行', '向上移动', '向下移动'],
+            ['w', '宽', '缩窄', '加宽'], ['h', '高', '降低', '增高']
+        ];
+        const current = page.rects[key];
+        for (const [prop, name, less, more] of labels) {
+            const row = element('div', 'desk-step');
+            const buttonFor = amount => {
+                const rect = L.step(page, key, prop, amount);
+                const btn = button('desk-step-button', (amount < 0 ? less : more) + keyName(key) + '一格',
+                    amount < 0 ? 'subtract' : 'add', () => applyRect(key, rect));
+                btn.disabled = locked || L.sameBox(current, rect);
+                return btn;
+            };
+            const value = current[prop] + Number(prop === 'x' || prop === 'y');
+            row.append(buttonFor(-1), element('span', '', name + ' ' + value), buttonFor(1));
+            box.append(row);
+        }
+        host.append(box);
+    }
+
     function inspector(host, kind) {
         host.replaceChildren();
         if (kind === 'library') return library(host);
@@ -791,6 +816,7 @@
             const [w, h] = value.split('x').map(Number);
             applyRect(kind, { ...page.rects[kind], w, h });
         });
+        precision(host, kind, locked);
         const style = page.looks[kind];
         const patch = data => commit({ ...page, looks: { ...page.looks, [kind]: { ...style, ...data } } });
         if (tool) {

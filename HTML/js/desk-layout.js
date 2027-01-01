@@ -346,5 +346,13 @@
         if (resize) return fit(key, { ...start, w: Math.min(cols - start.x, start.w + dx), h: start.h + dy }, cols);
         return fit(key, { ...start, x: start.x + dx, y: Math.min(maxRow, start.y + dy) }, cols);
     }
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta };
+    function step(page, key, property, amount) {
+        const { cols } = dimensions(page.grid);
+        const rect = page.rects[key];
+        if (page.pinned?.includes(key) || !['x', 'y', 'w', 'h'].includes(property) || ![-1, 1].includes(amount)) return rect;
+        const x = property === 'x' || property === 'w';
+        return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
+    }
+
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox };
 })(typeof window !== 'undefined' ? window : globalThis);

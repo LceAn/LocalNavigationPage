@@ -734,3 +734,38 @@ body.home-editing .desk-item[data-pinned="true"] .desk-grab {
 }
 body.home-editing .desk-item[data-pinned="true"] .desk-resize { display: none; }
 .desk-pin[aria-pressed="true"] { background: var(--tone-fill); color: #fff; }
+
+.desk-measure {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(126px,100%), 1fr));
+    gap: 7px;
+    margin: 10px 0 6px;
+}
+.desk-step {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgb(var(--primary-rgb) / .055);
+    border-radius: 13px;
+    font: 580 12px/1.2 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--text-primary);
+}
+.desk-step-button {
+    display: grid;
+    place-items: center;
+    color: var(--tone-active);
+    border-radius: inherit;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    width: 36px;
+    height: 34px;
+    font-size: 16px;
+}
+.desk-step-button:enabled:hover { background: rgb(var(--primary-rgb) / .13); }
+.desk-step-button:disabled { opacity: .3; cursor: default; }
+@media (pointer: coarse) {
+    .desk-step-button { width: 40px; height: 42px; }
+}

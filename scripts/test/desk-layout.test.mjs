@@ -304,3 +304,18 @@ test('固定的布局可正常导入，切换规格后修复冲突并保留固�
         assert.deepEqual(plain(changed.pinned), ['search', 'tasks']);
     }
 });
+
+test('精调四个维度只改变一格，遇边界和固定状态时维持原值', () => {
+    const page = layout.normalize({ enabled: true });
+    for (const property of ['x', 'y', 'w', 'h']) {
+        const plus = layout.step(page, 'clock', property, 1);
+        assert.deepEqual(plain(plus), { ...page.rects.clock, [property]: page.rects.clock[property] + 1 });
+        const back = layout.step({ ...page, rects: { clock: plus } }, 'clock', property, -1);
+        assert.ok(layout.sameBox(back, page.rects.clock));
+    }
+    for (const [key, prop, sign] of [['clock', 'x', -1], ['clock', 'y', -1], ['grid', 'w', 1], ['grid', 'invalid', 1], ['weather', 'h', 99]]) {
+        assert.ok(layout.sameBox(layout.step(page, key, prop, sign), page.rects[key]));
+    }
+    const locked = { ...page, pinned: ['clock'] };
+    assert.ok(layout.sameBox(layout.step(locked, 'clock', 'w', 1), page.rects.clock));
+});
