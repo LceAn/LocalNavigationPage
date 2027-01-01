@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.101.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.102.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-477-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-517-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -248,6 +248,10 @@ Use the pencil on the icon grid, right-click a blank area, or go to **Settings �
 
 ### Freeform desktop and widgets
 
+Use **Ctrl/⌘ + K** to search across sites, devices and AI services. Type **>** to switch saved layouts, edit the home page or go straight to the network settings. The launcher keeps the item you selected when catalog results arrive.
+
+Pin a widget to reserve its position, nudge it one cell at a time, or use the overview to jump to any widget. You can transfer one layout by file or text. A preview shows how it will fit on the destination device. Your links, saved layout collection, notes, tasks and timer data stay outside the transfer.
+
 Right-click a blank area and choose **自由桌面**, or enable it under **Settings → Interface → Home widgets → Layout**. Drag the upper-left label to move a widget or the lower-right handle to resize it. Select the clock to preview 15 faces. You can also drag to change the clock size in the regular layout.
 
 Try the lightweight, focus, calendar or services preset, or save your own arrangements. Add a calendar, tasks, notes, a focus timer, a countdown, world clocks, time progress, route health or an AI toolbox. Grid layouts are separate for narrow and wide screens. Personal widget contents stay in this browser. See the [desktop guide in Chinese](docs/HOME-DESK.md).
@@ -350,7 +354,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 477 unit tests
+npm test               # 517 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

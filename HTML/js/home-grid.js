@@ -457,13 +457,12 @@
     global.renderHomeIconGrid = render;
     global.setHomeEditing = setEditing;
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            bind();
-            setTimeout(() => { render(); ensureToolbar(); }, 350);
-        });
-    } else {
+    function start() {
         bind();
-        setTimeout(() => { render(); ensureToolbar(); }, 350);
+        // 链接和目录各自完成时会再次渲染，不依赖网络必须在某个时间点前返回。
+        render();
+        ensureToolbar();
     }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+    else start();
 })(typeof window !== 'undefined' ? window : globalThis);

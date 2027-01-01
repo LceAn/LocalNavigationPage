@@ -3662,8 +3662,36 @@ body.minimal-mode .home-icon-grid,
 }
 .launcher-input { min-width: 0; }
 .launcher-item-name, .launcher-item-meta { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.launcher-results { overscroll-behavior: contain; padding: 8px; }
-.launcher-item { border-radius: 15px; min-height: 48px; }
+.launcher-results {
+    overscroll-behavior: contain;
+    min-height: 0;
+    max-height: min(57dvh, 532px);
+    padding: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--primary-rgb) / .25) transparent;
+}
+.launcher-item {
+    box-sizing: border-box;
+    border-radius: 14px;
+    min-height: 48px;
+    padding-block: 8px;
+    line-height: 1.35;
+    text-align: left;
+}
+.launcher-item-main { align-items: flex-start; gap: 2px; }
+.launcher-item-main :is(.launcher-item-name,.launcher-item-meta) { max-width: 100%; }
+.launcher-item .launcher-item-meta { color: var(--text-secondary); font-size: 12px; }
+.launcher-item .launcher-item-route { font: 600 11px/1.5 var(--font-sans); flex: none; }
+.launcher-item .route-resource { color: var(--tone-active); background: rgb(var(--primary-rgb) / .09); }
+.launcher-input-wrap, .launcher-footer { flex-shrink: 0; }
+body.liquid-home .launcher-overlay .launcher-panel {
+    background: color-mix(in srgb, var(--bg-secondary) 87%, transparent);
+    border-color: var(--glass-edge);
+    box-shadow: 0 26px 90px -32px rgb(5 19 52 / .42);
+}
+.launcher-overlay .launcher-footer { color: var(--text-secondary); }
+.launcher-action > .launcher-item-name { min-width: 0; }
+.launcher-action .launcher-action-meta { flex-shrink: 0; }
 .launcher-item.selected { background: rgb(var(--primary-rgb) / .13); }
 .launcher-action .launcher-item-icon { color: var(--tone-active); background: rgb(var(--primary-rgb) / .1); border-radius: 10px; font-size: 16px; }
 .launcher-action-meta { font-size: 12px; margin-inline-start: auto; color: var(--text-secondary); white-space: nowrap; }
@@ -3678,4 +3706,34 @@ body.minimal-mode .home-icon-grid,
 }
 @media (prefers-reduced-motion: reduce) {
     .launcher-overlay, .launcher-panel, .launcher-item { transition: none; }
+}
+
+#startup-failure:not([hidden]) {
+    position: fixed;
+    z-index: 100005;
+    inset: max(12px, env(safe-area-inset-top)) auto auto 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    gap: 12px;
+    font-size: 13px;
+    padding: 10px 12px 10px 16px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--glass-line);
+    border-radius: 16px;
+    box-shadow: var(--glass-shadow);
+}
+#startup-failure button {
+    cursor: pointer;
+    flex: none;
+    color: white;
+    font: inherit;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--tone-fill);
 }

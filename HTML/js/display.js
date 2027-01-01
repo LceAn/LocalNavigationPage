@@ -2,8 +2,6 @@
  * 时间格式(12/24h)、极简大时钟、天气获取与中文翻译、显示开关。
  * 依赖 links-data.js / storage.js 全局函数；showMessage 经 window 桥接。
  * main.js 的每秒 interval 会调用本模块的 updateTimeDisplay。 */
-function showMessage(msg, type) { window.showMessage?.(msg, type); }
-
 
 // ================================
 // 显示设置功能（时间、日期、天气）
@@ -219,7 +217,7 @@ function initDisplaySettings() {
             settings.showTime = this.checked;
             saveDisplaySettings(settings);
             updateTimeDisplay();
-            showMessage(this.checked ? '已显示时间' : '已隐藏时间');
+            window.showMessage?.(this.checked ? '已显示时间' : '已隐藏时间');
         });
     }
     
@@ -229,7 +227,7 @@ function initDisplaySettings() {
             settings.showDate = this.checked;
             saveDisplaySettings(settings);
             updateTimeDisplay();
-            showMessage(this.checked ? '已显示日期' : '已隐藏日期');
+            window.showMessage?.(this.checked ? '已显示日期' : '已隐藏日期');
         });
     }
     
@@ -239,7 +237,7 @@ function initDisplaySettings() {
             settings.showSeconds = this.checked;
             saveDisplaySettings(settings);
             updateTimeDisplay();
-            showMessage(this.checked ? '已显示秒数' : '已隐藏秒数');
+            window.showMessage?.(this.checked ? '已显示秒数' : '已隐藏秒数');
         });
     }
     
@@ -250,7 +248,7 @@ function initDisplaySettings() {
             saveDisplaySettings(settings);
             applyClockStyle(this.value);
             updateTimeDisplay(true);
-            showMessage('已更新时间样式');
+            window.showMessage?.('已更新时间样式');
         });
     }
 
@@ -260,7 +258,7 @@ function initDisplaySettings() {
             settings.clockLayout = this.value;
             saveDisplaySettings(settings);
             applyClockLayout(this.value);
-            showMessage('已更新时间布局');
+            window.showMessage?.('已更新时间布局');
         });
     }
 
@@ -270,7 +268,7 @@ function initDisplaySettings() {
             settings.use24Hour = this.checked;
             saveDisplaySettings(settings);
             updateTimeDisplay();
-            showMessage(this.checked ? '已使用 24 小时制' : '已使用 12 小时制');
+            window.showMessage?.(this.checked ? '已使用 24 小时制' : '已使用 12 小时制');
         });
     }
     
@@ -280,7 +278,7 @@ function initDisplaySettings() {
             settings.dateFormat = this.value;
             saveDisplaySettings(settings);
             updateTimeDisplay();
-            showMessage('已更新日期格式');
+            window.showMessage?.('已更新日期格式');
         });
     }
     
@@ -291,7 +289,7 @@ function initDisplaySettings() {
             saveDisplaySettings(settings);
             updateTimeDisplay();
             updateWeather();
-            showMessage(this.checked ? '已显示天气' : '已隐藏天气');
+            window.showMessage?.(this.checked ? '已显示天气' : '已隐藏天气');
         });
     }
     
@@ -301,7 +299,7 @@ function initDisplaySettings() {
             settings.weatherCity = this.value.trim() || 'shanghai';
             saveDisplaySettings(settings);
             updateWeather();
-            showMessage('已更新城市设置');
+            window.showMessage?.('已更新城市设置');
         });
     }
     
@@ -311,7 +309,7 @@ function initDisplaySettings() {
             settings.weatherUnit = this.value;
             saveDisplaySettings(settings);
             updateWeather();
-            showMessage(`已更新温度单位为${this.value === 'C' ? '摄氏度' : '华氏度'}`);
+            window.showMessage?.(`已更新温度单位为${this.value === 'C' ? '摄氏度' : '华氏度'}`);
         });
     }
 
@@ -319,7 +317,7 @@ function initDisplaySettings() {
         weatherEffectsToggle.addEventListener('change', function() {
             saveDisplaySettings({ ...loadDisplaySettings(), weatherEffects: this.checked });
             updateWeather();
-            showMessage(this.checked ? '已开启天气特效' : '已关闭天气特效');
+            window.showMessage?.(this.checked ? '已开启天气特效' : '已关闭天气特效');
         });
     }
 }

@@ -763,8 +763,7 @@
         const box = make('div', 'desk-tools');
         box.append(...rows.map(r => r.button));
         node.append(box);
-        function refresh() {
-            const items = global.getNavigationItems();
+        function refresh(items = global.getNavigationItems()) {
             const kinds = items.map(item => global.getNavigationItemKind(item));
             for (const row of rows) {
                 row.count.textContent = kinds.filter(kind => kind === row.kind || (kind === 'model' && row.kind === 'ai')).length;
@@ -772,6 +771,11 @@
         }
         refresh();
         return { refresh };
+    }
+
+    // 目录可能比首页配置晚到。只重算工具数量，不触碰正在编辑的个人内容。
+    function refreshCatalog(items) {
+        mounted.get('tools')?.refresh(items);
     }
 
     const factories = { calendar, tasks, notes, focus, countdown, world, progress, network, tools };
@@ -844,5 +848,5 @@
         });
 
     }
-    global.DeskWidgets = { catalog, mount, unmount, refresh, refreshRoutes, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary, zoneTime };
+    global.DeskWidgets = { catalog, mount, unmount, refresh, refreshCatalog, refreshRoutes, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary, zoneTime };
 })(typeof window !== 'undefined' ? window : globalThis);

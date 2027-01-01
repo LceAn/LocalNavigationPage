@@ -10,6 +10,11 @@ let launcherItems = [];      // 当前结果集（{link, preferredUrl, el}）
 let launcherSelected = -1;   // 当前选中索引
 
 let launcherReturnFocus, launcherFrame, launcherCloseTimer;
+let launcherChoice = null;
+function launcherKey(item) {
+    if (item?.run) return JSON.stringify([item.category, item.name]);
+    return item?.link?.ID == null ? null : 'link:' + item.link.ID;
+}
 function openLauncher(initial = '') {
     if (!launcherEl || !launcherInput) return;
     clearTimeout(launcherCloseTimer);
@@ -79,26 +84,33 @@ function launcherCommands(text) {
         ['ai', 'AI 与模型', 'robot-2', '智能'], ['mcp', 'MCP 工具', 'plug', '连接'],
         ['skill', 'Skills 技能', 'flashlight', '能力'], ['', '全部快捷方式', 'compass', '导航 网站']
     ]) add(name, icon, '快捷面板', keywords, () => window.openNavigation(kind));
-    const terms = text.toLowerCase().trim().split(/\s+/);
+    const terms = text.normalize('NFKC').toLowerCase().trim().split(/\s+/);
     return actions.filter(item => {
-        const full = [item.name, item.category, item.keywords].join(' ').toLowerCase();
+        const full = [item.name, item.category, item.keywords].join(' ').normalize('NFKC').toLowerCase();
         return terms.every(t => full.includes(t));
     });
 }
 function renderLauncherResults(query, preserve = false) {
-    const last = preserve ? launcherItems[launcherSelected]?.link?.ID : null;
+    // 首次异步加载可能把标题更匹配的链接补到最前。只有用户已明确选过的候选才锁定。
+    if (!preserve) launcherChoice = null;
     const command = /^[>＞]/.test(query.trimStart());
     const term = query.trimStart().slice(1);
     if (launcherMode) {
         launcherMode.setAttribute('aria-pressed', String(command));
         launcherMode.textContent = command ? '返回链接' : '操作';
     }
+    launcherInput.setAttribute('aria-label', command ? '查找操作' : '搜索链接');
     launcherInput.placeholder = command ? '输入操作名称' : '搜索链接、设备或模型，输入 > 查找操作';
     launcherItems = command ? launcherCommands(term) :
         rankLauncherLinks(query, getNavigationItems(), getRecentLinks()).map(link => ({
             link, preferredUrl: getPreferredUrlInfo(link)
         }));
-    launcherSelected = launcherItems.length ? Math.max(0, launcherItems.findIndex(i => i.link?.ID === last)) : -1;
+    const kept = launcherChoice === null ? -1 : launcherItems.findIndex(i => launcherKey(i) === launcherChoice);
+    if (kept < 0) {
+        launcherChoice = null;
+        launcherResults.scrollTop = 0;
+    }
+    launcherSelected = launcherItems.length ? Math.max(0, kept) : -1;
     if (launcherSelected < 0) launcherInput.removeAttribute('aria-activedescendant');
     else launcherInput.setAttribute('aria-activedescendant', 'launcher-option-' + launcherSelected);
     if (!launcherItems.length) {
@@ -119,7 +131,7 @@ function renderLauncherResults(query, preserve = false) {
         const endpoint = item.preferredUrl?.address;
         const status = !resource && endpoint && endpoint !== '#' ? window.getCachedStatusForUrl?.(endpoint) : null;
         const latency = status?.online === false ? '离线' : Number.isFinite(status?.ms) ? Math.round(status.ms) + ' ms' : '';
-        const routeLabel = !endpoint || endpoint === '#' ? '复制' : { local: '内网', tunnel: '隧道', remote: '公网' }[meta.type] || '';
+        const routeLabel = !endpoint || endpoint === '#' ? '无地址' : { local: '内网', tunnel: '隧道', remote: '公网' }[meta.type] || '';
         const icon = '<span class="launcher-item-icon" aria-hidden="true"></span>';
         return `<li class="launcher-item ${idx === launcherSelected ? 'selected' : ''}" role="option" id="launcher-option-${idx}" aria-selected="${idx === launcherSelected}" data-idx="${idx}" tabindex="-1">
             ${icon}
@@ -131,11 +143,13 @@ function renderLauncherResults(query, preserve = false) {
         const item = launcherItems[index];
         if (item.link) paintLinkIcon(icon, item.link, item.preferredUrl.address);
     });
+    if (kept >= 0) launcherResults.querySelector('.launcher-item.selected')?.scrollIntoView({ block: 'nearest' });
 }
 
 function selectLauncherItem(idx) {
     if (idx < 0 || idx >= launcherItems.length) return;
     launcherSelected = idx;
+    launcherChoice = launcherKey(launcherItems[idx]);
     launcherInput.setAttribute('aria-activedescendant', 'launcher-option-' + idx);
     launcherResults.querySelectorAll('.launcher-item').forEach((el, i) => {
         el.classList.toggle('selected', i === idx);
@@ -198,6 +212,7 @@ if (launcherResults) {
     });
     // 鼠标悬停预选（不立即启动）
     launcherResults.addEventListener('mousemove', e => {
+        if (!e.movementX && !e.movementY) return;
         const li = e.target.closest('.launcher-item');
         if (li && !li.classList.contains('selected')) selectLauncherItem(Number(li.dataset.idx));
     });
@@ -209,7 +224,7 @@ if (launcherEl) {
         if (e.key === 'Tab') {
             e.preventDefault();
             (document.activeElement === launcherInput && launcherMode ? launcherMode : launcherInput).focus();
-        } else if (e.target === launcherMode && e.key !== 'Escape') return;
+        } else if (launcherMode && e.target === launcherMode && e.key !== 'Escape') return;
         else if (e.key === 'Escape') { e.preventDefault(); closeLauncher(); }
         else if (e.key === 'ArrowDown') { e.preventDefault(); selectLauncherItem(Math.min(launcherSelected + 1, launcherItems.length - 1)); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); selectLauncherItem(Math.max(launcherSelected - 1, 0)); }

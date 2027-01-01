@@ -97,6 +97,7 @@
     }
 
     function rerenderCatalogViews() {
+        window.renderHomeIconGrid?.();
         if (typeof renderLinksByCategory === 'function') renderLinksByCategory(links);
         if (typeof renderLinksInSettingsIfVisible === 'function') renderLinksInSettingsIfVisible(links);
         window.updateCategoryDatalist?.();

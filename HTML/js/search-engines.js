@@ -1,8 +1,6 @@
 /* search-engines.js — 搜索引擎管理（自 main.js 拆出，Phase 3）
  * 引擎列表增删改、默认引擎、测试搜索、首页搜索按钮渲染与执行。
  * 依赖 links-data.js / storage.js 全局函数；showMessage 经 window 桥接。 */
-function showMessage(msg, type) { window.showMessage?.(msg, type); }
-
 
 // ================================
 // 搜索引擎管理功能
@@ -86,17 +84,17 @@ function updateTestUrlHint() {
 function performTestSearch() {
     const engine = getDefaultSearchEngine();
     if (!engine) {
-        showMessage('暂无可用搜索引擎');
+        window.showMessage?.('暂无可用搜索引擎');
         return;
     }
     const keyword = document.getElementById('search-engine-test-input')?.value.trim();
     if (!keyword) {
-        showMessage('请输入测试关键词');
+        window.showMessage?.('请输入测试关键词');
         return;
     }
     const searchURL = engine.url.replace('%s', encodeURIComponent(keyword));
     if (!isSafeUrl(searchURL, ['http:', 'https:'])) {
-        showMessage('搜索地址无效');
+        window.showMessage?.('搜索地址无效');
         return;
     }
     window.open(searchURL, '_blank', 'noopener');
@@ -200,7 +198,7 @@ function bindSearchEngineDrag() {
             saveSearchEngines(engines);
             renderSearchEngines();
             updateSearchButtons();
-            showMessage('已更新搜索引擎顺序');
+            window.showMessage?.('已更新搜索引擎顺序');
         });
     });
 }
@@ -252,7 +250,7 @@ function editSearchEngine(index) {
 function deleteSearchEngine(index) {
     const engines = loadSearchEngines();
     if (engines.length <= 1) {
-        showMessage('至少保留一个搜索引擎');
+        window.showMessage?.('至少保留一个搜索引擎');
         return;
     }
     if (!confirm(`确定要删除 "${engines[index].name}" 吗？`)) return;
@@ -260,7 +258,7 @@ function deleteSearchEngine(index) {
     saveSearchEngines(engines);
     renderSearchEngines();
     updateSearchButtons();
-    showMessage('已删除搜索引擎');
+    window.showMessage?.('已删除搜索引擎');
 }
 
 // 保存搜索引擎
@@ -271,24 +269,24 @@ function saveSearchEngine() {
     const prefix = searchEnginePrefixInput ? searchEnginePrefixInput.value.trim().toLowerCase() : '';
     
     if (!name || !url) {
-        showMessage('请填写名称和搜索 URL', 'error');
+        window.showMessage?.('请填写名称和搜索 URL', 'error');
         return;
     }
     
     // 验证 URL 格式
     if (!url.includes('%s')) {
-        showMessage('搜索 URL 中必须包含 %s 作为搜索词占位符');
+        window.showMessage?.('搜索 URL 中必须包含 %s 作为搜索词占位符');
         return;
     }
 
     const previewSearchUrl = url.replace('%s', encodeURIComponent('test'));
     if (!isSafeUrl(previewSearchUrl, ['http:', 'https:'])) {
-        showMessage('搜索 URL 只支持 HTTP 或 HTTPS');
+        window.showMessage?.('搜索 URL 只支持 HTTP 或 HTTPS');
         return;
     }
 
     if (icon && !isSafeUrl(icon, ['http:', 'https:'])) {
-        showMessage('图标 URL 只支持 HTTP 或 HTTPS');
+        window.showMessage?.('图标 URL 只支持 HTTP 或 HTTPS');
         return;
     }
     
@@ -297,10 +295,10 @@ function saveSearchEngine() {
     
     if (editIndex !== null) {
         engines[Number(editIndex)] = { name, url, icon, ...(prefix ? { prefix } : {}) };
-        showMessage('已更新搜索引擎');
+        window.showMessage?.('已更新搜索引擎');
     } else {
         engines.push({ name, url, icon, ...(prefix ? { prefix } : {}) });
-        showMessage('已添加搜索引擎');
+        window.showMessage?.('已添加搜索引擎');
     }
     
     saveSearchEngines(engines);
@@ -418,7 +416,7 @@ function buildSearchEngineMenu() {
             setSetting('defaultSearchEngine', engine.name);
             renderDefaultEngineSelect();
             updateSearchButtons();
-            if (!same) showMessage('已切换默认搜索引擎：' + engine.name);
+            if (!same) window.showMessage?.('已切换默认搜索引擎：' + engine.name);
             document.getElementById('search-input')?.focus();
         });
         menu.append(item);
@@ -567,7 +565,7 @@ function updateSearchButtons() {
                 setSetting('defaultSearchEngine', engines[index].name);
                 renderDefaultEngineSelect();
                 updateSearchButtons();
-                showMessage('已切换默认搜索引擎：' + engines[index].name);
+                window.showMessage?.('已切换默认搜索引擎：' + engines[index].name);
                 document.getElementById('search-input')?.focus();
             }
         });
@@ -602,7 +600,7 @@ function performSearch(engine, value = document.getElementById('search-input')?.
 
     const searchURL = engine.url.replace('%s', encodeURIComponent(searchTerm));
     if (!isSafeUrl(searchURL, ['http:', 'https:'])) {
-        showMessage('搜索地址无效');
+        window.showMessage?.('搜索地址无效');
         return;
     }
 
@@ -643,7 +641,7 @@ const defaultEngineSelect = document.getElementById('default-search-engine');
 if (defaultEngineSelect) {
     defaultEngineSelect.addEventListener('change', function() {
         setSetting('defaultSearchEngine', this.value);
-        showMessage('默认引擎：' + this.value);
+        window.showMessage?.('默认引擎：' + this.value);
         updateTestUrlHint();
     });
 }

@@ -264,6 +264,7 @@ function renderLinksByCategory(allLinks) {
     if (!container) return;
     closeRoutePopover(false);
     const all = getNavigationItems();
+    window.DeskWidgets?.refreshCatalog?.(all);
     const overview = typeof window.countNavigationOverview === 'function'
         ? window.countNavigationOverview(all, getNavigationItemKind)
         : null;
@@ -396,7 +397,7 @@ function refreshAutomaticRoutes() {
         const openButton = main.querySelector('.link-card-open');
         if (openButton) openButton.title = '打开服务地址：' + preferred.address;
         main.title = [link.remarks, link.name, preferred.address].filter(Boolean).join('\n');
-        if (!['mcp', 'skill'].includes(getNavigationItemKind(link))) {
+        if (!hasNavigationDetails(link)) {
             main.setAttribute('aria-label', `${link.name}，默认访问 ${getRouteChipLabel(preferred, getSafeLinkUrls(link))}`);
         }
         card.querySelectorAll('.route-chip').forEach(chip => {
@@ -523,10 +524,9 @@ function createHomeLinkElement(link, preferredType = '') {
     thumbCol.append(thumbnail);
     linkCard.append(thumbCol, content);
 
-    // AI 服务 / MCP 的卡片点击是「看详情」，必须再给一个明确的「打开服务」按钮，
-    // 否则用户只看到一张卡，根本不知道从哪里打开它。
+    // 资源卡片主体打开详情，服务地址由独立的「打开」按钮和线路栏访问。
     const openKind = getNavigationItemKind(link);
-    if (['ai', 'mcp'].includes(openKind) && !String(link.model || '').trim() && safeUrls.length) {
+    if (['ai', 'mcp', 'service'].includes(openKind) && !String(link.model || '').trim() && safeUrls.length) {
         const openTarget = getPreferredUrlInfo(link, safeUrls);
         if (openTarget && openTarget.address && openTarget.address !== '#') {
             const openButton = document.createElement('button');
@@ -554,11 +554,7 @@ function createHomeLinkElement(link, preferredType = '') {
         // 卡片内的任何控件（按钮、菜单热区）都不应该顺带触发「打开地址」
         if (event.target.closest?.('button, [role="button"], [data-no-open]')) return;
         preferredUrlInfo = getPreferredUrlInfo(link, safeUrls, preferredType);
-        // MCP / Skills / AI / 模型条目：点卡片本体直接进详情（右侧线路按钮才是打开地址的入口）。
-        // 之前 AI 服务点卡片是直接跳地址，想看模型看板只能去找角落的小按钮，非常别扭。
-        const entryKind = getNavigationItemKind(link);
-        const isModelEntry = Boolean(String(link.model || '').trim());
-        if (['mcp', 'skill', 'ai'].includes(entryKind) || isModelEntry) {
+        if (hasNavigationDetails(link)) {
             event.preventDefault();
             openResourceDetails(link, linkCard);
             return;
@@ -573,10 +569,13 @@ function createHomeLinkElement(link, preferredType = '') {
         openLinkUrl(link, preferredUrlInfo.address);
     }
     linkCard.addEventListener('click', openPreferredUrl);
-    if (['mcp', 'skill', 'ai'].includes(getNavigationItemKind(link)) || String(link.model || '').trim()) {
-        const entryKind = getNavigationItemKind(link);
+    if (hasNavigationDetails(link)) {
+        const description = link.model || openKind === 'model' ? '模型调用方式'
+            : openKind === 'mcp' ? '连接与工具' : openKind === 'ai' ? '模型与接入配置'
+                : openKind === 'service' ? '监听信息与连接方式' : '使用指南与能力';
         linkCard.setAttribute('aria-haspopup', 'dialog');
-        linkCard.setAttribute('aria-label', `${link.name}，点击查看${link.model ? '模型调用方式' : entryKind === 'mcp' ? '连接与工具' : entryKind === 'ai' ? '模型与接入配置' : '使用指南与能力'}；右上角「打开」按钮直接打开服务`);
+        linkCard.setAttribute('aria-label', link.name + '，点击查看' + description +
+            (linkCard.querySelector('.link-card-open') ? '，右上角可直接打开服务' : ''));
     }
     linkCard.addEventListener('keydown', event => {
         if (event.key === ' ') openPreferredUrl(event);
@@ -1012,7 +1011,7 @@ document.addEventListener('keydown', (event) => {
             ? memberIds.map(id => getNavigationItems().find(entry => String(entry.ID) === id)).filter(Boolean)
             : [];
         const detailEntry = members.length > 1 ? { ...link, members } : link;
-        const hasDetail = ['ai', 'mcp', 'skill', 'service'].includes(getNavigationItemKind(link)) || Boolean(String(link.model || '').trim());
+        const hasDetail = hasNavigationDetails(link);
         // 右键是最稳的详情入口：不用去找卡片角落的小按钮
         if (hasDetail) {
             m.appendChild(item('查看「' + (link.name || '未命名') + '」详情', 'ri-information-line', () => openResourceDetails(detailEntry, card)));

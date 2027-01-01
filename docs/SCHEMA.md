@@ -1,6 +1,6 @@
 # 数据格式说明(SCHEMA)
 
-浏览器偏好与本机草稿存于浏览器 `localStorage` 的单一容器 **`lnp:settings`**(JSON 对象,`schemaVersion: 2`),随「设置 → 数据 → 导出完整配置」导出为带元数据的备份文件。本文档描述各字段的含义与格式,供手工编辑备份或程序化迁移参考。
+浏览器偏好与导航配置草稿存于浏览器 `localStorage` 的单一容器 **`lnp:settings`**(JSON 对象,`schemaVersion: 2`),随「设置 → 数据 → 导出完整配置」导出为带元数据的备份文件。本文档描述各字段的含义与格式,供手工编辑备份或程序化迁移参考。
 
 ## links(链接数组)
 
@@ -84,6 +84,7 @@
 | `probeIntervalMs` | number | 状态探测间隔毫秒(0 = 关闭,默认 60000) |
 | `smartRouting` | boolean | 旧配置兼容字段，自动模式已统一按实测延迟选路 |
 | `defaultSearchEngine` | string | 默认搜索引擎名 |
+| `homeDesk` | object | `desktop` 和 `phone` 两个独立的桌面布局，见下文。仅当前浏览器保存 |
 | `searchLayout` | string | 搜索框布局：`default` / `left-rail` / `right-rail` / `top-bar` / `bottom-bar` / `hero`，按浏览器保存 |
 | `weatherCity` / 单位键 | string | 天气城市与 °C/°F |
 | `displaySettings.clockStyle` | string | 时间字体：`default` / `bold` / `mono` / `outline` / `stacked` / `light`，按浏览器保存 |
@@ -111,6 +112,24 @@
 | `lastUsedLinkUrls` | object | 多地址链接「记住的地址」 |
 
 未知键在导入时被忽略(白名单合并),因此手工加入的自定义键不会破坏兼容性,但也不会被恢复。
+
+## 自由桌面与私人组件
+
+`homeDesk.desktop` 和 `homeDesk.phone` 分别记录当前站点的宽屏与窄屏布局。`enabled` 为是否启用，`grid` 使用 `4x4`、`5x5`、`4x6`、`6x4`、`8x6` 或 `12x6`。`rects` 以组件键保存从零开始的 `{ x, y, w, h }`，`gap` 可选 `tight`、`normal`、`wide`。`extras` 指定附加组件。`pinned` 记录已固定的组件键，旧布局缺少该字段时按空列表读取。
+
+`looks` 按组件保存 `surface`、`scale`、`round`、`detail`、`align` 及可选的 `strength`。`strength` 缺省为标准，其他值为 `soft` 或 `solid`。`saved` 最多四个 `{ name, layout }`，布局快照不递归包含收藏。常规模式的字号 `clockSize` 独立于布局迁移。
+
+单独导出的布局文件格式为 `{ "format": "lnp.home-desk", "version": 1, "layout": { ... } }`。文件和文本共用解析与白名单校验。只迁移当前桌面的网格、位置、附加组件、固定项、间距和卡片外观。手机导入大于五列的网格会重新排列成四列。
+
+以下键属于单独的站点本地存储，不进入配置导出、布局迁移或服务器同步。
+
+| 键 | 格式 |
+| --- | --- |
+| `lnp:desk:tasks` | 最多 80 项，含 `id`、`text`、`done`、可选的 `pinned` |
+| `lnp:desk:notes`、`lnp:desk:notes-2`、`lnp:desk:notes-3` | 三个独立字符串，第一页沿用原键。当前页索引 `lnp:desk:noteIndex` 在 `sessionStorage` 中 |
+| `lnp:desk:focus` | `minutes` 取 1 到 180 的整数，`left` 为剩余秒数，`until` 为运行时的截止毫秒时间戳 |
+| `lnp:desk:countdown` | `{ name, date }`，日期采用本地日历的 `YYYY-MM-DD` |
+| `lnp:desk:world` | 两个 IANA 时区名称 |
 
 ## catalog.json(MCP / 技能目录)
 

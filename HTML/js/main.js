@@ -59,6 +59,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!window.serverConfigLoaded) links = loadStoredLinks(bundledLinks);
             migrateHostsInPlace();
             renderLinksByCategory(links);
+            window.renderHomeIconGrid?.();
             renderRecentLinks(links);
             renderLinksInSettingsIfVisible(links);
             updateCategoryDatalist();
@@ -71,6 +72,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!window.serverConfigLoaded) links = loadStoredLinks(bundledLinks);
             migrateHostsInPlace();
             renderLinksByCategory(links);
+            window.renderHomeIconGrid?.();
             renderRecentLinks(links);
             renderLinksInSettingsIfVisible(links);
             updateCategoryDatalist();
@@ -1638,7 +1640,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.101.0';
+    const currentVersion = '1.102.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {

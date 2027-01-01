@@ -432,3 +432,18 @@ test('线路可按内网、隧道和公网查看本机最快响应，切换分�
     await retry.listeners.click();
     assert.equal(probes, 1);
 });
+
+test('目录异步加载后原地更新工具数量，保留未提交的待办', () => {
+    const page = fixture();
+    Object.assign(page.host, {
+        getNavigationItems: () => ['ai'],
+        getNavigationItemKind: kind => kind
+    });
+    const card = page.mount('tools');
+    const tasks = page.mount('tasks');
+    tasks.get('添加待办').input('不受网络刷新影响');
+    page.host.DeskWidgets.refreshCatalog(['model', 'ai', 'skill', 'mcp', 'mcp', 'mcp']);
+    assert.deepEqual(card.querySelectorAll('small').map(n => n.textContent), [2, 3, 1]);
+    assert.equal(tasks.get('添加待办').value, '不受网络刷新影响');
+    assert.equal(page.data.size, 0);
+});

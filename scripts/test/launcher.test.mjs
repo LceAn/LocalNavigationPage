@@ -123,3 +123,38 @@ test('网格、最近和启动器的资源入口进入详情，普通站点打�
     env.activateNavigationItem({ kind: 'ai', enabled: false });
     assert.deepEqual(calls, ['ai', 'mcp', 'skill', 'model', 'service', 'https://example.org']);
 });
+
+test('异步目录优先显示最匹配的首项，手动选中后按 ID 保持，消失后回到第一项', () => {
+    const t = fixture();
+    t.links.splice(0, 2, { ID: 10, name: '目录', category: 'MCP' });
+    t.env.openLauncher('MCP');
+    t.links.push({ ID: 11, name: 'MCP 工具箱' });
+    t.env.refreshOpenLauncher();
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-0');
+    assert.match(t.results.innerHTML, /MCP 工具箱[\s\S]*目录/);
+    t.events.keydown({ target: t.input, key: 'ArrowDown', preventDefault() {} });
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-1');
+    t.links.push({ ID: 12, name: 'MCP' });
+    t.env.refreshOpenLauncher();
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-2');
+    t.links.shift();
+    t.env.refreshOpenLauncher();
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-0');
+});
+
+test('操作模式支持全角关键词，刷新后继续选中已定位的同名分类', () => {
+    const t = fixture();
+    const names = ['设备', '居家'];
+    t.env.homeDesk = { savedNames: () => names };
+    t.env.openLauncher('＞ ＭＣＰ');
+    assert.equal(t.input['aria-label'], '查找操作');
+    assert.match(t.results.innerHTML, /MCP 工具/);
+    t.env.openLauncher('>切换');
+    t.env.selectLauncherItem(1);
+    names.unshift('办公');
+    t.env.refreshOpenLauncher();
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-2');
+    t.env.openLauncher('工作');
+    assert.equal(t.input['aria-label'], '搜索链接');
+    assert.equal(t.input['aria-activedescendant'], 'launcher-option-0');
+});

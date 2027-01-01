@@ -818,7 +818,7 @@
         stopInspection();
         item = entry;
         // 模型条目（kind=ai + model）不是服务：地址继承所属服务，详情不探测，直接给调用方式
-        const isModelEntry = Boolean(String(entry.model || '').trim());
+        const isModelEntry = getNavigationItemKind(entry) === 'model' || Boolean(String(entry.model || '').trim());
         const kind = isModelEntry ? 'model' : getNavigationItemKind(entry);
         const preferred = getPreferredUrlInfo(entry);
         address = getSafeLinkUrls(entry).length && /^https?:\/\//i.test(preferred?.address || '') ? preferred.address : '';
