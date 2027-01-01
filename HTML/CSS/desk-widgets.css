@@ -504,3 +504,46 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
     .desk-task > button:first-of-type { margin-left: auto; }
     [data-piece="tasks"] .desk-tool-head > i { display: none; }
 }
+
+.desk-note-choices {
+    display: inline-flex;
+    gap: 1px;
+    padding: 2px;
+    background: var(--glass-line);
+    border-radius: 10px;
+    margin-left: auto;
+}
+.desk-tool .desk-note-choices .desk-action {
+    position: relative;
+    width: clamp(21px, 9.4cqw, 32px);
+    min-width: 21px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 8px;
+    font: 570 12px/1 var(--font-sans);
+}
+.desk-tool .desk-note-choices .desk-action[aria-pressed="true"] {
+    background: var(--bg-secondary);
+    box-shadow: 0 1px 4px #23415c1a;
+    color: var(--tone-active);
+}
+.desk-note-choices button[data-pending="true"]::after {
+    content: "";
+    background: #ef8542;
+    border-radius: 50%;
+    width: 5px;
+    height: 5px;
+    position: absolute;
+    right: 2px;
+    top: 2px;
+}
+[data-piece="notes"] .desk-count { max-width: 9em; line-height: 1.25; overflow-wrap: anywhere; }
+@container desk (max-width: 240px) {
+    [data-piece="notes"] .desk-tool-head > i { display: none; }
+    [data-piece="notes"] .desk-tool-head { flex-wrap: wrap; }
+    [data-piece="notes"] .desk-count { font-size: 10px; }
+}
+@media (any-pointer: coarse) {
+    .desk-tool .desk-note-choices .desk-action { min-width: 31px; height: 32px; }
+}

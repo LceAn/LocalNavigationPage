@@ -206,3 +206,42 @@ test('只看未完成、清理和撤销保留原顺序，存储失败时可以�
     t.get('撤销上次删除').fire('click');
     assert.deepEqual(JSON.parse(page.data.get('lnp:desk:tasks')), rows);
 });
+
+test('三页便签保留旧版第一张，当前页独立于别的标签，空白页可存回空串', () => {
+    const t = fixture();
+    t.storage('notes', '旧内容');
+    const n = t.mount('notes');
+    const field = n.get('便签内容');
+    assert.equal(field.value, '旧内容');
+    n.get('便签 2').fire('click');
+    assert.equal(field.value, '');
+    field.input('二');
+    n.get('便签 3').fire('click');
+    field.input('三');
+    t.storage('notes-2', '别人改二');
+    assert.equal(field.value, '三');
+    n.get('便签 2').fire('click');
+    assert.equal(field.value, '别人改二');
+    field.input('');
+    n.get('便签 1').fire('click');
+    assert.equal(field.value, '旧内容');
+    assert.equal(t.data.get('lnp:desk:notes-2'), '""');
+    assert.equal(JSON.parse(t.data.get('lnp:desk:notes-3')), '三');
+});
+
+test('一页便签配额失败与切页不会串写，跨页覆盖检查保留基准版本', () => {
+    const t = fixture();
+    const n = t.mount('notes');
+    t.block(true);
+    n.get('便签内容').input('一号草稿');
+    n.get('便签 3').fire('click');
+    t.storage('notes', '一号已更新');
+    t.block(false);
+    n.get('便签内容').input('三号已保存');
+    n.get('便签 1').fire('click');
+    assert.equal(n.get('便签内容').value, '一号草稿');
+    n.get('便签内容').blur();
+    assert.equal(t.confirmations(), 1);
+    assert.equal(n.get('便签内容').value, '一号已更新');
+    assert.equal(JSON.parse(t.data.get('lnp:desk:notes-3')), '三号已保存');
+});

@@ -19,7 +19,13 @@
     let taskEdit = null;
     let removedTasks = [];
     let onlyPending = false;
-    let noteDraft = null;
+    const noteKeys = ['notes', 'notes-2', 'notes-3'];
+    const noteDrafts = new Map();
+    let noteIndex = 0;
+    try {
+        const index = Number(global.sessionStorage?.getItem(prefix + 'noteIndex'));
+        if (Number.isInteger(index) && noteKeys[index]) noteIndex = index;
+    } catch { /* 会话存储关闭时仍可以在本页切换 */ }
     let eventDraft = null;
     const day = 86400000;
     function civilDate(date) {
@@ -270,60 +276,87 @@
     function notes(node, head) {
         const status = make('small', 'desk-count');
         status.setAttribute('role', 'status');
-        head.append(status);
+        const tabs = make('div', 'desk-note-choices');
+        tabs.setAttribute('role', 'group');
+        tabs.setAttribute('aria-label', '切换便签');
+        const pages = noteKeys.map((_, i) => action('便签 ' + (i + 1), null, () => selectPage(i), String(i + 1)));
+        tabs.append(...pages);
+        head.append(tabs, status);
         const field = make('textarea', 'desk-note');
         field.placeholder = '在这里随手记下…';
         field.setAttribute('aria-label', '便签内容');
         field.maxLength = 10000;
         node.append(field);
-        let conflict = false;
         const currentText = () => {
-            const text = read('notes');
+            const text = read(noteKeys[noteIndex]);
             return typeof text === 'string' ? text : '';
         };
         let original = currentText();
-        function reload() {
+        let conflict = false;
+        function refreshTabs() {
+            pages.forEach((btn, i) => {
+                btn.setAttribute('aria-pressed', String(noteIndex === i));
+                btn.dataset.pending = String(noteDrafts.has(noteKeys[i]));
+            });
+            field.title = '便签 ' + (noteIndex + 1) + ' · ' + field.value.length + ' / 10000';
+        }
+        function reload(force = false) {
             const text = currentText();
-            if (noteDraft !== null || (document.activeElement === field && text !== field.value)) {
-                field.value = noteDraft ?? field.value;
-                if (text !== original && text !== field.value) {
-                    conflict = true;
-                    status.textContent = '另一页有更新';
-                } else status.textContent = noteDraft === null ? '仅本机' : '未保存';
-                return;
+            const draft = noteDrafts.get(noteKeys[noteIndex]);
+            if (draft) {
+                if (field.value !== draft.value) field.value = draft.value;
+                original = draft.original;
+                conflict = text !== original && text !== field.value;
+            } else if (!force && document.activeElement === field && text !== field.value) {
+                conflict = text !== original;
+            } else {
+                if (field.value !== text) field.value = text;
+                original = text;
+                conflict = false;
             }
-            field.value = original = text;
-            status.textContent = '仅本机';
-            conflict = false;
+            status.textContent = conflict ? '另一页有更新' : draft ? '未保存' : '仅本机';
+            refreshTabs();
+        }
+        function selectPage(index) {
+            if (noteIndex === index) return field.focus();
+            noteIndex = index;
+            try { global.sessionStorage?.setItem(prefix + 'noteIndex', String(index)); } catch { /* 保留本页选择 */ }
+            reload(true);
+            field.focus();
         }
         function persist() {
-            if (save('notes', field.value)) {
+            const key = noteKeys[noteIndex];
+            if (save(key, field.value)) {
                 original = field.value;
-                noteDraft = null;
+                noteDrafts.delete(key);
                 status.textContent = '已保存';
             } else {
-                noteDraft = field.value;
+                noteDrafts.set(key, { value: field.value, original });
                 status.textContent = '未保存';
             }
+            refreshTabs();
         }
         field.addEventListener('input', () => {
-            noteDraft = field.value;
-            if (currentText() !== original) {
-                conflict = true;
+            noteDrafts.set(noteKeys[noteIndex], { value: field.value, original });
+            const current = currentText();
+            conflict = current !== original && current !== field.value;
+            if (conflict) {
                 status.textContent = '另一页有更新';
-            }
-            if (!conflict) persist();
+                refreshTabs();
+            } else persist();
         });
         field.addEventListener('blur', () => {
-            if (noteDraft === null) return reload();
-            if (conflict && !global.confirm('其他标签页已修改便签。是否用本页文字覆盖它？取消会读取另一页内容。')) {
-                noteDraft = null;
-                return reload();
+            const key = noteKeys[noteIndex];
+            if (!noteDrafts.has(key)) return reload(true);
+            const current = currentText();
+            if (current !== original && current !== field.value && !global.confirm('其他标签页已修改便签。是否用本页文字覆盖它？取消会读取另一页内容。')) {
+                noteDrafts.delete(key);
+                return reload(true);
             }
             conflict = false;
             persist();
         });
-        reload();
+        reload(true);
         return { reload };
     }
     function focus(node, head) {
@@ -563,7 +596,9 @@
         global.addEventListener('navigation-config-applied', refresh);
         global.addEventListener('storage', event => {
             if (event.key?.startsWith(prefix)) {
-                mounted.get(event.key.slice(prefix.length))?.reload?.();
+                const key = event.key.slice(prefix.length);
+                if (noteKeys.includes(key) && key !== noteKeys[noteIndex]) return;
+                mounted.get(noteKeys.includes(key) ? 'notes' : key)?.reload?.();
                 schedule();
             }
         });
