@@ -88,11 +88,12 @@
     }
     function animate(before, nodes = layoutNodes(), duration = 320, skip) {
         if (!canMove()) return;
-        for (const el of nodes) {
-            if (el === skip || !el.animate) continue;
+        // 先统一取消旧动画并读取终点，避免每个组件单独交替写入和测量布局。
+        const active = nodes.filter(el => el !== skip && el.animate && !el.hidden);
+        for (const el of active) animations.get(el)?.cancel();
+        const after = capture(active);
+        for (const [el, to] of after) {
             const from = before.get(el);
-            animations.get(el)?.cancel();
-            const to = el.getBoundingClientRect();
             if (!to.width || !to.height) continue;
             const x = from ? from.left - to.left : 0;
             const y = from ? from.top - to.top : 8;
@@ -422,7 +423,9 @@
             return;
         }
         const { cols } = L.dimensions(page.grid);
-        const rect = L.delta(op.key, op.source, Math.round(dx / op.px), Math.round(dy / op.py), op.type === 'size', cols, op.maxRow);
+        op.dx = L.snap(dx, op.px, op.dx);
+        op.dy = L.snap(dy, op.py, op.dy);
+        const rect = L.delta(op.key, op.source, op.dx, op.dy, op.type === 'size', cols, op.maxRow);
         if (op.type === 'move') {
             const dxLimit = guide.getBoundingClientRect();
             op.frame.style.transform = `translate(${Math.max(dxLimit.left - op.rect.left, Math.min(dxLimit.right - op.rect.right, dx))}px, ${
@@ -432,14 +435,21 @@
         if (op.last === name) return;
         op.last = name;
         const rects = L.arrange(page, op.keys, op.key, rect);
-        op.next = { ...page, rects };
+        op.blocked = !L.sameBox(rects[op.key], rect);
+        op.next = op.blocked ? null : { ...page, rects };
+        ghost.classList.toggle('is-blocked', op.blocked);
+        live.classList.toggle('is-blocked', op.blocked);
         const nodes = [...frames.values()].filter(el => el !== op.frame && !el.hidden);
         const before = capture(nodes);
         paint(op.type === 'move' ? { ...rects, [op.key]: op.source } : rects, op.keys);
         place(ghost, rect);
         ghost.hidden = false;
         animate(before, nodes, 180);
-        notify(keyName(op.key) + '，第 ' + (rect.x + 1) + ' 列，第 ' + (rect.y + 1) + ' 行，' + rect.w + ' × ' + rect.h);
+        const position = '第 ' + (rect.x + 1) + ' 列 · 第 ' + (rect.y + 1) + ' 行';
+        const occupied = op.blocked && page.pinned.find(key => op.keys.includes(key) && L.intersects(rect, page.rects[key]));
+        notify(op.blocked ? (occupied ? keyName(occupied) + '已固定' : '此处空间不足') + ' · 松开恢复原位'
+            : keyName(op.key) + ' · ' + position + ' · ' + rect.w + ' × ' + rect.h);
+        live.classList.add('is-dragging');
     }
     function pointerMove(event) {
         const op = gesture;
@@ -474,6 +484,8 @@
         }
         body.classList.remove('desk-dragging');
         ghost.hidden = true;
+        live.classList.remove('is-dragging', 'is-blocked');
+        if (op.blocked && apply) notify('未移动，已恢复原位');
         if (apply && op.next) commit(op.next, 'new', false);
         else board();
         animate(before, [...frames.values()], 230);
@@ -576,7 +588,7 @@
         grip.hidden = true;
         grip.addEventListener('pointerdown', e => startGesture(e, 'clock', 'font'));
         grip.addEventListener('keydown', e => keyboard(e, 'clock', true));
-        live = element('div', 'desk-assist');
+        live = element('div', 'desk-assist desk-drag-status');
         live.setAttribute('role', 'status');
         const help = element('span', 'desk-assist', '方向键移动，按住 Shift 加方向键缩放。回车修改外观。');
         help.id = 'desk-key-help';

@@ -769,3 +769,44 @@ body.home-editing .desk-item[data-pinned="true"] .desk-resize { display: none; }
 @media (pointer: coarse) {
     .desk-step-button { width: 40px; height: 42px; }
 }
+
+body.desk-dragging .desk-ghost.is-blocked {
+    border-color: #da643a;
+    background: repeating-linear-gradient(-45deg,#f5774b22 0 8px,#f5774b11 8px 16px);
+    z-index: 8;
+}
+body.desk-dragging .desk-drag-status.is-dragging {
+    position: fixed;
+    clip: auto;
+    clip-path: none;
+    top: max(28px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1412;
+    width: max-content;
+    max-width: 96vw;
+    height: auto;
+    margin: 0;
+    padding: 10px 16px;
+    white-space: nowrap;
+    border-radius: 999px;
+    color: white;
+    background: var(--tone-fill);
+    box-shadow: var(--glass-shadow);
+    font: 590 13px/1.4 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+body.desk-dragging .desk-drag-status.is-dragging.is-blocked { background: #a74224; }
+@media (max-width: 1180px) {
+    body.desk-dragging:has(.desk-drag-status.is-dragging) .desk-bar-controls { visibility: hidden; }
+}
+@media (max-width: 720px), (any-pointer: coarse) {
+    body.home-editing:not(.desk-preview) .desk-hit { touch-action: pan-y; }
+    body.home-editing:not(.desk-preview) .desk-grab { min-height: 32px; min-width: 44px; }
+    body.home-editing:not(.desk-preview) .desk-resize::after { inset: -6px; }
+}
+body.desk-dragging:not(.animations-off) .desk-ghost { transition: background-color .14s, border-color .14s; }
+@media (prefers-reduced-motion: reduce) {
+    body.desk-dragging:not(.animations-off) .desk-ghost { transition: none; }
+}

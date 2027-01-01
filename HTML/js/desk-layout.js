@@ -346,6 +346,14 @@
         if (resize) return fit(key, { ...start, w: Math.min(cols - start.x, start.w + dx), h: start.h + dy }, cols);
         return fit(key, { ...start, x: start.x + dx, y: Math.min(maxRow, start.y + dy) }, cols);
     }
+    // 在半格附近留出回差，抵消手指或触控板的细小抖动。跨多格时直接跟随指针。
+    function snap(distance, pitch, previous = 0) {
+        if (!Number.isFinite(distance) || !Number.isFinite(pitch) || pitch <= 0) return previous;
+        const value = distance / pitch;
+        if (Math.abs(value - previous) < .5 + Math.min(.1, 5 / pitch)) return previous;
+        return Math.round(value) || 0;
+    }
+
     function step(page, key, property, amount) {
         const { cols } = dimensions(page.grid);
         const rect = page.rects[key];
@@ -354,5 +362,5 @@
         return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
     }
 
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap };
 })(typeof window !== 'undefined' ? window : globalThis);

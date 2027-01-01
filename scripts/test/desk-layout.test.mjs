@@ -319,3 +319,14 @@ test('精调四个维度只改变一格，遇边界和固定状态时维持原�
     const locked = { ...page, pinned: ['clock'] };
     assert.ok(layout.sameBox(layout.step(locked, 'clock', 'w', 1), page.rects.clock));
 });
+
+test('网格吸附在正负半格附近有回差，连续跨格和异常尺寸均稳定', () => {
+    let x = 0;
+    const actual = [52, 56, 51, 47, 44, -56, -51, -47, -44, 400, -237]
+        .map(offset => (x = layout.snap(offset, 100, x)));
+    assert.deepEqual(actual, [0, 1, 1, 1, 0, -1, -1, -1, 0, 4, -2]);
+    assert.equal(layout.snap(15, 0, 3), 3);
+    assert.equal(layout.snap(NaN, 12, -1), -1);
+    assert.equal(layout.snap(7, 12), 0);
+    assert.equal(layout.snap(-8, 12), -1);
+});
