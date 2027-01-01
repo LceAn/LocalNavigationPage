@@ -51,8 +51,10 @@
         return Array.from({ length: 42 }, (_, i) => i < offset || i >= offset + days ? 0 : i + 1 - offset);
     }
     const periods = [5, 15, 25, 50];
+    const validDuration = n => Number.isInteger(n) && n >= 1 && n <= 180;
+    let durationDraft = null;
     function timer(value, now = Date.now()) {
-        const minutes = periods.includes(value?.minutes) ? value.minutes : 25;
+        const minutes = validDuration(value?.minutes) ? value.minutes : 25;
         const max = minutes * 60;
         const until = Number.isFinite(value?.until) && value.until > 0 ? value.until : 0;
         const left = until ? Math.ceil((until - now) / 1000) : value?.left;
@@ -363,7 +365,21 @@
         const select = make('select', 'desk-time-pick');
         select.setAttribute('aria-label', '计时时长');
         periods.forEach(value => select.add(new Option(value + ' 分钟', String(value))));
+        const custom = new Option('', '');
+        select.add(custom);
+        select.add(new Option('自定时长…', 'custom'));
         head.append(select);
+        const form = make('form', 'desk-duration');
+        const field = input('自定专注时长（分钟）', 'number');
+        field.min = 1;
+        field.max = 180;
+        field.step = 1;
+        field.inputMode = 'numeric';
+        field.required = true;
+        const confirm = action('应用时长', 'check', () => {});
+        confirm.type = 'submit';
+        const cancel = action('取消修改时长', 'close', discard);
+        form.append(make('span', '', '专注时长 · 1 至 180 分钟'), field, confirm, cancel);
         const row = make('div', 'desk-timer-row');
         const text = make('strong', 'desk-remaining');
         const play = action('开始专注', 'play', () => {
@@ -372,22 +388,66 @@
             const left = value.left || value.minutes * 60;
             save('focus', { ...value, left, until: value.until ? 0 : now + left * 1000 });
             render();
+            schedule();
         });
-        const reset = () => { save('focus', { minutes: Number(select.value) }); render(); };
-        select.addEventListener('change', reset);
+        function discard() {
+            durationDraft = null;
+            render();
+            select.focus();
+        }
+        function reset() {
+            save('focus', { minutes: timer(read('focus')).minutes });
+            render();
+            schedule();
+        }
+        select.addEventListener('change', () => {
+            const minutes = Number(select.value);
+            const value = timer(read('focus'));
+            if (!value.until && select.value === 'custom') {
+                durationDraft = String(value.minutes);
+                field.value = durationDraft;
+                render();
+                field.focus();
+                field.select?.();
+            } else {
+                if (!value.until && validDuration(minutes)) save('focus', { minutes });
+                render();
+            }
+        });
+        field.addEventListener('input', () => { durationDraft = field.value; });
+        field.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); discard(); }
+        });
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            const minutes = Number(field.value);
+            if (timer(read('focus')).until) return discard();
+            if (validDuration(minutes) && save('focus', { minutes })) discard();
+        });
         const resetButton = action('重置专注计时', 'restart', reset);
         const bar = make('progress', 'desk-time-track');
         bar.setAttribute('aria-label', '专注计时进度');
         row.append(text, play, resetButton);
-        node.append(row, bar);
+        node.append(row, bar, form);
+        if (durationDraft !== null) field.value = durationDraft;
         let running;
         function render() {
             const value = timer(read('focus'));
-            const label = value.until ? '暂停专注' : value.left ? '开始专注' : '重新专注';
+            const label = value.until ? '暂停专注' : !value.left ? '重新专注'
+                : value.left < value.minutes * 60 ? '继续专注' : '开始专注';
+            if (value.until) durationDraft = null;
+            form.hidden = durationDraft === null;
+            row.hidden = bar.hidden = select.hidden = !form.hidden;
+            custom.hidden = periods.includes(value.minutes);
+            custom.value = custom.hidden ? '' : String(value.minutes);
+            custom.textContent = custom.hidden ? '' : value.minutes + ' 分钟';
             select.value = String(value.minutes);
             select.disabled = Boolean(value.until);
             const next = Math.floor(value.left / 60).toString().padStart(2, '0') + ':' + (value.left % 60).toString().padStart(2, '0');
-            if (text.textContent !== next) text.textContent = next;
+            if (text.textContent !== next) {
+                text.textContent = next;
+                text.dataset.long = String(next.length > 5);
+            }
             if (running && !value.left) global.showMessage?.('专注计时结束');
             running = Boolean(value.until);
             play.firstElementChild.className = running ? 'ri-pause-line' : 'ri-play-line';
@@ -602,9 +662,7 @@
                 schedule();
             }
         });
-        document.addEventListener('click', e => {
-            if (e.target.closest?.('[data-piece="focus"]')) schedule();
-        });
+
     }
     global.DeskWidgets = { catalog, mount, unmount, refresh, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary };
 })(typeof window !== 'undefined' ? window : globalThis);

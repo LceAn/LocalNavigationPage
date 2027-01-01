@@ -22,6 +22,7 @@ function fixture() {
         }
         setAttribute(name, value) { this[name] = value; }
         append(...children) { this.children.push(...children); }
+        add(child) { this.append(child); }
         prepend(...children) { this.children.unshift(...children); }
         get firstElementChild() { return this.children[0]; }
         replaceChildren(...children) { this.children = [...children]; }
@@ -46,6 +47,9 @@ function fixture() {
     };
     const host = {
         document, clearTimeout() {},
+        Option: class extends Element {
+            constructor(text, value) { super('option'); this.textContent = text; this.value = value; }
+        },
         addEventListener(type, handler) { handlers[type] = handler; },
         confirm() { confirms++; return false; },
         showMessage(text) { notices.push(text); },
@@ -244,4 +248,59 @@ test('一页便签配额失败与切页不会串写，跨页覆盖检查保留�
     assert.equal(t.confirmations(), 1);
     assert.equal(n.get('便签内容').value, '一号已更新');
     assert.equal(JSON.parse(t.data.get('lnp:desk:notes-3')), '三号已保存');
+});
+
+test('自定专注时长在预设之间自由设置，支持三位数、放弃修改和恢复计时', () => {
+    const page = fixture();
+    let widget = page.mount('focus');
+    function change(value) {
+        const select = widget.get('计时时长');
+        select.value = value;
+        select.fire('change');
+    }
+    change('custom');
+    const form = widget.querySelectorAll('form')[0];
+    const field = widget.get('自定专注时长（分钟）');
+    for (const value of ['0', '181', '1.5', '']) {
+        field.input(value);
+        form.fire('submit');
+        assert.equal(page.data.size, 0);
+        assert.equal(form.hidden, false);
+    }
+    field.input('120');
+    widget = page.mount('focus');
+    assert.equal(widget.get('自定专注时长（分钟）').value, '120');
+    widget.querySelectorAll('form')[0].fire('submit');
+    assert.equal(widget.get('计时时长').value, '120');
+    assert.equal(widget.findAll(el => el.className === 'desk-remaining')[0].textContent, '120:00');
+    change('custom');
+    widget.get('取消修改时长').fire('click');
+    assert.equal(widget.get('计时时长').value, '120');
+    change('5');
+    widget.get('开始专注').fire('click');
+    assert.ok(widget.get('计时时长').disabled);
+    widget = page.mount('focus');
+    widget.get('暂停专注').fire('click');
+    page.storage('focus', { minutes: 17, left: 137 });
+    widget.get('继续专注').fire('click');
+    assert.ok(JSON.parse(page.data.get('lnp:desk:focus')).until > Date.now());
+    widget.get('重置专注计时').fire('click');
+    assert.deepEqual(JSON.parse(page.data.get('lnp:desk:focus')), { minutes: 17 });
+});
+
+test('计时在另一页启动时收起编辑器，写入失败时保留自定值', () => {
+    const page = fixture();
+    const widget = page.mount('focus');
+    const select = widget.get('计时时长');
+    select.value = 'custom';
+    select.fire('change');
+    widget.get('自定专注时长（分钟）').input('38');
+    page.block(true);
+    widget.querySelectorAll('form')[0].fire('submit');
+    assert.ok(select.hidden);
+    assert.equal(page.notices.length, 1);
+    page.storage('focus', { minutes: 21, until: Date.now() + 50000 });
+    assert.equal(select.hidden, false);
+    assert.ok(select.disabled);
+    assert.equal(select.value, '21');
 });

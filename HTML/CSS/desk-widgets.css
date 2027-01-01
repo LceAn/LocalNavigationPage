@@ -547,3 +547,19 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
 @media (any-pointer: coarse) {
     .desk-tool .desk-note-choices .desk-action { min-width: 31px; height: 32px; }
 }
+
+.desk-duration {
+    display: grid;
+    grid-template-columns: minmax(54px, 1fr) auto auto;
+    align-content: center;
+    align-items: center;
+    flex: 1;
+    gap: 6px;
+}
+.desk-duration span { grid-column: 1/-1; color: var(--text-secondary); font-size: 12px; }
+.desk-duration .desk-action[type="submit"] { background: var(--tone-fill); color: white; }
+.desk-duration .desk-action[type="submit"]:hover { background: var(--tone-active); }
+.desk-tool :disabled { cursor: default; opacity: .72; }
+.desk-tool [hidden] { display: none !important; }
+.desk-timer-row .desk-remaining[data-long="true"] { font-size: clamp(20px, min(13cqw, 23cqh), 71px); }
+[data-detail="true"] .desk-timer-row .desk-remaining[data-long="true"] { font-size: calc(var(--ring) * .213); }
