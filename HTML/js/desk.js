@@ -722,6 +722,16 @@
                     id => commit(L.changeGrid(page, id, visible(), titleShown())), 'desk-grid-choices');
                 chips(host, '间距', [['tight', '紧凑'], ['normal', '标准'], ['wide', '宽松']], page.gap,
                     gap => commit({ ...page, gap }));
+                const tidy = button('desk-secondary', '整理桌面空位', 'align-top', () => {
+                    const rects = L.compact(page, visible());
+                    if (JSON.stringify(rects) === JSON.stringify(page.rects)) {
+                        global.showMessage?.('当前布局已紧凑');
+                    } else if (commit({ ...page, rects })) {
+                        global.showMessage?.('已整理空位，组件尺寸保持不变');
+                    }
+                }, '整理空位');
+                tidy.title = '向上收拢组件，保留尺寸';
+                host.append(tidy);
                 templates(host);
                 host.append(element('p', 'widget-tip', '模板会重排组件，空间不足时向下延伸。手机和电脑分别保存。'));
                 host.append(button('desk-secondary', '添加小组件', 'add', () => choosePanel('library'), '添加小组件'));

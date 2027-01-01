@@ -162,6 +162,36 @@
         return rects;
     }
 
+    // 只在用户选择整理时收起空位。保留占格和隐藏组件的坐标，优先原列。
+    function compact(page, visible) {
+        const { cols } = dimensions(page.grid);
+        const rects = arrange(page, visible);
+        const keys = [...new Set(visible)].filter(k => builtins.includes(k) || extras.includes(k));
+        const placed = [];
+        const prior = { ...rects };
+        const order = keys.sort((a, b) => prior[a].y - prior[b].y || prior[a].x - prior[b].x);
+        for (const key of order) {
+            const rect = prior[key];
+            const columns = Array.from({ length: cols - rect.w + 1 }, (_, x) => x)
+                .sort((a, b) => Math.abs(a - rect.x) - Math.abs(b - rect.x));
+            let found;
+            for (let y = 0; y <= 128 - rect.h && !found; y++) {
+                for (const x of columns) {
+                    const candidate = { ...rect, x, y };
+                    if (placed.every(other => !intersects(other, candidate))) {
+                        found = candidate;
+                        break;
+                    }
+                }
+            }
+            if (!found) return prior;
+            placed.push(found);
+            rects[key] = found;
+        }
+        const bottom = layout => Math.max(0, ...keys.map(k => layout[k].y + layout[k].h));
+        return bottom(rects) <= bottom(prior) ? rects : prior;
+    }
+
     function template(grid, name = 'home', showTitle = false) {
         const { cols, rows } = dimensions(grid);
         const compact = cols < 8;
@@ -303,5 +333,5 @@
         if (resize) return fit(key, { ...start, w: Math.min(cols - start.x, start.w + dx), h: start.h + dy }, cols);
         return fit(key, { ...start, x: start.x + dx, y: Math.min(maxRow, start.y + dy) }, cols);
     }
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, template, templateName, adaptTitle, normalize, changeGrid, delta };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta };
 })(typeof window !== 'undefined' ? window : globalThis);

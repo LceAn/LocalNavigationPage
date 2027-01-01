@@ -248,3 +248,30 @@ test('线路概览按地址去重，只统计缓存状态，计入可达但响�
     assert.deepEqual(calls, [0, 1, 2, 3]);
     assert.deepEqual(plain(result), { online: 2, offline: 1, unknown: 1, fastest: 6 });
 });
+
+test('整理空位只收拢可见组件，保留尺寸、隐藏位置和原始对象', () => {
+    const source = layout.template('12x6', 'work');
+    source.rects.tasks.y = 11;
+    source.rects.notes.y = 18;
+    const keys = ['tasks', 'notes', 'focus'];
+    const before = plain(source);
+    const rects = layout.compact(source, [...keys, 'tasks', 'unknown']);
+    assert.deepEqual(plain(source), before);
+    check({ ...source, rects }, keys);
+    assert.equal(rects.notes.y, 0);
+    assert.equal(rects.tasks.x, 0);
+    assert.equal(rects.tasks.h, 4);
+    assert.deepEqual(plain(rects.clock), before.rects.clock);
+});
+
+test('所有网格和模板整理后不会增加总高度，空桌面也能执行', () => {
+    for (const grid of layout.grids) for (const name of samples) {
+        const source = layout.template(grid, name);
+        const keys = shown(source, false);
+        const bottom = (r) => Math.max(...keys.map(k => r[k].y + r[k].h));
+        const rects = layout.compact(source, keys);
+        assert.ok(bottom(rects) <= bottom(source.rects));
+        check({ ...source, rects }, keys);
+        assert.deepEqual(plain(layout.compact(source, [])), plain(source.rects));
+    }
+});
