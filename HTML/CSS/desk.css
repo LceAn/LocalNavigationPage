@@ -723,3 +723,14 @@ body.home-editing .widget-editor-close { width: 30px; height: 30px; background: 
 @media (prefers-reduced-motion: reduce) {
     .desk-item, .desk-grab, .desk-bar-controls, .widget-editor, .desk-library-item { transition: none; animation: none; }
 }
+
+body.home-editing:not(.desk-preview) .desk-item[data-pinned="true"] :is(.desk-hit, .desk-grab) {
+    cursor: pointer;
+    touch-action: pan-y;
+}
+body.home-editing .desk-item[data-pinned="true"] .desk-grab {
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+}
+body.home-editing .desk-item[data-pinned="true"] .desk-resize { display: none; }
+.desk-pin[aria-pressed="true"] { background: var(--tone-fill); color: #fff; }

@@ -111,7 +111,14 @@
     function arrange(page, visible, active, desired) {
         const { cols, rows } = dimensions(page.grid);
         const keys = [...new Set(visible)].filter(key => builtins.includes(key) || extras.includes(key));
-        if (active === 'clock' && desired) {
+        const pinned = (page.pinned || []).filter(k => keys.includes(k));
+        keys.sort((a, b) => Number(pinned.includes(b)) - Number(pinned.includes(a)));
+        // 固定块是当前网格中的障碍。无效落点保持原状，不让别的卡片替它让位。
+        if (keys.includes(active) && desired && (pinned.includes(active) ||
+            pinned.some(k => intersects(fit(active, desired, cols), fit(k, page.rects[k], cols))))) {
+            return arrange(page, keys);
+        }
+        if (!pinned.length && active === 'clock' && desired) {
             const auto = adjustClock(page, keys, fit('clock', desired, cols));
             if (auto) return auto;
         }
@@ -147,6 +154,7 @@
             }
             if (!best) {
                 // 导入的极端稀疏布局可能没有连续空行。最多 15 块 × 8 行，保留活动块也能装下。
+                if (active && pinned.length) return arrange(page, keys);
                 let y = 0;
                 const fixed = keys.includes(active) && rects[active];
                 for (const id of keys.filter(id => id !== active).sort((a, b) => rects[a].y - rects[b].y)) {
@@ -167,10 +175,12 @@
         const { cols } = dimensions(page.grid);
         const rects = arrange(page, visible);
         const keys = [...new Set(visible)].filter(k => builtins.includes(k) || extras.includes(k));
-        const placed = [];
+        const pinned = keys.filter(key => page.pinned?.includes(key));
+        const placed = pinned.map(key => rects[key]);
         const prior = { ...rects };
         const order = keys.sort((a, b) => prior[a].y - prior[b].y || prior[a].x - prior[b].x);
         for (const key of order) {
+            if (pinned.includes(key)) continue;
             const rect = prior[key];
             const columns = Array.from({ length: cols - rect.w + 1 }, (_, x) => x)
                 .sort((a, b) => Math.abs(a - rect.x) - Math.abs(b - rect.x));
@@ -272,6 +282,8 @@
         result.enabled = raw?.enabled === true;
         result.gap = ['tight', 'normal', 'wide'].includes(raw?.gap) ? raw.gap : 'normal';
         result.extras = Array.isArray(raw?.extras) ? [...new Set(raw.extras.filter(k => extras.includes(k)))] : [];
+        result.pinned = Array.isArray(raw?.pinned)
+            ? [...new Set(raw.pinned.filter(k => builtins.includes(k) || result.extras.includes(k)))] : [];
         for (const key of [...builtins, ...extras]) {
             const rect = raw?.rects?.[key];
             if (rect && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(rect[k]))) result.rects[key] = fit(key, rect, cols);
@@ -308,6 +320,7 @@
         return '';
     }
     function adaptTitle(page, showTitle) {
+        if (page.pinned?.length) return page;
         const prior = templateName(page, !showTitle);
         if (!prior) return page;
         return { ...page, rects: template(page.grid, prior, showTitle).rects };

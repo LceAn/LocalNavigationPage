@@ -197,6 +197,16 @@
             place(frame, rects[key]);
             if (key === 'weather') frame.dataset.upper = String(rects[key].y >= rows / 2);
             const style = page.looks[key];
+            const locked = page.pinned.includes(key);
+            if (frame.dataset.pinned !== String(locked)) {
+                frame.dataset.pinned = String(locked);
+                const grab = frame.querySelector('.desk-grab');
+                const label = (locked ? '已固定，调整' : '移动') + keyName(key);
+                grab.setAttribute('aria-label', label);
+                grab.title = label;
+                grab.firstElementChild.className = locked ? 'ri-lock-2-line' : 'ri-drag-move-2-line';
+                frame.querySelector('.desk-resize').hidden = locked;
+            }
             frame.dataset.surface = style.surface;
             frame.dataset.detail = String(style.detail);
             frame.style.setProperty('--desk-radius', style.round + 'px');
@@ -361,6 +371,7 @@
         event.preventDefault();
         event.stopPropagation();
         delete target.dataset.dragged;
+        if (type !== 'font' && page.pinned.includes(key)) return;
         target.setPointerCapture(event.pointerId);
         const frame = frames.get(key);
         animations.get(frame || $(targets.clock))?.cancel();
@@ -472,6 +483,10 @@
         const keys = visible();
         if (!keys.includes(key)) return;
         const rects = L.arrange(page, keys, key, rect);
+        if (page.pinned.includes(key) || (page.pinned.length && JSON.stringify(rects[key]) !== JSON.stringify(L.fit(key, rect, L.dimensions(page.grid).cols)))) {
+            global.showMessage?.('这里有固定组件，请先解锁或换个位置');
+            return;
+        }
         if (commit({ ...page, rects })) {
             const { x, y, w, h } = rects[key];
             notify(keyName(key) + '，第 ' + (x + 1) + ' 列，第 ' + (y + 1) + ' 行，' + w + ' × ' + h);
@@ -733,7 +748,7 @@
                 tidy.title = '向上收拢组件，保留尺寸';
                 host.append(tidy);
                 templates(host);
-                host.append(element('p', 'widget-tip', '模板会重排组件，空间不足时向下延伸。手机和电脑分别保存。'));
+                host.append(element('p', 'widget-tip', '模板会重新布局并解除固定。切换网格时按新规格排列，宽窄屏分别保存。'));
                 host.append(button('desk-secondary', '添加小组件', 'add', () => choosePanel('library'), '添加小组件'));
                 savedLayouts(host);
             } else {
@@ -757,6 +772,14 @@
         }
         const rect = page.rects[kind];
         const { cols } = L.dimensions(page.grid);
+        const locked = page.pinned.includes(kind);
+        const toggle = button('desk-secondary desk-pin', '固定' + keyName(kind) + '的位置和大小',
+            locked ? 'lock-2' : 'lock-unlock', () => {
+                const pinned = locked ? page.pinned.filter(k => k !== kind) : [...page.pinned, kind];
+                commit({ ...page, pinned });
+            }, locked ? '已固定 · 点击解锁' : '固定位置和大小');
+        toggle.setAttribute('aria-pressed', String(locked));
+        host.append(toggle);
         const min = L.sizes(kind, cols);
         const current = rect.w + 'x' + rect.h;
         const choices = [...new Set([min.w + 'x' + min.h, '2x2', '3x2', '4x1', '4x2', '4x3', '4x4', '5x5', '4x6', current])]
@@ -764,7 +787,7 @@
                 const [w, h] = id.split('x').map(Number);
                 return w >= min.w && w <= cols && h >= min.h;
             });
-        chips(host, '组件占格', choices.map(value => [value, value.replace('x', ' × ')]), current, value => {
+        chips(host, '组件占格', choices.map(value => [value, value.replace('x', ' × '), locked]), current, value => {
             const [w, h] = value.split('x').map(Number);
             applyRect(kind, { ...page.rects[kind], w, h });
         });

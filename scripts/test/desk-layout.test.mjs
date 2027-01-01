@@ -275,3 +275,32 @@ test('所有网格和模板整理后不会增加总高度，空桌面也能执�
         assert.deepEqual(plain(layout.compact(source, [])), plain(source.rects));
     }
 });
+
+test('固定组件阻止直接移动和碰撞，整理会绕开它并保留隐藏位置', () => {
+    const page = layout.normalize({ ...layout.template('12x6'), pinned: ['date', 'date', 'constructor', 'notes'] });
+    assert.deepEqual(plain(page.pinned), ['date']);
+    const keys = shown(page, false);
+    const before = plain(page.rects);
+    const invalid = layout.arrange(page, keys, 'clock', { x: 0, y: 0, w: 7, h: 4 });
+    assert.deepEqual(plain(invalid), before);
+    assert.deepEqual(plain(layout.arrange(page, keys, 'date', page.rects.weather)), before);
+    page.rects.date.y = 10;
+    const tidy = layout.compact(page, keys);
+    assert.equal(tidy.date.y, 10);
+    check({ ...page, rects: tidy }, keys);
+    const free = layout.arrange(page, ['clock'], 'clock', page.rects.date);
+    assert.equal(free.clock.y, 10);
+});
+
+test('固定的布局可正常导入，切换规格后修复冲突并保留固定状态', () => {
+    const page = layout.normalize({ ...layout.template('12x6', 'work'), pinned: ['search', 'tasks'] });
+    const keys = shown(page, false);
+    page.rects.tasks = { ...page.rects.search };
+    page.rects = layout.arrange(page, keys);
+    check(page, keys);
+    for (const grid of layout.grids) {
+        const changed = layout.changeGrid(page, grid, keys, false);
+        check(changed, keys);
+        assert.deepEqual(plain(changed.pinned), ['search', 'tasks']);
+    }
+});
