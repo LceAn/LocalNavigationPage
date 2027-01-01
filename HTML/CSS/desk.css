@@ -951,3 +951,39 @@ body.desk-dragging:not(.animations-off) .desk-ghost { transition: background-col
     font: 12px/1.55 ui-monospace, monospace;
     overflow-wrap: anywhere;
 }
+
+/* 长桌面的可滚动区域不挡住固定工具。窄屏保持一只手就能触达的底部箭头。 */
+body.liquid-home > main.container.desk-scroll {
+    /* 首屏容纳时钟、日期与搜索，再留出三行图标。用户自定的 4×4 和 5×5 继续按原尺寸。 */
+    position: fixed;
+    inset: max(66px, env(safe-area-inset-top) + 48px) 0 max(56px, env(safe-area-inset-bottom) + 44px);
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px 22px !important;
+    overflow: hidden auto;
+    align-content: start;
+    scroll-padding-block: 14px;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--primary-rgb) / .16) transparent;
+}
+body.desk-active.liquid-home > main.container.desk-scroll[data-desk-grid="4x6"] {
+    --desk-row: clamp(65px, (100svh - 166px + var(--desk-gap)) / 7 - var(--desk-gap), 96px);
+}
+body.liquid-home .desk-scroll .navigation-dock {
+    bottom: max(6px, env(safe-area-inset-bottom));
+}
+html:has(body.desk-active), body.home-editing .widget-editor, .desk-transfer-text, .desk-map {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--primary-rgb) / .24) transparent;
+}
+.desk-transfer-note { grid-column: 1 / -1; color: var(--text-secondary); font-size: 11px; }
+body.home-editing:not(.desk-preview) .desk-tool-head > :is(strong,i),
+body.home-editing:not(.desk-preview) .desk-cal-nav > :first-child { visibility: hidden; }
+body.home-editing:not(.desk-preview) .desk-cal-nav { justify-content: flex-end; }
+body.home-editing:not(.desk-preview) .desk-cal-nav > :nth-child(2) { margin-inline: auto; }
+@container desk (max-width: 244px) {
+    body.home-editing:not(.desk-preview) .desk-cal-nav { visibility: hidden; }
+    body.home-editing:not(.desk-preview) [data-piece="notes"] .desk-note-choices { visibility: hidden; }
+}

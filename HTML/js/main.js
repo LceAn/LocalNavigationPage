@@ -2957,16 +2957,20 @@ document.addEventListener("DOMContentLoaded", function () {
     // 置顶按钮功能（rAF 节流，避免滚动时高频触发）
     const backToTopBtn = document.getElementById('back-to-top');
     let backToTopTicking = false;
-    window.addEventListener('scroll', () => {
+    function refreshBackToTop() {
         if (backToTopTicking) return;
         backToTopTicking = true;
         requestAnimationFrame(() => {
-            backToTopBtn?.classList.toggle('show', window.scrollY > 200);
+            const area = window.homeDesk?.scrollArea?.() || window;
+            backToTopBtn?.classList.toggle('show', (area === window ? window.scrollY : area.scrollTop) > 200);
             backToTopTicking = false;
         });
-    }, { passive: true });
+    }
+    window.addEventListener('scroll', refreshBackToTop, { passive: true });
+    window.addEventListener('lnp:desk-scroll', refreshBackToTop);
+    document.querySelector('main.container')?.addEventListener('scroll', refreshBackToTop, { passive: true });
     backToTopBtn?.addEventListener('click', () => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        (window.homeDesk?.scrollArea?.() || window).scrollTo({ top: 0, behavior: 'smooth' });
     });
 
     // 创建一键收起/展开按钮

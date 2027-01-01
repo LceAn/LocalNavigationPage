@@ -421,3 +421,38 @@ test('文件与文本走同一个解析入口，容忍 BOM 和首尾空白，拒
     assert.equal(layout.parseTransfer(' '.repeat(131072) + json), null);
     for (const value of [undefined, '', 'null', json.slice(0, -2), '<b>hello</b>']) assert.equal(layout.parseTransfer(value), null);
 });
+
+test('带固定项的宽屏自定义桌面导入手机时，搜索保留首屏，服务按原坐标顺序向下排', () => {
+    for (const showTitle of [false, true]) {
+        const page = layout.normalize(layout.template('12x6', 'overview', showTitle), false, showTitle);
+        page.rects.clock.w = 5;
+        page.pinned = ['clock', 'world'];
+        page.looks.clock.surface = 'pine';
+        const file = layout.pack(page, showTitle);
+        const actual = layout.unpack(file, true, showTitle);
+        const { search, grid, clock, network, world, tools } = actual.rects;
+        assert.deepEqual(plain(actual.pinned), ['clock', 'world']);
+        assert.ok(search.y + search.h <= grid.y && grid.y <= 4);
+        assert.ok(grid.y + grid.h <= network.y && network.y < tools.y && tools.y < world.y);
+        assert.equal(clock.w, 4);
+        assert.equal(actual.looks.clock.surface, 'pine');
+        assert.equal(actual.grid, '4x6');
+        check(actual, shown(actual, showTitle));
+        assert.deepEqual(plain(layout.unpack(layout.pack(actual, showTitle), true, showTitle)), plain(actual));
+        assert.equal(file.layout.grid, '12x6');
+    }
+});
+
+test('所有模板与全部扩展组件可从宽屏迁移到手机，日期和搜索均在前四行', () => {
+    for (const grid of ['6x4', '8x6', '12x6']) for (const name of samples) {
+        const original = layout.template(grid, name);
+        original.extras = [...layout.extras];
+        const actual = layout.unpack(layout.pack(original), true);
+        check(actual, shown(actual, false));
+        for (const key of ['date', 'clock', 'weather', 'search']) {
+            const rect = actual.rects[key];
+            assert.ok(rect.y + rect.h <= 4);
+        }
+        assert.equal(actual.extras.length, 9);
+    }
+});

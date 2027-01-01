@@ -365,6 +365,23 @@
         const layout = normalize(page, false, showTitle, false);
         return { format: 'lnp.home-desk', version: 1, layout };
     }
+    // 跨设备迁移时保留组件和外观，按手机首屏重排。宽屏的并排坐标直接压缩会把搜索挤到图标下方。
+    function toPhone(layout, showTitle) {
+        const page = template('4x6', 'home', showTitle);
+        const { rects } = page;
+        const ordered = [...layout.extras].sort((a, b) => {
+            const left = layout.rects[a], right = layout.rects[b];
+            return left.y - right.y || left.x - right.x;
+        });
+        if (ordered.length) rects.grid.h = 3;
+        let row = rects.grid.y + rects.grid.h;
+        for (const key of ordered) {
+            const height = ['calendar', 'tasks', 'notes'].includes(key) ? 3 : 2;
+            rects[key] = box(0, row, 4, height);
+            row += height;
+        }
+        return { ...layout, grid: page.grid, rects };
+    }
     function unpack(input, mobile = false, showTitle = false) {
         const raw = input?.layout;
         if (input?.format !== 'lnp.home-desk' || input.version !== 1 || !grids.includes(raw?.grid) ||
@@ -375,7 +392,7 @@
         layout.enabled = true;
         layout = adaptTitle(layout, showTitle);
         const keys = [...builtins.filter(k => k !== 'title' || showTitle), ...layout.extras];
-        if (mobile && dimensions(layout.grid).cols > 5) layout = changeGrid(layout, '4x6', keys, showTitle);
+        if (mobile && dimensions(layout.grid).cols > 5) layout = toPhone(layout, showTitle);
         layout.rects = arrange(layout, keys);
         return layout;
     }

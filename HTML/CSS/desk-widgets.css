@@ -72,7 +72,7 @@
 }
 .desk-task-entry .desk-action:hover, .desk-date-form .desk-action:hover { background: var(--tone-active); }
 .desk-task { padding: 2px 0; border-bottom: 1px solid var(--glass-line); }
-.desk-task .desk-action { color: var(--text-tertiary); }
+.desk-task .desk-action { color: var(--text-secondary); }
 .desk-task label { flex: 1; gap: 10px; cursor: pointer; overflow-wrap: anywhere; line-height: 1.5; min-height: 32px; }
 .desk-task input { width: 17px; height: 17px; margin: 0 0 0 2px; flex: none; cursor: pointer; accent-color: var(--tone-fill); }
 .desk-task input:checked + span { text-decoration: line-through; color: var(--text-tertiary); }
@@ -496,7 +496,7 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
 .desk-task .desk-action i { font-size: 15px; }
 .desk-task-entry .desk-action:last-child { background: var(--glass-line); color: var(--text-primary); }
 @media (hover: hover) {
-    .desk-task:not(:hover,:focus-within) .desk-action:not([aria-pressed="true"]) { opacity: .26; }
+    .desk-task:not(:hover,:focus-within) .desk-action:not([aria-pressed="true"]) { opacity: .78; }
 }
 @container desk (max-width: 220px) {
     .desk-task { flex-wrap: wrap; }
@@ -567,7 +567,7 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
 .desk-cal-nav { gap: 2px; }
 .desk-cal-nav .desk-action:nth-child(3) { color: var(--tone-active); }
 .desk-month .desk-day { position: relative; }
-.desk-month button.desk-day {
+.desk-month button.desk-day:not([aria-current]) {
     line-height: 1;
     display: grid;
     place-items: center;
@@ -655,3 +655,6 @@ body.liquid-home[data-panel-look="stripe"] #navigation-view :is(.shortcut-card, 
     .desk-route-actions [aria-busy="true"] i { animation: desk-route-spin 1s linear infinite; }
     @keyframes desk-route-spin { to { transform: rotate(360deg); } }
 }
+
+.desk-month button.desk-day[aria-current] { padding: 0; max-height: 100%; max-width: 100%; }
+.desk-month button.desk-day:not([aria-current]):focus-visible { background: var(--glass-line); }

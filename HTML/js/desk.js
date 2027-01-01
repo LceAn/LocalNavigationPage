@@ -190,6 +190,7 @@
     function paint(rects, keys, extra = 0) {
         const { cols, rows } = L.dimensions(page.grid);
         container.dataset.deskGap = page.gap;
+        container.dataset.deskGrid = page.grid;
         container.style.setProperty('--desk-cols', cols);
         container.style.setProperty('--desk-rows', rows);
         container.style.setProperty('--desk-total', rowsOf(rects, keys) + extra);
@@ -243,7 +244,28 @@
         grip.style.left = Math.max(4, Math.min(rect.right - 18, innerWidth - 40)) + 'px';
         grip.style.top = rect.bottom - 18 + 'px';
     }
-    function board() {
+    // 手机长桌面在顶部工具和底部箭头之间独立滚动。进入编辑时交回页面滚动，以便边缘拖放。
+    let deskOffset = 0;
+    function scrollArea() {
+        return container.classList.contains('desk-scroll') ? container : global;
+    }
+    function syncScrollArea(on, leavingEditor) {
+        const usePanel = on && narrow.matches && !editing() &&
+            rowsOf(page.rects, visible()) > L.dimensions(page.grid).rows;
+        const wasPanel = scrollArea() === container;
+        if (wasPanel === usePanel) return;
+        if (wasPanel) deskOffset = container.scrollTop;
+        if (usePanel && leavingEditor) deskOffset = global.scrollY;
+        container.classList.toggle('desk-scroll', usePanel);
+        if (usePanel) {
+            container.scrollTop = deskOffset;
+            global.scrollTo({ top: 0, behavior: 'instant' });
+        } else if (editing()) {
+            global.scrollTo({ top: deskOffset, behavior: 'instant' });
+        }
+        global.dispatchEvent(new Event('lnp:desk-scroll'));
+    }
+    function board(leavingEditor = false) {
         if (!mounted) return;
         const on = enabled();
         body.classList.toggle('desk-mode', page.enabled);
@@ -283,6 +305,7 @@
             paint(page.rects, keys);
             select(selected);
         }
+        syncScrollArea(on, leavingEditor === true);
         normalSize(page.clockSize);
         lastOptions = visibilityKey();
         updateBar();
@@ -550,7 +573,7 @@
         abortGesture();
         body.classList.remove('desk-preview');
         if (!on) select(null);
-        board();
+        board(!on);
         settleClock();
     }
     function start(key, free = true) {
@@ -837,6 +860,8 @@
                 origin.focus();
             }, '取消');
             preview.replaceChildren(miniature(layout), element('strong', '', summary), accept, cancel);
+            if (narrow.matches) preview.append(element('small', 'desk-transfer-note',
+                '从宽屏导入时按手机首屏排列，保留配色与固定项'));
             preview.hidden = false;
             preview.scrollIntoView({ block: 'nearest' });
             accept.focus({ preventScroll: true });
@@ -1109,11 +1134,11 @@
         }
         if (body.classList.contains('navigation-open')) global.closeNavigation();
         if (useLayout(index)) {
-            global.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
+            scrollArea().scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
             global.showMessage?.('已应用「' + name + '」');
         }
     }
-    global.homeDesk = { savedNames: () => page.saved.map(s => s.name), switchSaved, fill, start, motion, capture, animate, setEditing, select, reveal, board, setMode,
+    global.homeDesk = { scrollArea, savedNames: () => page.saved.map(s => s.name), switchSaved, fill, start, motion, capture, animate, setEditing, select, reveal, board, setMode,
         isActive: () => page.enabled, settleClock, followClock, rememberStyle, externalChange };
     document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(bind), { once: true });
 })(window);
