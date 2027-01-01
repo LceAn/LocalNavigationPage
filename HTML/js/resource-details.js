@@ -810,6 +810,7 @@
         trigger = source?.closest?.('#launcher') ? document.getElementById('open-navigation') : source;
         deviceMembers = Array.isArray(entry.members) && entry.members.length > 1 ? entry.members : null;
         showResource(entry);
+        if (entry.ID != null && entry.enabled !== false) window.recordRecentLink?.(entry);
     };
 
     // 初次打开与切换设备走同一流程，保留设备列表和关闭后要恢复的焦点。

@@ -51,25 +51,9 @@
         }
     }
 
-    function recentIndex() {
-        // recent 是 { url: ts }，映射回链接：取该链接所有地址里最新的时间
-        const recent = typeof getRecentLinks === 'function' ? getRecentLinks() : {};
-        const map = new Map();
-        for (const url of Object.keys(recent)) map.set(url, Number(recent[url]) || 0);
-        return map;
-    }
-
-    function lastUsedOf(item, recent) {
-        let latest = 0;
-        for (const url of (typeof getSafeLinkUrls === 'function' ? getSafeLinkUrls(item) : [])) {
-            latest = Math.max(latest, recent.get(url.address) || 0);
-        }
-        return latest;
-    }
-
     function pickItems(items, settings) {
         const counts = visitCounts();
-        const recent = recentIndex();
+        const recent = typeof getRecentLinks === 'function' ? getRecentLinks() : {};
         const hidden = new Set(settings.hidden);
         const order = new Map(settings.order.map((id, index) => [id, index]));
         const decorated = items
@@ -78,7 +62,7 @@
                 index,
                 id: String(item.ID),
                 visits: Number(counts[String(item.ID)] || 0),
-                lastUsed: lastUsedOf(item, recent)
+                lastUsed: settings.sort === 'recent' ? lastNavigationVisit(item, recent) : 0
             }))
             .filter(entry => !hidden.has(entry.id));
 
@@ -102,18 +86,6 @@
         tile.className = 'home-icon-tile';
         paintLinkIcon(tile, item, address);
         return tile;
-    }
-
-    function openItem(item, anchor) {
-        const kind = typeof getNavigationItemKind === 'function' ? getNavigationItemKind(item) : '';
-        if (['ai', 'mcp'].includes(kind) && !String(item.model || '').trim() && typeof openResourceDetails === 'function') {
-            openResourceDetails(item, anchor);
-            return;
-        }
-        const preferred = typeof getPreferredUrlInfo === 'function' ? getPreferredUrlInfo(item) : null;
-        if (preferred && preferred.address && typeof openLinkUrl === 'function') {
-            openLinkUrl(item, preferred.address);
-        }
     }
 
     // ---------- 编辑态 ----------
@@ -331,7 +303,7 @@
                     global.homeWidgetEditor?.openGrid();
                     return;
                 }
-                openItem(item, button);
+                activateNavigationItem(item, button);
             });
             button.addEventListener('contextmenu', event => {
                 event.preventDefault();
@@ -339,8 +311,11 @@
                 const preferredNow = typeof getPreferredUrlInfo === 'function' ? getPreferredUrlInfo(item) : null;
                 const address = preferredNow?.address || '';
                 const items = [];
+                if (hasNavigationDetails(item)) {
+                    items.push({ label: '查看详情', icon: 'ri-information-line', onClick: () => activateNavigationItem(item, button) });
+                }
                 if (address && address !== '#') {
-                    items.push({ label: '打开', icon: 'ri-external-link-line', onClick: () => openItem(item, button) });
+                    items.push({ label: '打开地址', icon: 'ri-external-link-line', onClick: () => openLinkUrl(item, getPreferredUrlInfo(item).address) });
                     items.push({ label: '复制链接', icon: 'ri-file-copy-line', onClick: () => copyAddress(address) });
                     items.push({ separator: true });
                 }
@@ -472,6 +447,7 @@
                 { label: '自由桌面', icon: 'ri-layout-grid-line', onClick: () => global.homeDesk.start('layout') },
                 { label: '添加小组件', icon: 'ri-add-circle-line', onClick: () => global.homeDesk.start('library') },
                 { separator: true },
+                { label: '快捷操作', icon: 'ri-command-line', onClick: () => global.openLauncher('> ') },
                 { label: '打开设置', icon: 'ri-settings-3-line', onClick: () => document.getElementById('open-settings')?.click() },
                 { label: '刷新页面', icon: 'ri-refresh-line', onClick: () => global.location.reload() }
             ], event.clientX, event.clientY);

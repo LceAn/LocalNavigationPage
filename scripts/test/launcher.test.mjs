@@ -32,6 +32,9 @@ function fixture(search = '') {
         escapeHTML: String, URLSearchParams, location: { search }
     };
     env.window = env;
+    env.document.addEventListener = () => {};
+    vm.runInNewContext(readFileSync(new URL('../../HTML/js/navigation.js', import.meta.url), 'utf8'), env);
+    env.getNavigationItems = () => links;
     vm.runInNewContext(src, env);
     return { env, overlay, input, results, links, prior, events,
         flush() { for (const group of [frames, timers]) { group.forEach(fn => fn()); group.clear(); } } };
@@ -97,4 +100,26 @@ test('按 > 或全角符号查找桌面操作，用户确认前不切换，中�
     t.env.launchSelectedItem();
     assert.deepEqual(calls, ['居家', 'mcp']);
     assert.equal(t.env.launcherCommands('不存在的名字').length, 0);
+});
+
+test('最近使用统一处理 ID 和老地址，移除失效或停用项目后再截取', () => {
+    const { env } = fixture();
+    const items = [{ ID: 2, url: 'a' }, { ID: 3, urls: [{ address: 'b' }] }, { ID: 4, enabled: false }, { ID: 5 }];
+    const visits = { 4: 99, a: 100, 2: 3, b: 5, 5: -1 };
+    assert.deepEqual(Array.from(env.recentNavigationItems(items, visits, 2), item => item.ID), [3, 2]);
+    assert.deepEqual(Array.from(env.rankLauncherLinks('', items, visits), item => item.ID), [3, 2, 5]);
+    assert.equal(env.lastNavigationVisit({ ID: 'constructor' }, {}), 0);
+});
+
+test('网格、最近和启动器的资源入口进入详情，普通站点打开最新选路，空地址不跳转', () => {
+    const { env } = fixture();
+    const calls = [];
+    env.openResourceDetails = link => calls.push(link.kind);
+    env.openLinkUrl = (link, address) => calls.push(address);
+    env.getPreferredUrlInfo = item => ({ address: item.url || '#' });
+    for (const kind of ['ai', 'mcp', 'skill', 'model', 'service']) env.activateNavigationItem({ kind });
+    env.activateNavigationItem({ kind: 'site', url: 'https://example.org' });
+    env.activateNavigationItem({ kind: 'site' });
+    env.activateNavigationItem({ kind: 'ai', enabled: false });
+    assert.deepEqual(calls, ['ai', 'mcp', 'skill', 'model', 'service', 'https://example.org']);
 });

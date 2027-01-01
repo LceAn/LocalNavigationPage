@@ -56,7 +56,7 @@ function rankLauncherLinks(query, all, recent) {
             rank = name === q ? 4 : name.startsWith(q) ? 3 : terms.every(term => name.includes(term)) ? 2 :
                 terms.some(term => name.includes(term)) ? 1 : 0;
         }
-        hits.push({ link, rank, time: Number(recent[String(link.ID)]) || 0 });
+        hits.push({ link, rank, time: lastNavigationVisit(link, recent) });
     }
     return hits.sort((a, b) => b.rank - a.rank || b.time - a.time).slice(0, 8).map(hit => hit.link);
 }
@@ -115,12 +115,15 @@ function renderLauncherResults(query, preserve = false) {
         const name = escapeHTML(link.name || '未命名');
         const cat = escapeHTML(link.category || '未分组');
         const meta = getUrlChoiceMeta(item.preferredUrl);
-        const resource = ['mcp', 'skill'].includes(getNavigationItemKind(link));
-        const routeLabel = resource ? '' : { local: '内网', tunnel: '隧道', remote: '公网' }[meta.type] || '';
+        const resource = hasNavigationDetails(link);
+        const endpoint = item.preferredUrl?.address;
+        const status = !resource && endpoint && endpoint !== '#' ? window.getCachedStatusForUrl?.(endpoint) : null;
+        const latency = status?.online === false ? '离线' : Number.isFinite(status?.ms) ? Math.round(status.ms) + ' ms' : '';
+        const routeLabel = !endpoint || endpoint === '#' ? '复制' : { local: '内网', tunnel: '隧道', remote: '公网' }[meta.type] || '';
         const icon = '<span class="launcher-item-icon" aria-hidden="true"></span>';
         return `<li class="launcher-item ${idx === launcherSelected ? 'selected' : ''}" role="option" id="launcher-option-${idx}" aria-selected="${idx === launcherSelected}" data-idx="${idx}" tabindex="-1">
             ${icon}
-            <div class="launcher-item-main"><span class="launcher-item-name">${name}</span><span class="launcher-item-meta">${cat}${routeLabel ? ' · ' + routeLabel : ''}</span></div>
+            <div class="launcher-item-main"><span class="launcher-item-name">${name}</span><span class="launcher-item-meta">${cat}${latency ? ' · ' + latency : ''}</span></div>
             <kbd class="launcher-item-route route-${resource ? 'resource' : meta.type}">${resource ? '详情' : routeLabel}</kbd>
         </li>`;
     }).join('');
@@ -146,9 +149,7 @@ function launchSelectedItem() {
     if (item) {
         closeLauncher();
         if (item.run) return item.run();
-        if (['mcp', 'skill'].includes(getNavigationItemKind(item.link))) openResourceDetails(item.link);
-        else if (!getSafeLinkUrls(item.link).length && item.link.copyValue) createCatalogTile(item.link).querySelector('button').click();
-        else openLinkUrl(item.link, item.preferredUrl.address);
+        activateNavigationItem(item.link, launcherReturnFocus);
         return;
     }
     // 无候选：尝试 /前缀 关键词直达搜索（与主搜索框同规则）

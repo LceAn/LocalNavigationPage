@@ -64,6 +64,37 @@ function getNavigationItemKind(item) {
     return /mcp/i.test(hint) ? 'mcp' : /skills?|技能/i.test(hint) ? 'skill' : /ai|智能|大模型|gpt|llm/i.test(hint) ? 'ai' : 'site';
 }
 
+// 新记录以 ID 为准，兼容早期以地址为键的本机记录。
+function lastNavigationVisit(item, recent) {
+    function stamp(key) {
+        const n = key != null && Object.hasOwn(recent, key) ? Number(recent[key]) : 0;
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    const idTime = stamp(item.ID);
+    if (idTime) return idTime;
+    const urls = Array.isArray(item.urls) ? item.urls : [];
+    return urls.reduce((time, url) => Math.max(time, stamp(url?.address)), stamp(item.url));
+}
+function recentNavigationItems(items, recent, max = 6) {
+    return items.filter(link => link.enabled !== false)
+        .map(link => ({ link, time: lastNavigationVisit(link, recent) }))
+        .filter(item => item.time > 0)
+        .sort((a, b) => b.time - a.time)
+        .slice(0, max).map(item => item.link);
+}
+function hasNavigationDetails(item) {
+    return ['mcp', 'skill', 'ai', 'model', 'service'].includes(getNavigationItemKind(item)) ||
+        Boolean(String(item.model || '').trim());
+}
+function activateNavigationItem(item, anchor) {
+    if (!item || item.enabled === false) return;
+    if (hasNavigationDetails(item)) return openResourceDetails(item, anchor);
+    const selected = getPreferredUrlInfo(item);
+    if (selected?.address && selected.address !== '#') return openLinkUrl(item, selected.address);
+    if (item.copyValue || item.remarks) return createCatalogTile(item).querySelector('button').click();
+    window.showMessage?.('此条目没有可用地址，请检查链接设置');
+}
+
 function openNavigation(kind = '') {
     window.setHomeEditing?.(false);
     navigationKind = kind;
