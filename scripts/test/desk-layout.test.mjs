@@ -330,3 +330,19 @@ test('网格吸附在正负半格附近有回差，连续跨格和异常尺寸�
     assert.equal(layout.snap(7, 12), 0);
     assert.equal(layout.snap(-8, 12), -1);
 });
+
+test('九种材质可随布局保存，统一外观只更新可见卡片的底色、玻璃浓度与圆角', () => {
+    assert.equal(layout.surfaces.length, 9);
+    for (const surface of layout.surfaces) {
+        const page = layout.normalize({ looks: {
+            clock: { surface, strength: 'soft', round: 32, scale: 70 },
+            date: { scale: 110, align: 'end', detail: false }
+        } });
+        const next = layout.matchSurfaces(page, 'clock', ['clock', 'date', '__proto__']);
+        assert.deepEqual(plain(next.date), { surface, strength: 'soft', round: 32, scale: 110, align: 'end', detail: false });
+        assert.equal(next.search.surface, 'clear');
+        assert.equal(page.looks.date.surface, 'glass');
+        assert.deepEqual(plain(layout.normalize({ looks: next }).looks.date), plain(next.date));
+    }
+    assert.ok(!layout.normalize({ looks: { date: { strength: 'url(...)' } } }).looks.date.strength);
+});

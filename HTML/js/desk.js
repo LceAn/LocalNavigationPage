@@ -209,6 +209,7 @@
                 frame.querySelector('.desk-resize').hidden = locked;
             }
             frame.dataset.surface = style.surface;
+            frame.dataset.strength = style.strength || 'normal';
             frame.dataset.detail = String(style.detail);
             frame.style.setProperty('--desk-radius', style.round + 'px');
             frame.style.setProperty('--desk-align', style.align);
@@ -838,12 +839,26 @@
             chips(host, '内容大小', [[70, '精巧'], [85, '适中'], [100, '自适应'], [110, '放大']],
                 style.scale, scale => patch({ scale }));
         }
-        chips(host, '底色', [['glass', '玻璃'], ['clear', '透明'], ['paper', '云白'], ['lagoon', '海盐'], ['peach', '杏桃'], ['night', '午夜']],
-            style.surface, value => patch({ surface: value }), 'desk-swatches');
+        chips(host, '底色', Object.entries(L.finishes), style.surface, value => patch({ surface: value }), 'desk-swatches');
+        if (style.surface === 'glass') {
+            chips(host, '玻璃浓度', Object.entries(L.finishesStrength),
+                style.strength || 'normal', strength => patch({ strength }));
+        }
         chips(host, '圆角', [[10, '小'], [22, '中'], [32, '大']], style.round, value => patch({ round: value }));
         if (['title', 'date', 'weather', 'clock'].includes(kind)) {
             chips(host, '对齐', [['start', '居左'], ['center', '居中'], ['end', '居右']], style.align, value => patch({ align: value }));
         }
+        const accents = element('div', 'desk-accent-actions');
+        accents.append(button('desk-secondary', '给可见组件应用相同底色和圆角', 'paint-brush', () => {
+            if (commit({ ...page, looks: L.matchSurfaces(page, kind, visible()) })) {
+                global.showMessage?.('已统一底色和圆角，保留各组件内容样式');
+            }
+        }, '统一底色与圆角'), button('desk-secondary', '恢复' + keyName(kind) + '的默认外观', 'restart', () => {
+            const looks = { ...page.looks };
+            delete looks[kind];
+            commit({ ...page, looks });
+        }, '还原此卡片'));
+        host.append(accents);
         if (tool) host.append(button('desk-secondary', '移出' + keyName(kind), 'subtract', () => removeTool(kind), '移出桌面'));
     }
     function fill(root, key) {

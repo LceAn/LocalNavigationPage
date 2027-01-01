@@ -5,7 +5,12 @@
     const grids = ['4x4', '5x5', '4x6', '6x4', '8x6', '12x6'];
     const builtins = ['title', 'clock', 'date', 'weather', 'search', 'grid'];
     const extras = ['calendar', 'tasks', 'notes', 'focus', 'countdown', 'world', 'progress', 'network', 'tools'];
-    const surfaces = ['glass', 'clear', 'paper', 'lagoon', 'peach', 'night'];
+    const finishes = {
+        glass: '玻璃', clear: '透明', paper: '云白', lagoon: '海盐', peach: '杏桃',
+        night: '午夜', pine: '雾松', iris: '鸢尾', linen: '方格纸'
+    };
+    const surfaces = Object.keys(finishes);
+    const finishesStrength = { soft: '轻透', normal: '标准', solid: '浓郁' };
     const limits = {
         title: [2, 1], clock: [2, 1], date: [2, 1], weather: [2, 1], search: [4, 1], grid: [3, 1],
         calendar: [3, 3], tasks: [3, 2], notes: [3, 2], focus: [3, 2], countdown: [3, 2],
@@ -295,6 +300,7 @@
                     ['tasks', 'focus', 'progress', 'countdown', 'world', 'tools', 'network'].includes(key),
                 scale: [70, 85, 100, 110].includes(style?.scale) ? style.scale : 100,
                 round: [10, 22, 32].includes(style?.round) ? style.round : 22,
+                ...(['soft', 'solid'].includes(style?.strength) ? { strength: style.strength } : {}),
                 align: ['start', 'center', 'end'].includes(style?.align) ? style.align : 'center'
             };
         }
@@ -354,6 +360,19 @@
         return Math.round(value) || 0;
     }
 
+    function matchSurfaces(page, from, keys) {
+        const next = { ...page.looks };
+        if (!Object.hasOwn(next, from)) return next;
+        const { surface, round, strength } = next[from];
+        for (const key of keys) {
+            if (!Object.hasOwn(next, key)) continue;
+            next[key] = { ...next[key], surface, round };
+            if (strength) next[key].strength = strength;
+            else delete next[key].strength;
+        }
+        return next;
+    }
+
     function step(page, key, property, amount) {
         const { cols } = dimensions(page.grid);
         const rect = page.rects[key];
@@ -362,5 +381,5 @@
         return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
     }
 
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces };
 })(typeof window !== 'undefined' ? window : globalThis);

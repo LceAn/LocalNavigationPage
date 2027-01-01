@@ -810,3 +810,53 @@ body.desk-dragging:not(.animations-off) .desk-ghost { transition: background-col
 @media (prefers-reduced-motion: reduce) {
     body.desk-dragging:not(.animations-off) .desk-ghost { transition: none; }
 }
+
+/* 色彩层与文字分开处理，浓度只控制玻璃底色。 */
+.desk-item[data-surface="glass"][data-strength="soft"] {
+    background: color-mix(in srgb, var(--glass-surface) 52%, transparent);
+}
+.desk-item[data-surface="glass"][data-strength="solid"] {
+    background: color-mix(in srgb, var(--bg-secondary) 88%, var(--glass-surface));
+}
+.desk-swatches [data-value="pine"]::before, .desk-item[data-surface="pine"] {
+    background: radial-gradient(ellipse 100% 88% at 93% 133%, #70c5ac5c 0 71%, transparent 72%),
+                radial-gradient(ellipse 104% 83% at 22% 138%, #a5dbb880 0 81%, transparent 82%),
+                linear-gradient(145deg, #f0fbf2, #bceadf);
+}
+.desk-swatches [data-value="iris"]::before, .desk-item[data-surface="iris"] {
+    background: radial-gradient(ellipse at 6% 110%, #a3b6ff73, transparent 62%),
+                radial-gradient(ellipse at 92% 16%, #fde3f3, transparent 72%), #e1dcfc;
+}
+.desk-swatches [data-value="linen"]::before, .desk-item[data-surface="linen"] {
+    background: linear-gradient(90deg, #9552240d 1px, transparent 1px) 50% 50% / 18px 18px,
+                linear-gradient(#9552240d 1px, transparent 1px) 50% 50% / 18px 18px, #faf4e9;
+}
+.dark-mode .desk-item[data-surface="pine"] {
+    background: radial-gradient(ellipse 104% 75% at 76% 107%, #32735e78 0 61%, transparent 62%),
+                radial-gradient(ellipse 70% 80% at 8% 122%, #235548 0 80%, transparent 81%), #103938;
+}
+.dark-mode .desk-item[data-surface="iris"] {
+    background: radial-gradient(ellipse at 87% 18%, #56335b, transparent 73%), linear-gradient(120deg, #212f58, #29204b);
+}
+.dark-mode .desk-item[data-surface="linen"] {
+    background: linear-gradient(90deg, #ffe4c90a 1px, transparent 1px) 50% 50% / 18px 18px,
+                linear-gradient(#ffe4c90a 1px, transparent 1px) 50% 50% / 18px 18px, #352f2a;
+}
+.desk-accent-actions { display: flex; gap: 7px; flex-wrap: wrap; margin: 4px 0; }
+.desk-accent-actions .desk-secondary { margin-top: 4px; }
+:is(.widget-editor,#widget-studio) .desk-group .desk-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+}
+:is(.widget-editor,#widget-studio) .desk-swatches .widget-chip {
+    justify-content: center;
+    padding-inline: 4px;
+}
+.desk-swatches .widget-chip::before { flex-shrink: 0; width: 17px; height: 17px; }
+@media (prefers-reduced-transparency: reduce) {
+    body.home-glass-enabled .desk-item[data-surface="glass"][data-strength] {
+        background: var(--bg-secondary);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
