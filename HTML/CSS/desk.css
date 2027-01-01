@@ -931,3 +931,23 @@ body.desk-dragging:not(.animations-off) .desk-ghost { transition: background-col
 .desk-map-tile[data-module="clock"] { background: rgb(var(--primary-rgb) / .14); color: var(--tone-active); }
 .desk-map-tile.is-pinned { border: 1px dashed var(--tone-active); }
 .desk-map-tile:hover, .desk-map-tile:focus-visible { background: var(--tone-fill); color: white; }
+
+.desk-transfer > a.desk-secondary { margin: 0; text-decoration: none; box-sizing: border-box; }
+.desk-manual { grid-column: 1 / -1; padding-block: 2px; }
+.desk-manual summary { cursor: pointer; font-size: 12px; color: var(--tone-active); padding: 6px 2px; }
+.desk-manual button { margin-right: 6px; display: inline-flex; gap: 5px; align-items: center; }
+.desk-transfer-text {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-height: 74px;
+    resize: vertical;
+    padding: 9px;
+    margin-block: 4px 7px;
+    background: var(--glass-card);
+    border: 1px solid var(--glass-line);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font: 12px/1.55 ui-monospace, monospace;
+    overflow-wrap: anywhere;
+}

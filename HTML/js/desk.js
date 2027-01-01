@@ -775,48 +775,85 @@
         input.type = 'file';
         input.accept = '.json,application/json';
         input.hidden = true;
-        const download = button('desk-secondary', '导出当前桌面布局', 'download-2', () => {
-            const json = JSON.stringify(L.pack(page, titleShown()), null, 2);
-            const data = new Blob([json], { type: 'application/json' });
-            const a = element('a', '');
-            a.download = 'home-' + page.grid + '-' + new Date().toISOString().slice(0, 10) + '.json';
-            a.href = URL.createObjectURL(data);
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-        }, '导出布局');
+        const snapshot = () => JSON.stringify(L.pack(page, titleShown()));
+        const download = element('a', 'desk-secondary', '导出布局');
+        download.setAttribute('aria-label', '导出当前桌面布局');
+        download.prepend(element('i', 'ri-download-2-line'));
+        download.href = '#';
+        download.download = 'home-' + page.grid + '-' + new Date().toISOString().slice(0, 10) + '.json';
+        download.addEventListener('click', () => {
+            const uri = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' }));
+            download.href = uri;
+            setTimeout(() => URL.revokeObjectURL(uri), 60000);
+        });
         const pick = button('desk-secondary', '从文件导入桌面布局', 'upload-2', () => input.click(), '导入布局');
         const preview = element('div', 'desk-transfer-preview');
+        const manual = element('details', 'desk-manual');
+        const toggle = element('summary', '', '通过文本迁移');
+        const field = element('textarea', 'desk-transfer-text');
+        field.setAttribute('aria-label', '布局文本');
+        field.placeholder = '粘贴其他设备导出的布局文本';
+        field.spellcheck = false;
+        field.rows = 3;
+        field.maxLength = 131072;
+        const copy = button('widget-chip', '复制当前布局文本', 'file-copy', async () => {
+            const value = snapshot();
+            field.value = value;
+            invalidate();
+            field.focus();
+            field.select();
+            try {
+                await global.navigator.clipboard.writeText(value);
+                global.showMessage?.('已复制当前布局');
+            } catch {
+                global.showMessage?.('已选中布局文本，请手动复制');
+            }
+        }, '复制当前布局');
+        const check = button('widget-chip', '预览粘贴的布局', 'eye', () => {
+            invalidate();
+            inspect(field.value, check);
+        }, '预览文本');
+        manual.append(toggle, field, copy, check);
         preview.hidden = true;
         let selection = 0;
-        input.addEventListener('change', async () => {
-            const file = input.files?.[0];
-            input.value = '';
-            if (!file) return;
-            const request = ++selection;
+        function invalidate() {
+            selection++;
             preview.hidden = true;
-            let layout;
-            try {
-                if (file.size <= 128 * 1024) layout = L.unpack(JSON.parse((await file.text()).replace(/^\uFEFF/, '')), narrow.matches, titleShown());
-            } catch { /* 格式提示与版本提示统一在下方给出 */ }
-            if (!host.isConnected || !input.isConnected || request !== selection) return;
-            if (!layout) return global.showMessage?.('请选择由「导出布局」生成的 JSON 文件，最大 128 KB', 'error');
-            const text = '预览 ' + layout.grid.replace('x', ' × ') + ' · ' + layout.extras.length + ' 个小组件';
+            preview.replaceChildren();
+        }
+        field.addEventListener('input', invalidate);
+        function inspect(text, origin) {
+            const layout = L.parseTransfer(text, narrow.matches, titleShown());
+            if (!layout) return global.showMessage?.('请选择有效的布局 JSON 文件或粘贴布局文本，最大 128 KB', 'error');
+            const summary = '预览 ' + layout.grid.replace('x', ' × ') + ' · ' + layout.extras.length + ' 个小组件';
             const accept = button('widget-chip', '应用导入的桌面布局', '', () => {
                 if (commit({ ...layout, saved: page.saved, clockSize: page.clockSize })) {
-                    preview.hidden = true;
+                    invalidate();
                     global.showMessage?.('已应用布局，收藏与个人内容已保留');
                 }
             }, '应用');
             const cancel = button('widget-chip', '取消导入桌面布局', '', () => {
-                preview.hidden = true;
-                pick.focus();
+                invalidate();
+                origin.focus();
             }, '取消');
-            preview.replaceChildren(miniature(layout), element('strong', '', text), accept, cancel);
+            preview.replaceChildren(miniature(layout), element('strong', '', summary), accept, cancel);
             preview.hidden = false;
             preview.scrollIntoView({ block: 'nearest' });
             accept.focus({ preventScroll: true });
+        }
+        input.addEventListener('change', async () => {
+            const file = input.files?.[0];
+            input.value = '';
+            if (!file) return;
+            invalidate();
+            const request = selection;
+            let text;
+            try {
+                if (file.size <= 128 * 1024) text = await file.text();
+            } catch { /* 与无效文件使用同一条提示 */ }
+            if (input.isConnected && request === selection) inspect(text, pick);
         });
-        actions.append(download, pick, input, preview);
+        actions.append(download, pick, input, manual, preview);
         host.append(actions, element('p', 'widget-tip', '只迁移当前排列和卡片外观。链接、其他收藏、便签和待办都留在原处。'));
     }
 

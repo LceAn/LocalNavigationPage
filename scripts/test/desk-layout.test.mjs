@@ -413,3 +413,11 @@ test('桌面总览按位置排序并折叠空白行，仍能定位远端和固�
     }
     assert.equal(layout.overview(page, []).length, 0);
 });
+
+test('文件与文本走同一个解析入口，容忍 BOM 和首尾空白，拒绝截断或超长内容', () => {
+    const json = JSON.stringify(layout.pack(layout.template('12x6', 'today')));
+    assert.equal(layout.parseTransfer('\uFEFF \n' + json + '\r\n').grid, '12x6');
+    assert.equal(layout.parseTransfer(json, true).grid, '4x6');
+    assert.equal(layout.parseTransfer(' '.repeat(131072) + json), null);
+    for (const value of [undefined, '', 'null', json.slice(0, -2), '<b>hello</b>']) assert.equal(layout.parseTransfer(value), null);
+});

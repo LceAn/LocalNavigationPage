@@ -380,6 +380,12 @@
         return layout;
     }
 
+    function parseTransfer(text, mobile = false, showTitle = false) {
+        if (typeof text !== 'string' || !text.trim() || text.length > 131072) return null;
+        try { return unpack(JSON.parse(text.trim()), mobile, showTitle); }
+        catch { return null; }
+    }
+
     function reviseSaved(page, index, newName, replace, mobile, showTitle) {
         const name = typeof newName === 'string' && newName.trim().slice(0, 20);
         if (!name || !Number.isInteger(index) || index < 0 || index > page.saved.length || index >= 4 ||
@@ -424,5 +430,5 @@
         return delta(key, rect, x ? amount : 0, x ? 0 : amount, property === 'w' || property === 'h', cols, 127);
     }
 
-    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved, pack, unpack, overview };
+    global.DeskLayout = { grids, builtins, extras, surfaces, dimensions, sizes, fit, intersects, arrange, compact, template, templateName, adaptTitle, normalize, changeGrid, delta, step, sameBox, snap, finishes, finishesStrength, matchSurfaces, reviseSaved, pack, unpack, overview, parseTransfer };
 })(typeof window !== 'undefined' ? window : globalThis);
