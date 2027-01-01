@@ -1,0 +1,168 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../../HTML/js/desk-widgets.js', import.meta.url), 'utf8');
+
+function fixture() {
+    const data = new Map();
+    const handlers = {};
+    const notices = [];
+    let writable = true;
+    let confirms = 0;
+    class Element {
+        constructor(tag) {
+            this.tag = tag;
+            this.children = [];
+            this.dataset = {};
+            this.listeners = {};
+            this.value = this.textContent = '';
+            this.style = { setProperty() {} };
+        }
+        setAttribute(name, value) { this[name] = value; }
+        append(...children) { this.children.push(...children); }
+        prepend(...children) { this.children.unshift(...children); }
+        get firstElementChild() { return this.children[0]; }
+        replaceChildren(...children) { this.children = [...children]; }
+        addEventListener(type, fn) { this.listeners[type] = fn; }
+        fire(type) { this.listeners[type]({ target: this, preventDefault() {} }); }
+        focus() { document.activeElement = this; }
+        blur() { document.activeElement = null; this.fire('blur'); }
+        findAll(test) {
+            return [this, ...this.children.flatMap(c => c instanceof Element ? c.findAll(test) : [])].filter(test);
+        }
+        get(label) {
+            const el = this.findAll(c => c['aria-label'] === label)[0];
+            assert.ok(el, 'missing ' + label);
+            return el;
+        }
+        querySelectorAll(tag) { return this.findAll(c => c.tag === tag); }
+        input(value) { this.value = value; this.fire('input'); }
+    }
+    const document = {
+        createElement: tag => new Element(tag), addEventListener() {}, hidden: true,
+        body: { classList: { contains() { return false; } } }
+    };
+    const host = {
+        document, clearTimeout() {},
+        addEventListener(type, handler) { handlers[type] = handler; },
+        confirm() { confirms++; return false; },
+        showMessage(text) { notices.push(text); },
+        localStorage: {
+            getItem(key) { return data.get(key) ?? null; },
+            setItem(key, value) {
+                if (!writable) throw new Error('QuotaExceededError');
+                data.set(key, value);
+            }
+        }
+    };
+    vm.runInNewContext(source, host);
+    return {
+        data, notices, host,
+        block(value) { writable = !value; },
+        confirmations() { return confirms; },
+        mount(key) {
+            host.DeskWidgets.unmount(key);
+            return host.DeskWidgets.mount(key, new Element('div'));
+        },
+        storage(key, value) {
+            data.set('lnp:desk:' + key, JSON.stringify(value));
+            handlers.storage({ key: 'lnp:desk:' + key });
+        }
+    };
+}
+
+test('待办草稿跨抽屉保留，提交、勾选和移除只影响本机组件', () => {
+    const page = fixture();
+    let tasks = page.mount('tasks');
+    tasks.get('添加待办').input('  读书  ');
+    tasks = page.mount('tasks');
+    assert.equal(tasks.get('添加待办').value, '  读书  ');
+    tasks.querySelectorAll('form')[0].fire('submit');
+    assert.equal(tasks.get('添加待办').value, '');
+    const checkbox = tasks.querySelectorAll('input').find(el => el.type === 'checkbox');
+    checkbox.checked = true;
+    checkbox.fire('change');
+    assert.equal(JSON.parse(page.data.get('lnp:desk:tasks'))[0].done, true);
+    tasks.get('删除待办 读书').fire('click');
+    assert.deepEqual([...page.data.keys()], ['lnp:desk:tasks']);
+    assert.deepEqual(JSON.parse(page.data.get('lnp:desk:tasks')), []);
+});
+
+test('便签写入失败保留未保存草稿，重新挂载和下一次输入可以恢复', () => {
+    const page = fixture();
+    const field = page.mount('notes').get('便签内容');
+    field.input('原文');
+    page.block(true);
+    field.input('本地草稿');
+    assert.equal(JSON.parse(page.data.get('lnp:desk:notes')), '原文');
+    assert.ok(page.notices.at(-1).includes('尚未保存'));
+    const reopened = page.mount('notes').get('便签内容');
+    assert.equal(reopened.value, '本地草稿');
+    page.block(false);
+    reopened.input('本地草稿已完成');
+    assert.equal(page.mount('notes').get('便签内容').value, '本地草稿已完成');
+});
+
+test('另一标签更新时保留手头正在编辑的便签，取消覆盖后载入最新文本', () => {
+    const page = fixture();
+    const field = page.mount('notes').get('便签内容');
+    field.focus();
+    field.input('草稿 A');
+    page.storage('notes', '另一页 B');
+    assert.equal(field.value, '草稿 A');
+    field.input('草稿 A2');
+    assert.equal(JSON.parse(page.data.get('lnp:desk:notes')), '另一页 B');
+    field.blur();
+    assert.equal(page.confirmations(), 1);
+    assert.equal(field.value, '另一页 B');
+});
+
+test('倒数日的半成品不会因重新展开首页丢失，保存后读取日期及名称', () => {
+    const page = fixture();
+    let widget = page.mount('countdown');
+    widget.get('事件名称').value = '周末出行';
+    widget.get('目标日期').value = '2033-10-22';
+    widget.querySelectorAll('form')[0].fire('input');
+    widget = page.mount('countdown');
+    assert.equal(widget.get('事件名称').value, '周末出行');
+    assert.equal(widget.get('目标日期').value, '2033-10-22');
+    widget.querySelectorAll('form')[0].fire('submit');
+    assert.deepEqual(JSON.parse(page.data.get('lnp:desk:countdown')), { name: '周末出行', date: '2033-10-22' });
+    assert.equal(page.mount('countdown').querySelectorAll('form')[0].hidden, true);
+});
+
+test('AI 工具箱显示分类数量并使用现有导航入口', () => {
+    const page = fixture();
+    const opened = [];
+    Object.assign(page.host, {
+        getNavigationItems: () => ['web', 'mcp', 'mcp', 'ai', 'skill'],
+        getNavigationItemKind: key => key,
+        openNavigation: key => opened.push(key)
+    });
+    const box = page.mount('tools');
+    assert.equal(box.get('打开 MCP').querySelectorAll('small')[0].textContent, 2);
+    for (const key of ['AI', 'MCP', 'Skills']) box.get('打开 ' + key).fire('click');
+    assert.deepEqual(opened, ['ai', 'mcp', 'skill']);
+    assert.equal(page.data.size, 0);
+});
+
+test('线路卡复用浏览器已有探测结果，自动排除本地路径和重复地址', () => {
+    const page = fixture();
+    const lookedUp = [];
+    Object.assign(page.host, {
+        getNavigationItems: () => ['https://app.test/', 'file:///example', 'https://app.test/', 'http://server.test/'],
+        getSafeLinkUrls: address => [{ address }],
+        getProbeIntervalMs: () => 60000,
+        getCachedStatusForUrl(address) {
+            lookedUp.push(address);
+            return address.startsWith('https:') ? { online: true, ms: 23.1 } : null;
+        }
+    });
+    const card = page.mount('network');
+    assert.deepEqual(lookedUp, ['https://app.test/', 'http://server.test/']);
+    assert.equal(card.querySelectorAll('small')[0].textContent, '最快 23 ms');
+    assert.deepEqual(card.querySelectorAll('strong').slice(1).map(n => n.textContent), [1, 0, 1]);
+    assert.equal(page.data.size, 0);
+});

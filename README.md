@@ -1,8 +1,8 @@
 # Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.100.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.101.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-455-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-477-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -246,6 +246,12 @@ Settings → Page Layout → Shortcut Panel → Open mode: **new tab** (default)
 
 Use the pencil on the icon grid, right-click a blank area, or go to **Settings → Interface → Home widgets**. Select a visible widget or use the edit bar to restore a hidden one. Choose a centered, left-aligned, search-first or split layout. Choosing a preset returns floating clocks and search bars to the page. Split layouts stack on small screens. These display preferences are saved in the current browser.
 
+### Freeform desktop and widgets
+
+Right-click a blank area and choose **自由桌面**, or enable it under **Settings → Interface → Home widgets → Layout**. Drag the upper-left label to move a widget or the lower-right handle to resize it. Select the clock to preview 15 faces. You can also drag to change the clock size in the regular layout.
+
+Try the lightweight, focus, calendar or services preset, or save your own arrangements. Add a calendar, tasks, notes, a focus timer, a countdown, world clocks, time progress, route health or an AI toolbox. Grid layouts are separate for narrow and wide screens. Personal widget contents stay in this browser. See the [desktop guide in Chinese](docs/HOME-DESK.md).
+
 ### Appearance and shortcuts
 
 Choose a preview in **Settings → Interface → Theme & texture → Interface theme**. **Classic** brings back the soft gradient, inline clock and compact icons from 1.98. **Tide** keeps the waves, large clock and spacious layout from 1.99. You can also search settings for “旧版” or “新版”.
@@ -344,7 +350,7 @@ docs/                       # API, schema, deploy, changelog, polish log
 ## Development
 
 ```bash
-npm test               # 455 unit tests
+npm test               # 477 unit tests
 npm run validate       # JSON / resources / syntax / version consistency
 npm run serve          # Dev server + REST API
 npm run scan -- --deep # Service scanner with AI/MCP discovery

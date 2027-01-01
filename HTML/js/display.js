@@ -141,7 +141,18 @@ function updateTimeDisplay(force = false) {
     ].join('|');
 
     if (timeDisplayCache.timeElement && (force || timeDisplayCache.lastTimeText !== timeText)) {
-        timeDisplayCache.timeElement.innerHTML = timeMarkup;
+        const time = timeDisplayCache.timeElement;
+        const dial = settings.clockStyle === 'analog'
+            ? '<span class="clock-dial" aria-hidden="true"><b></b><b></b>' + (settings.showSeconds ? '<b></b>' : '') + '</span>'
+            : '';
+        time.innerHTML = timeMarkup + dial;
+        if ((dial || settings.clockStyle === 'orbit') && time.style?.setProperty) {
+            const second = now.getSeconds();
+            const minute = now.getMinutes() + (settings.showSeconds ? second / 60 : 0);
+            time.style.setProperty('--dial-h', (now.getHours() % 12 * 30 + minute / 2) + 'deg');
+            time.style.setProperty('--dial-m', (minute * 6) + 'deg');
+            time.style.setProperty('--dial-s', (second * 6) + 'deg');
+        }
         if (typeof timeDisplayCache.timeElement.setAttribute === 'function') {
             timeDisplayCache.timeElement.setAttribute('aria-label', timeText);
         }
@@ -150,6 +161,10 @@ function updateTimeDisplay(force = false) {
 
     if (timeDisplayCache.dateElement && (force || timeDisplayCache.lastDateText !== dateText)) {
         timeDisplayCache.dateElement.textContent = dateText;
+        if (timeDisplayCache.dateElement.dataset) {
+            timeDisplayCache.dateElement.dataset.weekday = '周' + '日一二三四五六'[now.getDay()];
+            timeDisplayCache.dateElement.dataset.day = String(now.getDate()).padStart(2, '0');
+        }
         timeDisplayCache.lastDateText = dateText;
     }
 
@@ -161,7 +176,7 @@ function updateTimeDisplay(force = false) {
     }
 }
 
-const CLOCK_STYLES = ['default', 'bold', 'mono', 'outline', 'stacked', 'light', 'flip', 'duotone', 'gradient', 'glow', 'retro', 'serif'];
+const CLOCK_STYLES = ['default', 'bold', 'mono', 'outline', 'stacked', 'light', 'flip', 'duotone', 'gradient', 'glow', 'retro', 'serif', 'analog', 'orbit', 'blocks'];
 const CLOCK_LAYOUTS = ['default', 'right-rail', 'hero', 'watermark', 'corner'];
 
 function applyClockStyle(style = 'default') {

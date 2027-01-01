@@ -6,12 +6,13 @@
         homeFlow: { center: '经典居中', left: '左对齐', first: '搜索在上', split: '左右分栏' },
         homeGap: { regular: '标准', close: '紧凑', airy: '舒展' },
         infoFlow: { stack: '时钟在上', row: '横排', column: '纵排' },
-        titleLook: { simple: '简洁', accent: '渐变', plaque: '玻璃铭牌' },
+        titleLook: { simple: '简洁', accent: '渐变', plaque: '玻璃铭牌', serif: '书卷', badge: '标签', line: '侧边线' },
         titlePlace: { top: '信息条上方', bottom: '信息条下方' },
-        dateLook: { simple: '简洁', pill: '胶囊', calendar: '日历签' },
-        weatherLook: { simple: '简洁', pill: '胶囊', card: '气象卡' },
+        dateLook: { simple: '简洁', pill: '胶囊', calendar: '日历签', ticket: '星期票', leaf: '台历' },
+        weatherLook: { simple: '简洁', pill: '胶囊', card: '气象卡', icon: '大图标', sky: '天空渐变' },
         searchWidth: { regular: '标准', narrow: '精简', wide: '宽屏' },
-        gridLook: { square: '圆角', round: '圆形', row: '横向卡片' }
+        gridLook: { square: '圆角', round: '圆形', row: '横向卡片', board: '玻璃托盘', tile: '独立方卡', halo: '光环' },
+        panelLook: { standard: '标准', soft: '悬浮', edge: '细描边', stripe: '标记色' }
     };
     const CONFIG = {
         layout: {
@@ -54,11 +55,18 @@
         },
         panel: {
             title: '快捷面板', icon: 'dashboard',
-            groups: [['布局', 'shortcut-panel-layout'], ['密度', 'home-density-select'], ['背景', 'shortcut-panel-surface']],
+            groups: [['卡片外观', 'panelLook'], ['布局', 'shortcut-panel-layout'], ['密度', 'home-density-select'], ['背景', 'shortcut-panel-surface']],
             toggles: [['显示最近使用', 'show-recent-links']]
         }
     };
 
+    if (global.homeDesk) {
+        CONFIG.library = { title: '小组件', icon: 'add-circle', groups: [], toggles: [] };
+    }
+    function configFor(kind) {
+        const tool = global.DeskWidgets?.catalog[kind];
+        return tool ? { title: tool[0], icon: tool[1], groups: [], toggles: [] } : CONFIG[kind];
+    }
     const infoParts = ['show-time-toggle', 'show-date-toggle', 'show-weather-toggle'];
     const byId = id => document.getElementById(id);
     const storageKey = 'homeWidgetLayout';
@@ -91,6 +99,28 @@
     }
 
     function choose(key, value) {
+        if (!global.homeDesk) return applyChoice(key, value);
+        const current = () => OPTIONS[key] ? layout[key] : byId(key).value;
+        const before = current();
+        const apply = option => {
+            global.homeDesk.motion(() => applyChoice(key, option));
+            if (key === 'clock-style-select' && !global.matchMedia('(prefers-reduced-motion: reduce)').matches
+                    && !document.body.classList.contains('animations-off')) {
+                byId('current-time').animate?.([{ opacity: .45 }, { opacity: 1 }], { duration: 200 });
+            }
+        };
+        if (before === value && key !== 'homeFlow') return;
+        apply(value);
+        if (current() !== value || !['clock-style-select', 'dateLook', 'date-format-select', 'weatherLook',
+            'titleLook', 'search-box-style', 'panelLook', 'homeGap', 'titlePlace', 'searchWidth'].includes(key)) return;
+        global.homeDesk.rememberStyle(redo => {
+            if (current() !== (redo ? before : value)) return false;
+            apply(redo ? value : before);
+            return true;
+        });
+    }
+
+    function applyChoice(key, value) {
         if (!OPTIONS[key]) return write(key, value);
         if (key === 'gridLook' && value === 'row') write('home-icon-grid-show-name', true);
         // 只在主动选择整页预设时把悬浮组件放回文档流，加载旧偏好时保持原位置。
@@ -128,15 +158,31 @@
 
     function group(label, key) {
         const block = element('div', 'widget-editor-group');
+        if (['homeFlow', 'homeGap', 'infoFlow', 'titlePlace', 'searchWidth', 'clock-layout-select', 'search-layout-select'].includes(key)) {
+            block.classList.add('widget-flow-only');
+        }
         const chips = element('div', 'widget-chips');
         chips.setAttribute('role', 'group');
         chips.setAttribute('aria-label', label);
         const options = OPTIONS[key] ? Object.entries(OPTIONS[key])
             : Array.from(byId(key).options, opt => [opt.value, opt.textContent]);
+        if (key === 'clock-style-select' && global.homeDesk) {
+            const priority = ['analog', 'blocks', 'orbit'];
+            const rank = ([value]) => priority.includes(value) ? priority.indexOf(value) : priority.length;
+            options.sort((a, b) => rank(a) - rank(b));
+        }
         for (const [value, name] of options) {
             const chip = button('widget-chip', name, null, () => choose(key, value));
             chip.dataset.option = key;
             chip.value = value;
+            if (key === 'clock-style-select' && global.homeDesk) {
+                chips.classList.add('desk-faces');
+                const sample = element('span', 'desk-face');
+                sample.setAttribute('aria-hidden', 'true');
+                sample.append(element('b', '', '09'), element('span', '', ':'), element('b', '', '41'));
+                chip.dataset.face = value;
+                chip.prepend(sample);
+            }
             if (key === 'homeFlow') {
                 chips.classList.add('widget-previews');
                 const drawing = element('span', 'widget-diagram');
@@ -210,7 +256,10 @@
     }
 
     function fill(root, kind) {
-        const config = CONFIG[kind];
+        const config = configFor(kind);
+        if (kind === 'clock' && global.homeDesk) root.append(group('样式', 'clock-style-select'));
+        global.homeDesk?.fill(root, kind);
+        if (kind === 'library' || global.DeskWidgets?.catalog[kind]) return;
         if (config.text) root.append(textRow(...config.text));
         if (kind === 'weather') {
             const reload = element('button', 'widget-weather-reload', '刷新天气');
@@ -229,9 +278,12 @@
         if (kind === 'grid') {
             root.append(element('p', 'widget-tip', '拖动图标可手动排序。横向卡片按可用宽度排列，需开启显示名称。'));
         } else if (kind === 'layout') {
-            root.append(element('p', 'widget-tip', '选择整体排列会将悬浮的时钟和搜索框放回页面。窄屏时左右分栏自动上下排列。'));
+            root.append(element('p', 'widget-tip widget-flow-only', '选择整体排列会将悬浮的时钟和搜索框放回页面。窄屏时左右分栏自动上下排列。'));
         }
-        for (const [label, key] of config.groups) root.append(group(label, key));
+        for (const [label, key] of config.groups) {
+            if (key === 'clock-style-select' && global.homeDesk) continue;
+            root.append(group(label, key));
+        }
         const toggles = element('div', 'widget-editor-toggles');
         for (const toggle of config.toggles) toggles.append(toggleRow(...toggle));
         root.append(toggles);
@@ -239,18 +291,22 @@
     }
 
     function mark(root, kind) {
+        if (global.DeskWidgets?.catalog[kind]) kind = 'library';
         root.querySelectorAll('[data-widget]').forEach(el => {
             el.setAttribute('aria-pressed', String(el.dataset.widget === kind));
         });
     }
 
-    function close() {
-        if (!panel) return;
+    function close(switching = false) {
+        if (!panel || panel.hidden) return;
+        const before = switching !== true && editing() && global.homeDesk?.isActive() ? global.homeDesk.capture() : null;
         if (panel.contains(document.activeElement)) document.activeElement.blur();
         panel.hidden = true;
         anchor?.classList.remove('is-widget-editing');
         anchor = active = null;
         mark(dock, null);
+        if (before) global.homeDesk.animate(before);
+        else if (switching !== true && editing()) global.homeDesk?.settleClock();
     }
 
     function position() {
@@ -262,11 +318,13 @@
         panel.style.top = Math.max(10, Math.min(top, innerHeight - height - 10)) + 'px';
     }
 
-    function open(kind) {
-        if (kind === active) return close();
-        close();
+    function open(kind, force = false) {
+        if (kind === active && !force) return close();
+        const before = panel.hidden && editing() && global.homeDesk?.isActive() ? global.homeDesk.capture() : null;
+        close(true);
         active = kind;
-        const config = CONFIG[kind];
+        const config = configFor(kind);
+        global.homeDesk?.select(kind);
         anchor = config.target ? document.querySelector(config.target) : null;
         anchor?.classList.add('is-widget-editing');
         mark(dock, kind);
@@ -282,6 +340,10 @@
         fill(panel, kind);
         panel.scrollTop = 0;
         position();
+        if (before) global.homeDesk.animate(before);
+        if (editing() && global.homeDesk?.isActive()) {
+            requestAnimationFrame(() => { if (kind === active) global.homeDesk.reveal(kind); });
+        }
     }
 
     function toolbar(action) {
@@ -293,6 +355,11 @@
             tab.dataset.widget = kind;
             tab.dataset.keywords = [config.title, ...config.groups.map(([name]) => name),
                 ...config.toggles.map(([name]) => name), ...(kind === 'grid' ? ['常用图标', '图标网格', '图标大小', '手动排序'] : [])].join('|');
+            if (kind === 'library') {
+                tab.dataset.keywords += '|便签|待办|月历|日历|番茄钟|计时|倒数日|时区|时间进度|线路概览|AI 工具箱';
+            }
+            if (kind === 'layout') tab.dataset.keywords += '|自由桌面|拖动|网格|模板|缩放';
+            if (kind === 'clock') tab.dataset.keywords += '|字号|指针表盘|环形刻度';
             tab.title = config.title;
             tab.setAttribute('aria-label', config.title);
             tab.setAttribute('aria-pressed', 'false');
@@ -304,6 +371,7 @@
     function setEditing(value) {
         close();
         dock.hidden = !value;
+        global.homeDesk?.setEditing(value);
         document.querySelector('.home-header .search-container').inert = value;
         if (value) dock.querySelector('button').focus({ preventScroll: true });
         else byId('home-grid-edit')?.focus({ preventScroll: true });
@@ -335,12 +403,14 @@
             body.replaceChildren();
             fill(body, selected);
         }
+        global.homeWidgetEditor.show = kind => editing() ? open(kind, true) : select(kind);
         studio.append(toolbar(select), body);
         select(selected);
         byId('edit-home-now').addEventListener('click', () => {
             global.closeSettingsPanel();
             if (document.body.classList.contains('navigation-open')) global.closeNavigation();
-            global.setHomeEditing(true);
+            if (global.homeDesk) global.homeDesk.start(null, false);
+            else global.setHomeEditing(true);
             if (selected !== 'layout') open(selected);
         });
 
@@ -350,6 +420,7 @@
             // 搜索内容在编辑时 inert，外壳接收点击。图标本身仍由拖放、添加和移除处理。
             const hit = kind === 'search' ? target.parentElement : target;
             hit.addEventListener('click', event => {
+                if (document.body.classList.contains('desk-preview')) return;
                 if (!editing() && !target.classList.contains('is-widget-editable')) return;
                 if (kind === 'grid' && event.target !== target) return;
                 event.stopPropagation();
@@ -359,6 +430,7 @@
         }
         document.addEventListener('pointerdown', event => {
             if (panel.hidden || panel.contains(event.target) || dock.contains(event.target)) return;
+            if (editing() && event.target.closest?.('.desk-item, .desk-bar-controls, .desk-font-grip')) return;
             if (anchor?.contains(event.target) || (active === 'search' && anchor.parentElement.contains(event.target))) return;
             close();
         });
@@ -392,7 +464,7 @@
         requestAnimationFrame(sync);
     }
 
-    global.homeWidgetEditor = { setEditing, openGrid: () => open('grid') };
+    global.homeWidgetEditor = { setEditing, dismiss: close, openGrid: () => open('grid') };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
     else bind();
 })(typeof window !== 'undefined' ? window : globalThis);

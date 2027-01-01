@@ -119,7 +119,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function handleScroll() {
-        if (document.body.classList.contains('navigation-open')) {
+        if (document.body.classList.contains('navigation-open') || document.body.classList.contains('desk-active')) {
             searchContainer.classList.remove('fixed');
             ticking = false;
             return;
@@ -1234,7 +1234,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // 这里一律按"已知 key 才合并"处理，避免脏数据写入
         const knownKeys = new Set([
             ...V1_KEYS_TO_MIGRATE, 'interfaceTheme', 'homeWidgetLayout',
-            'customPrimary', 'classicCustomPrimary', 'classicHomeVisualSettings'
+            'customPrimary', 'classicCustomPrimary', 'classicHomeVisualSettings', 'homeDesk'
         ]);
         Object.entries(settings).forEach(([key, value]) => {
             if (!knownKeys.has(key) || value == null) return;
@@ -1638,7 +1638,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 版本检测功能
-    const currentVersion = '1.100.1';
+    const currentVersion = '1.101.0';
     document.getElementById('current-version').textContent = currentVersion;
     
     function renderVersionStatus(latestVersion) {
@@ -1939,7 +1939,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 搜索框视觉样式
-    const SEARCH_BOX_STYLES = ['glass', 'solid', 'outline', 'minimal', 'square'];
+    const SEARCH_BOX_STYLES = ['glass', 'solid', 'outline', 'minimal', 'square', 'prism', 'porcelain', 'ink'];
     function applySearchBoxStyle(style = 'glass') {
         const selected = SEARCH_BOX_STYLES.includes(style) ? style : 'glass';
         SEARCH_BOX_STYLES.forEach(name => document.body.classList.toggle(`search-style-${name}`, name === selected));
@@ -1953,7 +1953,7 @@ document.addEventListener("DOMContentLoaded", function () {
         searchBoxStyleSelect.addEventListener('change', function() {
             const style = applySearchBoxStyle(this.value);
             setSetting('searchBoxStyle', style);
-            const labels = { glass: '玻璃胶囊', solid: '纯色卡片', outline: '描边轻量', minimal: '下划线极简', square: '方角紧凑' };
+            const labels = { glass: '玻璃胶囊', solid: '纯色卡片', outline: '描边轻量', minimal: '下划线极简', square: '方角紧凑', prism: '流光描边', porcelain: '白瓷', ink: '墨色' };
             showMessage('搜索框样式：' + (labels[style] || ''));
         });
     }

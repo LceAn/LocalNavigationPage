@@ -12,7 +12,10 @@ function setNavigationQuery(value) {
 }
 
 function transitionNavigationLayout(updateLayout) {
-    const elements = [...document.querySelectorAll('.home-header > .page-header, .home-header > .search-container-wrapper, .top-right-buttons')];
+    const selector = window.homeDesk?.isActive()
+        ? '#current-time, .home-header .search-container-wrapper, .top-right-buttons'
+        : '.home-header > .page-header, .home-header > .search-container-wrapper, .top-right-buttons';
+    const elements = [...document.querySelectorAll(selector)];
     // 两个搜索框保留各自的输入和键盘行为。切换时从旧框的位置过渡到可见的新框。
     const visibleLayer = element => {
         if (element.matches?.('.search-container-wrapper') && document.body.classList.contains('navigation-open')) {
@@ -24,6 +27,7 @@ function transitionNavigationLayout(updateLayout) {
     navigationLayoutAnimations.forEach(animation => animation.cancel());
     navigationLayoutAnimations = [];
     updateLayout();
+    if (window.homeDesk?.isActive()) window.homeDesk.board();
     if (document.body.classList.contains?.('animations-off') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     elements.map(visibleLayer).forEach((element, index) => {

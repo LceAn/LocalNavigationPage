@@ -134,6 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
     menu.setAttribute('aria-label', '页面布局与密度');
     menu.hidden = true;
     const options = [
+        { text: '编辑自由桌面', icon: 'ri-layout-grid-line', edit: true },
         { label: '首页位置' },
         { text: '靠上布局', icon: 'ri-arrow-up-line', action: 'top' },
         { text: '标准布局', icon: 'ri-align-center', action: 'default' },
@@ -155,7 +156,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'dropdown-item';
-        button.setAttribute('role', 'menuitemradio');
+        button.setAttribute('role', option.edit ? 'menuitem' : 'menuitemradio');
+        if (option.edit) button.dataset.edit = 'desktop';
         if (option.action) button.dataset.action = option.action;
         if (option.density) button.dataset.density = option.density;
         const icon = document.createElement('i');
@@ -170,6 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const position = getSetting('contentPosition', 'default');
         const { density } = loadHomeLayoutSettings();
         menu.querySelectorAll('.dropdown-item').forEach(button => {
+            if (button.dataset.edit) return;
             const selected = button.dataset.action === position || button.dataset.density === density;
             button.classList.toggle('active', selected);
             button.setAttribute('aria-checked', String(selected));
@@ -205,13 +208,21 @@ document.addEventListener('DOMContentLoaded', () => {
     menu.addEventListener('click', event => {
         const choice = event.target.closest('.dropdown-item');
         if (!choice) return;
+        if (choice.dataset.edit) {
+            closeMenu(false);
+            window.homeDesk.start('layout');
+            return;
+        }
         if (choice.dataset.action) {
             if (document.body.classList.contains('minimal-mode')) {
                 const minimalToggle = document.getElementById('minimal-mode-toggle');
                 minimalToggle.checked = false;
                 minimalToggle.dispatchEvent(new Event('change', { bubbles: true }));
             }
+            const previous = window.homeDesk?.capture();
+            window.homeDesk?.setMode(false);
             const position = applyContentPosition(choice.dataset.action);
+            if (previous) window.homeDesk.animate(previous);
             setSetting('contentPosition', position);
             if (document.body.classList.contains('navigation-open')) closeNavigation();
         }

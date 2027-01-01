@@ -1,0 +1,250 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = file => readFileSync(new URL('../../HTML/js/' + file, import.meta.url), 'utf8');
+const context = vm.createContext({});
+for (const file of ['desk-layout.js', 'desk-widgets.js']) vm.runInContext(read(file), context, { filename: file });
+const { DeskLayout: layout, DeskWidgets: widgets } = context;
+const plain = value => JSON.parse(JSON.stringify(value));
+const shown = (page, title = true) => [...layout.builtins.filter(key => title || key !== 'title'), ...page.extras];
+const samples = ['home', 'work', 'today', 'overview'];
+
+function check(page, keys, max = 128) {
+    const { cols } = layout.dimensions(page.grid);
+    const seen = [];
+    for (const key of keys) {
+        const r = page.rects[key];
+        const min = layout.sizes(key, cols);
+        assert.ok(r && Object.values(r).every(Number.isInteger), key);
+        assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= cols && r.y + r.h <= max, key);
+        assert.ok(r.w >= min.w && r.h >= min.h, key);
+        for (const [id, prior] of seen) assert.equal(layout.intersects(r, prior), false, key + ' intersects ' + id);
+        seen.push([key, r]);
+    }
+}
+
+test('自由桌面默认关闭，桌面和手机独立，容错后不改写已有设置', () => {
+    const desktop = layout.normalize();
+    const phone = layout.normalize(null, true);
+    assert.equal(desktop.enabled, false);
+    assert.equal(desktop.grid, '12x6');
+    assert.equal(phone.enabled, false);
+    assert.equal(phone.grid, '4x6');
+    phone.rects.clock.w = 2;
+    assert.equal(desktop.rects.clock.w, 5);
+    const raw = {
+        enabled: 'yes', grid: '4x1000', extras: ['invalid', 'tasks', 'constructor', 'tasks', 'focus'], gap: 'infinite',
+        rects: { clock: { x: -70, y: 505, w: 15.7, h: Infinity }, grid: { x: -30.1, y: -1, w: 0, h: 255 } },
+        looks: { clock: { surface: 'url(https://example.org)', round: 6, scale: 999, align: 'space-around' } }
+    };
+    const snapshot = structuredClone(raw);
+    const clean = layout.normalize(raw, true);
+    assert.deepEqual(raw, snapshot);
+    assert.equal(clean.enabled, false);
+    assert.equal(clean.gap, 'normal');
+    assert.deepEqual(plain(clean.extras), ['tasks', 'focus']);
+    assert.deepEqual(plain(clean.rects.grid), { x: 0, y: 0, w: 4, h: 8 });
+    assert.deepEqual(plain(clean.looks.clock), { surface: 'lagoon', detail: false, scale: 100, round: 22, align: 'center' });
+    assert.deepEqual(plain(layout.normalize(clean, true)), plain(clean));
+});
+
+test('六套网格在显示或隐藏标题时，四种模板都没有碰撞，轻盈刚好装入首屏', () => {
+    for (const grid of layout.grids) {
+        for (const name of samples) {
+            for (const title of [false, true]) {
+                const page = layout.template(grid, name, title);
+                assert.equal(layout.templateName(page, title), name);
+                const max = name === 'home' || grid === '12x6' ? layout.dimensions(grid).rows : 128;
+                const keys = shown(page, title);
+                check(page, keys, max);
+                const clean = layout.normalize(page, false, title);
+                assert.deepEqual(plain(clean.rects), plain(page.rects));
+                assert.deepEqual(plain(layout.arrange(clean, keys)), plain(clean.rects));
+            }
+        }
+    }
+});
+
+test('切换网格时保留模板、字号与组件底色，手动布局按比例转换', () => {
+    for (const name of samples) {
+        let page = layout.normalize(layout.template('12x6', name));
+        page.clockSize = 93;
+        page.looks.clock.surface = 'night';
+        for (const grid of ['4x4', '4x6', '5x5', '8x6', '12x6']) {
+            page = layout.changeGrid(page, grid, shown(page, false), false);
+            assert.equal(layout.templateName(page), name);
+            assert.equal(page.clockSize, 93);
+            assert.equal(page.looks.clock.surface, 'night');
+            check(page, shown(page, false));
+        }
+        page.rects.clock.y = 9;
+        assert.equal(layout.templateName(page), '');
+        const next = layout.changeGrid(page, '4x4', shown(page, false), false);
+        assert.equal(next.rects.clock.y, 6);
+        assert.equal(page.rects.clock.y, 9);
+        assert.equal(next.looks.clock.surface, 'night');
+        assert.equal(layout.changeGrid(page, 'not-a-grid', []), page);
+    }
+});
+
+test('模板打开标题会为它保留一行，手动摆放过的时钟继续保留原位置', () => {
+    for (const grid of layout.grids) {
+        const raw = layout.normalize(layout.template(grid));
+        const withTitle = layout.adaptTitle(raw, true);
+        check(withTitle, shown(withTitle), layout.dimensions(grid).rows);
+        assert.deepEqual(plain(layout.adaptTitle(withTitle, false)), plain(raw));
+        raw.rects.clock.y = 11;
+        assert.equal(layout.adaptTitle(raw, true), raw);
+    }
+});
+
+test('同尺寸组件会交换位置，隐藏的组件保留位置但不占据网格', () => {
+    const page = layout.normalize(layout.template('4x6'));
+    const { weather, date } = page.rects;
+    const keys = shown(page, false);
+    const moved = layout.arrange(page, keys, 'date', weather);
+    assert.deepEqual(plain(moved.date), plain(weather));
+    assert.deepEqual(plain(moved.weather), plain(date));
+    assert.deepEqual(plain(moved.grid), plain(page.rects.grid));
+    assert.deepEqual(plain(layout.arrange(page, ['date'], 'date', weather).weather), plain(weather));
+    assert.equal(page.rects.date.x, 0);
+});
+
+test('拖动与缩放受左右边界、最小组件尺寸与最大行数的约束', () => {
+    const rect = { x: 3, y: 0, w: 4, h: 2 };
+    assert.deepEqual(plain(layout.delta('clock', rect, 100, 100, false, 12, 7)), { x: 8, y: 7, w: 4, h: 2 });
+    assert.deepEqual(plain(layout.delta('clock', rect, -100, -100, true, 12, 7)), { x: 3, y: 0, w: 2, h: 1 });
+    assert.deepEqual(plain(layout.delta('clock', rect, 100, 100, true, 12, 7)), { x: 3, y: 0, w: 9, h: 8 });
+    for (const [w, h] of [[4, 4], [5, 5], [4, 6]]) {
+        const page = layout.normalize(layout.template('12x6'));
+        const keys = shown(page, false);
+        const desired = { x: 0, y: 0, w, h };
+        page.rects = layout.arrange(page, keys, 'clock', desired);
+        assert.deepEqual(plain(page.rects.clock), desired);
+        check(page, keys);
+    }
+});
+
+test('默认模板放大时钟时，信息、搜索、图标随剩余宽度重排且保持首屏可见', () => {
+    for (const title of [true, false]) {
+        const page = layout.normalize({ enabled: true }, false, title);
+        const keys = shown(page, title);
+        for (const [x, w, h] of [[0, 6, 3], [0, 7, 4], [0, 4, 4], [0, 5, 5], [0, 4, 6], [1, 5, 3], [3, 6, 3], [7, 5, 3], [0, 5, 3]]) {
+            const desired = { x, y: Number(title), w, h: h - Number(title) };
+            page.rects = layout.arrange(page, keys, 'clock', desired);
+            check(page, keys, 6);
+            assert.deepEqual(plain(page.rects.clock), desired);
+        }
+        assert.equal(layout.templateName(page, title), 'home');
+        page.rects.weather.w = 3;
+        page.rects = layout.arrange(page, keys, 'clock', { ...page.rects.clock, w: 6 });
+        assert.equal(page.rects.search.w, 7);
+        assert.equal(page.rects.weather.w, 3);
+        check(page, keys);
+    }
+    for (const name of samples.slice(1)) {
+        const page = layout.normalize(layout.template('12x6', name));
+        const keys = shown(page, false);
+        page.rects = layout.arrange(page, keys, 'clock', { ...page.rects.clock, w: 6 });
+        check(page, keys, 6);
+        assert.equal(page.rects.search.w, 6);
+        assert.equal(page.rects.grid.w, 5);
+    }
+});
+
+test('重复拖放、缩放、重新装载、切换密度均不吞掉组件或积累碰撞', () => {
+    let seed = 47;
+    const random = n => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n);
+    let page = layout.normalize({ extras: layout.extras, enabled: true }, false, true);
+    const keys = shown(page);
+    for (let i = 0; i < 1050; i++) {
+        if (i % 19 === 0) page = layout.changeGrid(page, layout.grids[random(layout.grids.length)], keys, true);
+        const key = keys[random(keys.length)];
+        const { cols } = layout.dimensions(page.grid);
+        const desired = layout.delta(key, page.rects[key], random(21) - 10, random(23) - 11, i % 2, cols, 125);
+        const next = layout.arrange(page, keys, key, desired);
+        assert.deepEqual(plain(next[key]), plain(desired));
+        page.rects = next;
+        check(page, keys);
+        if (i % 23 === 0) page = layout.normalize(plain(page), false, true);
+    }
+});
+
+test('导入稀疏旧布局时没有连续空位也能重新收纳全部组件', () => {
+    const page = layout.normalize({ grid: '4x6', extras: layout.extras });
+    const keys = shown(page);
+    keys.forEach((key, i) => { page.rects[key] = { x: 0, y: 1 + Math.min(i, 13) * 9, w: 4, h: 8 }; });
+    page.rects = layout.arrange(page, keys, 'clock', page.rects.clock);
+    check(page, keys);
+    assert.equal(page.rects.clock.y, 10);
+});
+
+test('个人布局只保留可信的几何和外观字段，限制套用层级，手机不接受桌面大网格', () => {
+    const raw = { ...layout.normalize({ enabled: true }), notes: 'personal', focus: { until: 123 } };
+    raw.saved = [{ name: '  日用  ', layout: raw }, { name: '日用', layout: raw }, { name: ' ', layout: raw }, null];
+    const page = layout.normalize(raw, true);
+    assert.equal(page.grid, '4x6');
+    assert.equal(page.saved.length, 1);
+    assert.equal(page.saved[0].name, '日用');
+    const copy = page.saved[0].layout;
+    assert.equal(copy.grid, '4x6');
+    assert.ok(!('saved' in copy) && !('notes' in copy) && !('focus' in copy));
+    copy.rects.clock.h = 8;
+    assert.notEqual(page.rects.clock.h, 8);
+    assert.notEqual(raw.rects.clock.h, 8);
+    assert.equal(layout.normalize({ saved: Array.from({ length: 9 }, (_, i) => ({ name: String(i), layout: raw })) }).saved.length, 4);
+});
+
+test('小组件目录与可持久化的组件一一对应', () => {
+    assert.deepEqual(Object.keys(widgets.catalog), [...layout.extras]);
+    for (const key of layout.extras) {
+        const [label, icon, description, style, alternative] = widgets.catalog[key];
+        assert.ok(label && icon && description && style && alternative && style !== alternative);
+    }
+});
+
+test('倒数日按本地日历日期计算，忽略夏令时、闰日及午夜的小时差', () => {
+    const leap = new Date(2028, 1, 28, 23, 58);
+    assert.equal(widgets.daysUntil('2028-02-29', leap), 1);
+    assert.equal(widgets.daysUntil('2028-02-28', leap), 0);
+    assert.equal(widgets.daysUntil('2028-02-27', leap), -1);
+    assert.equal(widgets.daysUntil('2027-02-29', leap), null);
+    assert.equal(widgets.daysUntil('bad', leap), null);
+    assert.equal(widgets.daysUntil('2027-03-15', new Date(2027, 2, 13, 23)), 2);
+});
+
+test('月历从周一开始，在跨年与闰年时生成正确的首尾日期', () => {
+    const first = widgets.monthCells(2027, 0);
+    assert.equal(first.length, 42);
+    assert.equal(first.indexOf(1), 4);
+    assert.equal(first.indexOf(31), 34);
+    assert.equal(widgets.monthCells(2028, 1).filter(Boolean).length, 29);
+    assert.deepEqual(plain(widgets.monthCells(2026, 12)), plain(first));
+});
+
+test('时间进度按日、周一和当年总天数计算', () => {
+    const [day, week, year] = widgets.timeFractions(new Date(2024, 0, 1, 12));
+    assert.equal(day, .5);
+    assert.equal(week, .5 / 7);
+    assert.equal(year, .5 / 366);
+    assert.ok(widgets.timeFractions(new Date(2027, 11, 31, 23, 59, 59)).every(n => n < 1 && n > 0));
+});
+
+test('专注计时根据截止时间恢复，不依赖标签页的逐秒刷新', () => {
+    assert.deepEqual(plain(widgets.timer(null)), { minutes: 25, left: 1500, until: 0 });
+    const value = { minutes: 5, until: 300100, left: 300 };
+    assert.equal(widgets.timer(value, 190200).left, 110);
+    assert.deepEqual(plain(widgets.timer(value, 391100)), { minutes: 5, left: 0, until: 0 });
+    assert.equal(widgets.timer({ minutes: 15, left: 37, until: 0 }, 400000).left, 37);
+    assert.equal(widgets.timer({ minutes: 5000, left: -1, until: -4 }).left, 0);
+});
+
+test('线路概览按地址去重，只统计缓存状态，计入可达但响应不透明的地址', () => {
+    const statuses = [null, { online: true, ms: 38 }, { online: false, ms: 0 }, { online: null, ms: 6 }];
+    const calls = [];
+    const result = widgets.routeSummary([0, 1, 1, 2, 3, 3], i => { calls.push(i); return statuses[i]; });
+    assert.deepEqual(calls, [0, 1, 2, 3]);
+    assert.deepEqual(plain(result), { online: 2, offline: 1, unknown: 1, fastest: 6 });
+});

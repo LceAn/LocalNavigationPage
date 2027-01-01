@@ -225,6 +225,7 @@
 
     function handleBlankClick(event) {
         if (event.defaultPrevented || event.button !== 0) return;
+        if (document.body.classList.contains('home-editing')) return;
         if (!event.target?.closest) return;
         if (event.target.closest(BLANK_IGNORE)) return;
         if (overlayOpen()) return;

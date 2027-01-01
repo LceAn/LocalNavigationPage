@@ -1,0 +1,496 @@
+/* 可选的首页小组件。私人内容使用独立的浏览器存储，不进入共享配置、链接同步或配置备份。 */
+(function (global) {
+    'use strict';
+
+    const catalog = {
+        calendar: ['月历', 'calendar-2', '翻月与今天', '简约', '格子月历'],
+        tasks: ['待办', 'check-double', '勾选今天的任务', '清单', '任务卡'],
+        notes: ['便签', 'sticky-note', '随写随存', '横线纸', '点阵纸'],
+        focus: ['专注计时', 'timer', '专注与短休息', '进度条', '圆环'],
+        countdown: ['倒数日', 'calendar', '记录重要日期', '简约', '票根'],
+        world: ['世界时钟', 'earth', '对照两个时区', '简约', '日夜'],
+        progress: ['时间进度', 'pie-chart-2', '今天、本周、今年', '进度条', '圆环'],
+        network: ['线路概览', 'pulse', '本机探测结果', '数字', '状态条'],
+        tools: ['AI 工具箱', 'robot-2', '模型、MCP 与技能', '简约', '彩色']
+    };
+    const prefix = 'lnp:desk:';
+    // 在快捷抽屉、布局切换之间保留未提交的草稿，关闭页面时自动释放。
+    let taskDraft = '';
+    let noteDraft = null;
+    let eventDraft = null;
+    const day = 86400000;
+    function civilDate(date) {
+        return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+    function daysUntil(value, now = new Date()) {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+        const date = new Date(value + 'T00:00:00.000Z');
+        if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value) return null;
+        return (+date - civilDate(now)) / day;
+    }
+    function timeFractions(date) {
+        const midnight = civilDate(date);
+        const year = date.getFullYear();
+        const today = (date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds()) / 86400;
+        const week = ((date.getDay() + 6) % 7 + today) / 7;
+        const start = Date.UTC(year, 0);
+        return [today, week, (midnight + today * day - start) / (Date.UTC(year + 1, 0) - start)];
+    }
+    function monthCells(year, month) {
+        const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+        const days = new Date(year, month + 1, 0).getDate();
+        return Array.from({ length: 42 }, (_, i) => i < offset || i >= offset + days ? 0 : i + 1 - offset);
+    }
+    const periods = [5, 15, 25, 50];
+    function timer(value, now = Date.now()) {
+        const minutes = periods.includes(value?.minutes) ? value.minutes : 25;
+        const max = minutes * 60;
+        const until = Number.isFinite(value?.until) && value.until > 0 ? value.until : 0;
+        const left = until ? Math.ceil((until - now) / 1000) : value?.left;
+        const seconds = Number.isInteger(left) ? Math.max(0, Math.min(max, left)) : max;
+        return { minutes, left: seconds, until: seconds ? until : 0 };
+    }
+    function routeSummary(addresses, lookup) {
+        const result = { online: 0, offline: 0, unknown: 0, fastest: null };
+        for (const address of new Set(addresses)) {
+            const status = lookup(address);
+            if (!status || status.online === undefined) result.unknown++;
+            else if (status.online === false) result.offline++;
+            else {
+                result.online++;
+                if (Number.isFinite(status.ms) && status.ms >= 0) {
+                    result.fastest = Math.min(result.fastest ?? Infinity, status.ms);
+                }
+            }
+        }
+        return result;
+    }
+    const make = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    function glyph(name) {
+        const icon = make('i', 'ri-' + name + '-line');
+        icon.setAttribute('aria-hidden', 'true');
+        return icon;
+    }
+    function action(label, icon, run, text = '') {
+        const button = make('button', 'desk-action', text);
+        button.type = 'button';
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        if (icon) button.prepend(glyph(icon));
+        button.addEventListener('click', run);
+        return button;
+    }
+    function input(label, type = 'text') {
+        const field = make('input', 'desk-field');
+        field.type = type;
+        field.placeholder = label;
+        field.setAttribute('aria-label', label);
+        return field;
+    }
+    function read(key) {
+        try { return JSON.parse(localStorage.getItem(prefix + key)); }
+        catch { return null; }
+    }
+    function save(key, value) {
+        try {
+            localStorage.setItem(prefix + key, JSON.stringify(value));
+            return true;
+        } catch {
+            global.showMessage?.('本机存储不可用，当前修改尚未保存', 'error');
+            return false;
+        }
+    }
+
+    function calendar(node, head) {
+        const nav = make('div', 'desk-cal-nav');
+        const today = action('回到本月', null, () => { offset = 0; render(); });
+        let offset = 0;
+        nav.append(action('上个月', 'arrow-left-s', () => { offset--; render(); }), today,
+            action('下个月', 'arrow-right-s', () => { offset++; render(); }));
+        const grid = make('div', 'desk-month');
+        head.replaceChildren(nav);
+        node.append(grid);
+        let printed;
+        function render() {
+            const now = new Date();
+            const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+            today.textContent = month.getFullYear() + ' 年 ' + (month.getMonth() + 1) + ' 月';
+            const cells = Array.from('一二三四五六日', label => make('span', 'desk-weekday', label));
+            monthCells(month.getFullYear(), month.getMonth()).forEach(date => {
+                const cell = make('span', 'desk-day', date || '');
+                if (date && !offset && date === now.getDate()) cell.setAttribute('aria-current', 'date');
+                cells.push(cell);
+            });
+            grid.replaceChildren(...cells);
+            printed = civilDate(now);
+        }
+        render();
+        return { refresh() { if (printed !== civilDate(new Date())) render(); } };
+    }
+    function tasks(node, head) {
+        const count = make('small', 'desk-count');
+        head.append(count);
+        const form = make('form', 'desk-task-entry');
+        const field = input('添加待办');
+        field.maxLength = 160;
+        field.value = taskDraft;
+        field.addEventListener('input', () => { taskDraft = field.value; });
+        const add = action('加入待办', 'add', () => {});
+        add.type = 'submit';
+        form.append(field, add);
+        const list = make('div', 'desk-task-list');
+        node.append(form, list);
+        function current() {
+            const data = read('tasks');
+            return Array.isArray(data) ? data.filter(item => item && typeof item.id === 'string' && typeof item.text === 'string').slice(0, 80) : [];
+        }
+        function update(items) {
+            if (!save('tasks', items)) return false;
+            render();
+            return true;
+        }
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const text = field.value.trim();
+            if (!text) return field.focus();
+            const items = current();
+            if (items.length >= 80) return global.showMessage?.('已达 80 条，请先清理已完成项');
+            items.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, done: false });
+            if (update(items)) field.value = taskDraft = '';
+            field.focus();
+        });
+        function render() {
+            const items = current();
+            count.textContent = items.filter(i => i.done).length + ' / ' + items.length;
+            list.replaceChildren();
+            if (!items.length) list.append(make('span', 'desk-muted', '写下今天的第一件事'));
+            for (const item of items) {
+                const row = make('div', 'desk-task');
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.checked = Boolean(item.done);
+                const label = make('label', '');
+                label.append(check, make('span', '', item.text));
+                check.addEventListener('change', () => {
+                    const next = current().map(t => t.id === item.id ? { ...t, done: check.checked } : t);
+                    if (!update(next)) check.checked = !check.checked;
+                    else list.querySelectorAll('input')[next.findIndex(t => t.id === item.id)]?.focus({ preventScroll: true });
+                });
+                row.append(label, action('删除待办 ' + item.text, 'close', () => update(current().filter(t => t.id !== item.id))));
+                list.append(row);
+            }
+        }
+        render();
+        return { reload: render };
+    }
+    function notes(node, head) {
+        const status = make('small', 'desk-count');
+        status.setAttribute('role', 'status');
+        head.append(status);
+        const field = make('textarea', 'desk-note');
+        field.placeholder = '在这里随手记下…';
+        field.setAttribute('aria-label', '便签内容');
+        field.maxLength = 10000;
+        node.append(field);
+        let conflict = false;
+        const currentText = () => {
+            const text = read('notes');
+            return typeof text === 'string' ? text : '';
+        };
+        let original = currentText();
+        function reload() {
+            const text = currentText();
+            if (noteDraft !== null || (document.activeElement === field && text !== field.value)) {
+                field.value = noteDraft ?? field.value;
+                if (text !== original && text !== field.value) {
+                    conflict = true;
+                    status.textContent = '另一页有更新';
+                } else status.textContent = noteDraft === null ? '仅本机' : '未保存';
+                return;
+            }
+            field.value = original = text;
+            status.textContent = '仅本机';
+            conflict = false;
+        }
+        function persist() {
+            if (save('notes', field.value)) {
+                original = field.value;
+                noteDraft = null;
+                status.textContent = '已保存';
+            } else {
+                noteDraft = field.value;
+                status.textContent = '未保存';
+            }
+        }
+        field.addEventListener('input', () => {
+            noteDraft = field.value;
+            if (currentText() !== original) {
+                conflict = true;
+                status.textContent = '另一页有更新';
+            }
+            if (!conflict) persist();
+        });
+        field.addEventListener('blur', () => {
+            if (noteDraft === null) return reload();
+            if (conflict && !global.confirm('其他标签页已修改便签。是否用本页文字覆盖它？取消会读取另一页内容。')) {
+                noteDraft = null;
+                return reload();
+            }
+            conflict = false;
+            persist();
+        });
+        reload();
+        return { reload };
+    }
+    function focus(node, head) {
+        const select = make('select', 'desk-time-pick');
+        select.setAttribute('aria-label', '计时时长');
+        periods.forEach(value => select.add(new Option(value + ' 分钟', String(value))));
+        head.append(select);
+        const row = make('div', 'desk-timer-row');
+        const text = make('strong', 'desk-remaining');
+        const play = action('开始专注', 'play', () => {
+            const now = Date.now();
+            const value = timer(read('focus'), now);
+            const left = value.left || value.minutes * 60;
+            save('focus', { ...value, left, until: value.until ? 0 : now + left * 1000 });
+            render();
+        });
+        const reset = () => { save('focus', { minutes: Number(select.value) }); render(); };
+        select.addEventListener('change', reset);
+        const resetButton = action('重置专注计时', 'restart', reset);
+        const bar = make('progress', 'desk-time-track');
+        bar.setAttribute('aria-label', '专注计时进度');
+        row.append(text, play, resetButton);
+        node.append(row, bar);
+        let running;
+        function render() {
+            const value = timer(read('focus'));
+            const label = value.until ? '暂停专注' : value.left ? '开始专注' : '重新专注';
+            select.value = String(value.minutes);
+            select.disabled = Boolean(value.until);
+            const next = Math.floor(value.left / 60).toString().padStart(2, '0') + ':' + (value.left % 60).toString().padStart(2, '0');
+            if (text.textContent !== next) text.textContent = next;
+            if (running && !value.left) global.showMessage?.('专注计时结束');
+            running = Boolean(value.until);
+            play.firstElementChild.className = running ? 'ri-pause-line' : 'ri-play-line';
+            play.title = label;
+            play.setAttribute('aria-label', label);
+            bar.max = value.minutes * 60;
+            bar.value = bar.max - value.left;
+            text.style.setProperty('--timer-angle', (bar.value / bar.max * 360) + 'deg');
+        }
+        render();
+        return { refresh: render, reload: render };
+    }
+    function countdown(node, head) {
+        const content = make('div', 'desk-countdown');
+        const label = input('事件名称');
+        label.maxLength = 42;
+        const date = input('目标日期', 'date');
+        const form = make('form', 'desk-date-form');
+        const edit = action('修改倒数日', 'edit', () => { render(true); label.focus(); });
+        const done = action('保存倒数日', 'check', () => {});
+        done.type = 'submit';
+        date.required = true;
+        form.append(label, date, done);
+        form.addEventListener('input', () => { eventDraft = { name: label.value, date: date.value }; });
+        head.append(edit);
+        node.append(form, content);
+        let last;
+        function render(editing = false) {
+            const value = read('countdown');
+            const days = daysUntil(value?.date);
+            const modify = editing || days == null;
+            last = civilDate(new Date());
+            form.hidden = !modify;
+            content.hidden = edit.hidden = modify;
+            label.value = typeof value?.name === 'string' ? value.name : '';
+            date.value = days == null ? '' : value.date;
+            if (modify) return;
+            content.replaceChildren(make('strong', '', !days ? '今天' : Math.abs(days) + ' 天'),
+                make('span', '', (label.value || '目标日') + (days < 0 ? ' · 已过去' : days > 0 ? ' · 还有' : '')));
+            content.title = value.date;
+            content.dataset.date = value.date.replaceAll('-', ' / ');
+        }
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            if (daysUntil(date.value) != null && save('countdown', { name: label.value.trim(), date: date.value })) {
+                eventDraft = null;
+                render();
+            }
+        });
+        render(Boolean(eventDraft));
+        if (eventDraft) {
+            label.value = eventDraft.name;
+            date.value = eventDraft.date;
+        }
+        return { reload() { if (form.hidden) render(); }, refresh() { if (form.hidden && last !== civilDate(new Date())) render(); } };
+    }
+
+    const zones = [
+        ['上海', 'Asia/Shanghai'], ['东京', 'Asia/Tokyo'], ['新加坡', 'Asia/Singapore'],
+        ['香港', 'Asia/Hong_Kong'], ['首尔', 'Asia/Seoul'], ['悉尼', 'Australia/Sydney'],
+        ['迪拜', 'Asia/Dubai'], ['新德里', 'Asia/Kolkata'], ['伦敦', 'Europe/London'],
+        ['巴黎', 'Europe/Paris'], ['柏林', 'Europe/Berlin'], ['莫斯科', 'Europe/Moscow'],
+        ['纽约', 'America/New_York'], ['洛杉矶', 'America/Los_Angeles'], ['芝加哥', 'America/Chicago'],
+        ['温哥华', 'America/Vancouver'], ['UTC', 'UTC']
+    ];
+    function world(node) {
+        const rows = [0, 1].map(i => {
+            const row = make('div', 'desk-zone');
+            const select = make('select', 'desk-time-pick');
+            select.setAttribute('aria-label', '时区 ' + (i + 1));
+            for (const [name, zone] of zones) select.add(new Option(name, zone));
+            const label = make('strong', '');
+            const icon = glyph('sun');
+            row.append(icon, select, label);
+            node.append(row);
+            select.addEventListener('change', () => {
+                save('world', rows.map(r => r.select.value));
+                reload();
+            });
+            return { icon, select, label };
+        });
+        function refresh() {
+            const now = new Date();
+            for (const { icon, label, format } of rows) {
+                const value = format.format(now);
+                if (value !== label.textContent) {
+                    label.textContent = value;
+                    const hour = Number(value.slice(0, 2));
+                    icon.className = hour >= 6 && hour < 18 ? 'ri-sun-line' : 'ri-moon-line';
+                }
+            }
+        }
+        function reload() {
+            const saved = read('world');
+            rows.forEach((row, i) => {
+                const timeZone = zones.find(z => z[1] === saved?.[i])?.[1] || (i ? 'America/New_York' : 'Asia/Shanghai');
+                row.select.value = timeZone;
+                row.format = new Intl.DateTimeFormat('zh-CN', { timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+            });
+            refresh();
+        }
+        reload();
+        return { reload, refresh };
+    }
+    function progress(node) {
+        const bars = ['今天', '本周', '今年'].map(text => {
+            const row = make('div', 'desk-bar');
+            const bar = make('progress', 'desk-time-track');
+            bar.setAttribute('aria-label', text + '进度');
+            const value = make('span', '');
+            row.append(make('span', '', text), bar, value);
+            node.append(row);
+            return { bar, value };
+        });
+        function refresh() {
+            timeFractions(new Date()).forEach((part, i) => {
+                const { bar, value } = bars[i];
+                bar.value = part;
+                value.style.setProperty('--time-angle', part * 360 + 'deg');
+                value.textContent = Math.floor(part * 100) + '%';
+            });
+        }
+        refresh();
+        return { refresh };
+    }
+    function network(node, head) {
+        const caption = make('small', 'desk-count');
+        head.append(caption);
+        const stats = make('div', 'desk-stats');
+        const cells = ['可达', '离线', '未检测'].map(label => {
+            const cell = make('span', '');
+            const value = make('strong', '');
+            cell.append(value, label);
+            stats.append(cell);
+            return value;
+        });
+        const strip = make('div', 'desk-route-strip');
+        strip.setAttribute('aria-hidden', 'true');
+        node.append(stats, strip);
+        function refresh() {
+            const addresses = global.getNavigationItems().flatMap(item =>
+                global.getSafeLinkUrls(item).map(url => url.address)).filter(url => /^https?:\/\//i.test(url));
+            const { online, offline, unknown, fastest } = routeSummary(addresses, global.getCachedStatusForUrl);
+            caption.textContent = global.getProbeIntervalMs() === 0 ? '探测已关' :
+                fastest == null ? '按地址' : '最快 ' + Math.round(fastest) + ' ms';
+            cells.forEach((el, i) => { el.textContent = [online, offline, unknown][i]; });
+            const total = online + offline + unknown || 1;
+            strip.style.setProperty('--online', online / total * 100 + '%');
+            strip.style.setProperty('--seen', (online + offline) / total * 100 + '%');
+        }
+        refresh();
+        return { refresh };
+    }
+    function tools(node) {
+        const rows = [['ai', 'AI', 'robot-2'], ['mcp', 'MCP', 'plug'], ['skill', 'Skills', 'flashlight']].map(([kind, label, icon]) => {
+            const button = action('打开 ' + label, icon, () => global.openNavigation(kind));
+            const count = make('small', '');
+            button.append(make('span', '', label), count);
+            return { kind, button, count };
+        });
+        const box = make('div', 'desk-tools');
+        box.append(...rows.map(r => r.button));
+        node.append(box);
+        function refresh() {
+            const items = global.getNavigationItems();
+            for (const row of rows) row.count.textContent = items.filter(item => global.getNavigationItemKind(item) === row.kind).length;
+        }
+        refresh();
+        return { refresh };
+    }
+
+    const factories = { calendar, tasks, notes, focus, countdown, world, progress, network, tools };
+    const mounted = new Map();
+    let tick;
+    function mount(key, host) {
+        const [title, icon] = catalog[key];
+        const node = make('section', 'desk-tool');
+        node.setAttribute('aria-label', title);
+        const head = make('div', 'desk-tool-head');
+        head.append(glyph(icon), make('strong', '', title));
+        node.append(head);
+        host.append(node);
+        mounted.set(key, factories[key](node, head));
+        schedule();
+        return node;
+    }
+    function unmount(key) {
+        mounted.delete(key);
+        schedule();
+    }
+    function refresh() {
+        for (const entry of mounted.values()) entry.refresh?.();
+    }
+    function schedule() {
+        clearTimeout(tick);
+        if (!mounted.size || document.hidden || document.body.classList.contains('navigation-open')) return;
+        const fast = mounted.has('focus') && timer(read('focus')).until;
+        tick = setTimeout(() => {
+            if (fast) mounted.get('focus')?.refresh();
+            if (!fast || Date.now() % 10000 < 1100) refresh();
+            schedule();
+        }, fast ? 1000 : 10000);
+    }
+    if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); schedule(); });
+        global.addEventListener('navigation-config-applied', refresh);
+        global.addEventListener('storage', event => {
+            if (event.key?.startsWith(prefix)) {
+                mounted.get(event.key.slice(prefix.length))?.reload?.();
+                schedule();
+            }
+        });
+        document.addEventListener('click', e => {
+            if (e.target.closest?.('[data-piece="focus"]')) schedule();
+        });
+    }
+    global.DeskWidgets = { catalog, mount, unmount, refresh, schedule, timeFractions, timer, daysUntil, monthCells, routeSummary };
+})(typeof window !== 'undefined' ? window : globalThis);

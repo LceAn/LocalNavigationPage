@@ -1,8 +1,8 @@
 # 本地导航页 Local Navigation Page
 
-[![Version](https://img.shields.io/badge/Version-1.100.1-blue)]()
+[![Version](https://img.shields.io/badge/Version-1.101.0-blue)]()
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-455-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-477-brightgreen)]()
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-success)]()
 [![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker)]()
 [![CI](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml/badge.svg)](https://github.com/LceAn/LocalNavigationPage/actions/workflows/validate.yml)
@@ -246,6 +246,12 @@ curl -X POST http://127.0.0.1:8080/api/links \
 
 点击图标网格的铅笔，或在首页空白处右键选择“编辑首页布局”。直接点组件修改，也可以用底栏恢复已隐藏的组件。**设置 → 界面 → 首页组件** 提供相同选项。整体排列支持经典居中、左对齐、搜索在上和左右分栏。主动选择整页预设时，悬浮时钟和搜索框回到页面内，分栏在窄屏上自动上下排列。布局偏好保存在当前浏览器里。
 
+### 自由桌面与小组件
+
+右键首页空白处选择 **自由桌面**，或在 **设置 → 界面 → 首页组件 → 布局** 启用。拖动组件左上角移动，拖动右下角缩放。选择时钟可预览 15 种表盘。常规首页也支持直接拖动时钟字号，原来的主题和排列会保留。
+
+试试轻盈、专注、日程、服务四套模板，或保存自己的布局。九种小组件包含月历、待办、便签、专注计时、倒数日、世界时钟、时间进度、线路概览和 AI 工具箱。手机和桌面的网格分开保存。便签等个人内容只留在当前浏览器，详见[自由桌面使用说明](docs/HOME-DESK.md)。
+
 ### 外观与快捷面板
 
 在 **设置 → 界面 → 主题与质感 → 界面主题** 点选预览图即可切换。**经典** 延续 1.98 的柔和渐变、横排小钟和紧凑图标，**晴海** 沿用 1.99 的海浪背景、大时钟和宽松布局。也可以在设置里搜索“旧版”或“新版”。
@@ -344,7 +350,7 @@ docs/                       # API、数据格式、部署、更新日志、打�
 ## 开发
 
 ```bash
-npm test               # 455 项单元测试
+npm test               # 477 项单元测试
 npm run validate       # JSON / 资源 / 语法 / 版本一致性校验
 npm run serve          # 开发服务器 + REST API
 npm run scan -- --deep # 服务扫描（含 AI/MCP 发现）

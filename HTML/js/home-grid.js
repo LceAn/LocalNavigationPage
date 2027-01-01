@@ -277,7 +277,8 @@
             });
             panel.append(list);
         }
-        grid.after(panel);
+        if (document.body.classList.contains('desk-active')) document.body.append(panel);
+        else grid.after(panel);
     }
 
     // ---------- 渲染 ----------
@@ -285,7 +286,9 @@
         const grid = document.getElementById('home-icon-grid');
         if (!grid) return;
         const settings = readSettings();
-        grid.classList.toggle('is-editing', editing);
+        const editIcons = editing && !document.body.classList.contains('desk-preview');
+        grid.classList.toggle('is-editing', editIcons);
+        if (!editIcons) closeAddPanel();
         grid.classList.toggle('hide-name', !settings.showName);
         grid.classList.toggle('size-sm', settings.size === 'sm');
         grid.classList.toggle('size-lg', settings.size === 'lg');
@@ -323,7 +326,7 @@
             button.append(label);
             button.addEventListener('click', event => {
                 // 编辑态下点图标不跳转，避免误触
-                if (editing) {
+                if (editIcons) {
                     event.preventDefault();
                     global.homeWidgetEditor?.openGrid();
                     return;
@@ -345,13 +348,13 @@
                 items.push({ label: '编辑图标', icon: 'ri-edit-line', onClick: enterEdit });
                 global.showContextMenu?.(items, event.clientX, event.clientY);
             });
-            if (editing) {
+            if (editIcons) {
                 button.append(buildRemoveButton(item));
                 makeDraggable(button, item, settings);
             }
             fragment.append(button);
         });
-        if (editing) fragment.append(buildAddButton(items, settings));
+        if (editIcons) fragment.append(buildAddButton(items, settings));
         grid.append(fragment);
         grid.hidden = false;
         ensureToolbar();
@@ -385,11 +388,13 @@
 
     function setEditing(value) {
         if (editing === Boolean(value)) return;
+        const before = global.homeDesk?.capture();
         editing = Boolean(value);
         document.body.classList.toggle('home-editing', editing);
         if (!editing) closeAddPanel();
         render();
         global.homeWidgetEditor?.setEditing(editing);
+        if (before) global.homeDesk.animate(before);
     }
 
     function enterEdit() {
@@ -453,7 +458,7 @@
         // 首页空白处右键：接管浏览器菜单，给网格自己的操作
         document.addEventListener('contextmenu', event => {
             if (document.body.classList.contains('navigation-open')) return;
-            if (event.target.closest('input, textarea, select, .link-card, .home-icon, .home-context-menu, .ctx-menu, #navigation-view, #settings-container, .resource-dialog, .widget-editor, .widget-dock, dialog')) return;
+            if (event.target.closest('input, textarea, select, .link-card, .home-icon, .home-context-menu, .ctx-menu, #navigation-view, #settings-container, .resource-dialog, .widget-editor, .widget-dock, .desk-bar-controls, .desk-tool, dialog')) return;
             event.preventDefault();
             const items = getNavigationItems();
             global.showContextMenu?.([
@@ -464,6 +469,8 @@
                     openAddPanel(items, readSettings());
                 } },
                 { label: '编辑首页布局', icon: 'ri-edit-line', onClick: enterEdit },
+                { label: '自由桌面', icon: 'ri-layout-grid-line', onClick: () => global.homeDesk.start('layout') },
+                { label: '添加小组件', icon: 'ri-add-circle-line', onClick: () => global.homeDesk.start('library') },
                 { separator: true },
                 { label: '打开设置', icon: 'ri-settings-3-line', onClick: () => document.getElementById('open-settings')?.click() },
                 { label: '刷新页面', icon: 'ri-refresh-line', onClick: () => global.location.reload() }

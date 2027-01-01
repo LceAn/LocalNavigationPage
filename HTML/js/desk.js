@@ -1,0 +1,844 @@
+/* 自由桌面只编排已有组件。收起编辑器后仍是原来的输入框、时钟和图标，不复制事件、链接与天气状态。 */
+(function (global) {
+    'use strict';
+
+    const L = global.DeskLayout;
+    const W = global.DeskWidgets;
+    const labels = { clock: '时钟', title: '标题', search: '搜索', date: '日期', weather: '天气', grid: '图标' };
+    const targets = {
+        title: '.page-header h1', clock: '#current-time', date: '#current-date', weather: '#weather-info',
+        search: '.home-header .search-container-wrapper', grid: '#home-icon-grid'
+    };
+    const keyName = key => labels[key] || W.catalog[key]?.[0];
+    const $ = selector => document.querySelector(selector);
+    const body = document.body;
+    const container = $('main.container');
+    const narrow = global.matchMedia('(max-width: 720px)');
+    const reduce = global.matchMedia('(prefers-reduced-motion: reduce)');
+    const store = 'homeDesk';
+    const viewport = () => narrow.matches ? 'phone' : 'desktop';
+    const titleShown = () => !body.classList.contains('home-title-hidden');
+    const enabled = () => page.enabled && !body.classList.contains('navigation-open') && !body.classList.contains('minimal-mode');
+    const editing = () => body.classList.contains('home-editing');
+    const previewing = () => body.classList.contains('desk-preview');
+    const frames = new Map();
+    const animations = new WeakMap();
+    const past = [], future = [];
+    let page, profile, signature, selected, bar, guide, ghost, grip, live, gesture, lastOptions;
+    let mounted = false;
+
+    function element(tag, cls, text) {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+    function button(cls, title, icon, action, text = '') {
+        const button = element('button', cls);
+        button.type = 'button';
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        if (icon) {
+            const glyph = element('i', 'ri-' + icon + '-line');
+            glyph.setAttribute('aria-hidden', 'true');
+            button.append(glyph);
+        }
+        if (text) button.append(element('span', '', text));
+        if (action) button.addEventListener('click', action);
+        return button;
+    }
+
+    function normalized(value) {
+        const next = L.normalize(value, narrow.matches, titleShown());
+        next.clockSize = Number.isInteger(value?.clockSize) && value.clockSize >= 24 && value.clockSize <= 180 ? value.clockSize : 0;
+        return next;
+    }
+    function load() {
+        profile = viewport();
+        const raw = getSetting(store, {})?.[profile];
+        signature = JSON.stringify(raw || null);
+        page = normalized(raw);
+    }
+    load();
+
+    function visible(value = page) {
+        const info = !body.classList.contains('home-info-hidden');
+        return L.builtins.filter(key => {
+            if (key === 'title') return titleShown();
+            if (key === 'search') return !body.classList.contains('home-search-hidden');
+            if (key === 'grid') return !$(targets.grid).hidden;
+            return info && $(targets[key]).style.display !== 'none';
+        }).concat(value.extras);
+    }
+    function layoutNodes() {
+        return frames.size ? [...frames.values()] : L.builtins.map(k => $(targets[k])).filter(Boolean);
+    }
+    function canMove() {
+        return !reduce.matches && !body.classList.contains('animations-off');
+    }
+    function capture(nodes = layoutNodes()) {
+        const map = new Map();
+        if (canMove()) {
+            for (const el of nodes) {
+                const rect = el.getBoundingClientRect();
+                if (rect.width && rect.height) map.set(el, rect);
+            }
+        }
+        return map;
+    }
+    function animate(before, nodes = layoutNodes(), duration = 320, skip) {
+        if (!canMove()) return;
+        for (const el of nodes) {
+            if (el === skip || !el.animate) continue;
+            const from = before.get(el);
+            animations.get(el)?.cancel();
+            const to = el.getBoundingClientRect();
+            if (!to.width || !to.height) continue;
+            const x = from ? from.left - to.left : 0;
+            const y = from ? from.top - to.top : 8;
+            const sx = from ? from.width / to.width : .97;
+            const sy = from ? from.height / to.height : .97;
+            if (Math.abs(x) + Math.abs(y) < .6 && Math.abs(sx - 1) + Math.abs(sy - 1) < .01) continue;
+            // 以中心跟随网格，限制长宽变化时的放大倍率，文字和站点图标始终保持原比例。
+            const scale = Math.max(.88, Math.min(1.12, Math.sqrt(sx * sy)));
+            const dx = x + (sx - 1) * to.width / 2;
+            const dy = y + (sy - 1) * to.height / 2;
+            const frames = [
+                { translate: `${dx}px ${dy}px`, scale: String(scale), opacity: from ? .86 : .2 },
+                { translate: '0 0', scale: '1', opacity: 1 }
+            ];
+            const animation = el.animate(frames, { duration, easing: 'cubic-bezier(.2,.78,.22,1)' });
+            animations.set(el, animation);
+            if (el.id === 'current-time') animation.onfinish = followClock;
+        }
+    }
+    function motion(change) {
+        if (body.classList.contains('navigation-open') || !canMove()) return change();
+        const before = capture();
+        change();
+        animate(before);
+        if (!enabled()) settleClock();
+    }
+    function notify(text) {
+        live.textContent = text;
+    }
+    function reveal(key) {
+        const frame = frames.get(key);
+        if (!frame || frame.hidden) return;
+        const panel = $('.widget-editor:not([hidden])');
+        const bottom = innerWidth <= 960 && panel ? panel.getBoundingClientRect().top : innerHeight - 100;
+        const r = frame.getBoundingClientRect();
+        if (r.top >= 80 && r.bottom <= bottom - 14) return;
+        const top = global.scrollY + r.top - Math.max(100, (bottom + 90 - r.height) / 2);
+        global.scrollTo({ top, behavior: canMove() ? 'smooth' : 'instant' });
+    }
+    function choosePanel(key) {
+        global.homeWidgetEditor?.show(key);
+    }
+    function createFrame(key) {
+        const existing = targets[key] && $(targets[key]);
+        const frame = element(existing?.tagName === 'SPAN' ? 'span' : 'div', 'desk-item');
+        frame.dataset.piece = key;
+        frame.dataset.noBlankClick = '';
+        if (existing) {
+            existing.before(frame);
+            frame.append(existing);
+        } else {
+            container.append(frame);
+            W.mount(key, frame);
+        }
+        const name = keyName(key);
+        const move = button('desk-grab', '移动' + name, 'drag-move-2', null, name);
+        const handle = button('desk-resize', '调整' + name + '大小', '', null);
+        const controls = [move, handle];
+        if (key !== 'grid') {
+            const hit = element('span', 'desk-hit');
+            hit.setAttribute('aria-hidden', 'true');
+            controls.unshift(hit);
+        }
+        for (const control of controls) {
+            control.addEventListener('pointerdown', e => startGesture(e, key, control === handle ? 'size' : 'move'));
+            control.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.detail && control.dataset.dragged) return;
+                choosePanel(key);
+            });
+            control.addEventListener('keydown', e => keyboard(e, key, control === handle));
+            if (control.tagName === 'BUTTON') {
+                control.setAttribute('aria-describedby', 'desk-key-help');
+                control.addEventListener('focus', () => select(key));
+            }
+        }
+        frame.append(...controls);
+        frames.set(key, frame);
+        return frame;
+    }
+    function select(key) {
+        selected = key;
+        for (const [id, node] of frames) node.classList.toggle('desk-selected', id === key);
+    }
+    function place(node, rect) {
+        node.style.gridColumn = (rect.x + 1) + ' / span ' + rect.w;
+        node.style.gridRow = (rect.y + 1) + ' / span ' + rect.h;
+        node.dataset.size = rect.w + ' × ' + rect.h;
+    }
+    function rowsOf(rects, keys) {
+        return Math.max(L.dimensions(page.grid).rows, ...keys.map(key => rects[key].y + rects[key].h));
+    }
+    function paint(rects, keys, extra = 0) {
+        const { cols, rows } = L.dimensions(page.grid);
+        container.dataset.deskGap = page.gap;
+        container.style.setProperty('--desk-cols', cols);
+        container.style.setProperty('--desk-rows', rows);
+        container.style.setProperty('--desk-total', rowsOf(rects, keys) + extra);
+        for (const key of keys) {
+            const frame = frames.get(key);
+            place(frame, rects[key]);
+            if (key === 'weather') frame.dataset.upper = String(rects[key].y >= rows / 2);
+            const style = page.looks[key];
+            frame.dataset.surface = style.surface;
+            frame.dataset.detail = String(style.detail);
+            frame.style.setProperty('--desk-radius', style.round + 'px');
+            frame.style.setProperty('--desk-align', style.align);
+            frame.style.setProperty('--desk-scale', style.scale / 100);
+        }
+    }
+    function normalSize(value) {
+        body.classList.toggle('manual-clock', value > 0);
+        body.style.setProperty('--manual-clock', (value || 72) + 'px');
+        followClock();
+    }
+    function settleClock() {
+        requestAnimationFrame(() => {
+            followClock();
+            if (!grip || grip.hidden) return;
+            // 兼容没有 CSS 锚点定位的浏览器，面板进出后以最终边界放置字号手柄。
+            const active = $('.home-header')?.getAnimations?.({ subtree: true }) || [];
+            for (const animation of active) {
+                if (Number.isFinite(animation.effect?.getComputedTiming()?.endTime)) {
+                    animation.finished.then(followClock, () => {});
+                }
+            }
+        });
+    }
+    function followClock() {
+        if (!grip) return;
+        const clock = $(targets.clock);
+        grip.hidden = !editing() || enabled() || previewing() || !clock.offsetWidth;
+        if (grip.hidden) return;
+        const rect = clock.getBoundingClientRect();
+        grip.style.left = Math.max(4, Math.min(rect.right - 18, innerWidth - 40)) + 'px';
+        grip.style.top = rect.bottom - 18 + 'px';
+    }
+    function board() {
+        if (!mounted) return;
+        const on = enabled();
+        body.classList.toggle('desk-mode', page.enabled);
+        body.classList.toggle('desk-active', on);
+        guide.hidden = !on;
+        if (!on) {
+            for (const [key, frame] of frames) {
+                if (targets[key]) {
+                    const node = $(targets[key]);
+                    node.inert = false;
+                    frame.replaceWith(node);
+                }
+                else {
+                    W.unmount(key);
+                    frame.remove();
+                }
+            }
+            frames.clear();
+        } else {
+            $('.home-header .search-container')?.classList.remove('fixed');
+            for (const [key, frame] of frames) {
+                if (!targets[key] && !page.extras.includes(key)) {
+                    W.unmount(key);
+                    frame.remove();
+                    frames.delete(key);
+                }
+            }
+            const keys = visible();
+            page = L.adaptTitle(page, titleShown());
+            page.rects = L.arrange(page, keys);
+            for (const key of [...L.builtins, ...page.extras]) {
+                const frame = frames.get(key) || createFrame(key);
+                frame.hidden = !keys.includes(key);
+                // 编辑只操作外框。输入框、便签和计时器在预览/完成后恢复原来的交互。
+                if (key !== 'grid') frame.firstElementChild.inert = editing() && !previewing();
+            }
+            paint(page.rects, keys);
+            select(selected);
+        }
+        normalSize(page.clockSize);
+        lastOptions = visibilityKey();
+        updateBar();
+        W.schedule();
+    }
+    function visibilityKey() {
+        return [enabled(), ...visible()].join('|');
+    }
+    function visibilityChanged() {
+        if (!mounted || gesture || visibilityKey() === lastOptions) return;
+        board();
+        refreshControls();
+    }
+
+    function commit(value, direction = 'new', transition = true) {
+        const next = L.adaptTitle(normalized(value), titleShown());
+        if (next.enabled) next.rects = L.arrange(next, visible(next));
+        const current = getSetting(store, {}) || {};
+        if (JSON.stringify(current[profile] || null) !== signature) {
+            externalChange();
+            global.showMessage?.('另一页的布局已更新，请再试一次', 'error');
+            return false;
+        }
+        if (JSON.stringify(next) === JSON.stringify(page)) { board(); return true; }
+        const stored = { desktop: current.desktop, phone: current.phone, [profile]: next };
+        if (!setSetting(store, stored)) {
+            board();
+            refreshControls();
+            return false;
+        }
+        if (direction === 'undo') { past.pop(); future.push(page); }
+        else {
+            if (direction === 'redo') future.pop();
+            else future.length = 0;
+            past.push(page);
+            if (past.length > 40) past.shift();
+        }
+        signature = JSON.stringify(next);
+        const change = () => { page = next; board(); };
+        if (transition) motion(change);
+        else change();
+        refreshControls();
+        return true;
+    }
+    function rememberStyle(restore) {
+        if (!editing() || gesture || previewing()) return;
+        future.length = 0;
+        past.push({ restore });
+        if (past.length > 40) past.shift();
+        updateBar();
+    }
+    function history(redo) {
+        const from = redo ? future : past;
+        const value = from.at(-1);
+        if (!value || gesture || previewing()) return;
+        if (value.restore) {
+            from.pop();
+            if (value.restore(redo)) {
+                (redo ? past : future).push(value);
+                notify(redo ? '已重做样式调整' : '已撤销样式调整');
+            } else global.showMessage?.('该样式已在其他页面修改，保留最新值');
+            updateBar();
+        } else if (commit(value, redo ? 'redo' : 'undo')) {
+            notify(redo ? '已重做桌面调整' : '已撤销桌面调整');
+            if (selected && W.catalog[selected] && !page.extras.includes(selected)) global.homeWidgetEditor?.dismiss();
+        }
+    }
+    function setMode(active) {
+        if (page.enabled === active) return true;
+        if (!commit({ ...page, enabled: active })) return false;
+        notify(active ? '已开启自由桌面，可拖动组件或右下角手柄' : '已恢复常规排列');
+        return true;
+    }
+    function externalChange() {
+        const next = getSetting(store, {})?.[viewport()];
+        if (profile === viewport() && JSON.stringify(next || null) === signature) return;
+        abortGesture();
+        past.length = future.length = 0;
+        load();
+        board();
+        refreshControls();
+    }
+
+    function startGesture(event, key, type) {
+        if (!editing() || previewing() || gesture || event.button !== 0 || event.isPrimary === false) return;
+        const target = event.currentTarget;
+        if (event.pointerType === 'touch' && target.classList.contains('desk-hit')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        delete target.dataset.dragged;
+        target.setPointerCapture(event.pointerId);
+        const frame = frames.get(key);
+        animations.get(frame || $(targets.clock))?.cancel();
+        const rect = (frame || $(targets.clock)).getBoundingClientRect();
+        const source = page.rects[key];
+        const gap = parseFloat(getComputedStyle(container).columnGap) || 0;
+        const keys = visible();
+        select(key);
+        gesture = {
+            id: event.pointerId, target, key, type, frame, rect, source, keys, initial: page,
+            startX: event.clientX, startY: event.clientY + global.scrollY,
+            px: (rect.width + gap) / source.w, py: (rect.height + gap) / source.h,
+            maxRow: rowsOf(page.rects, keys) + 1,
+            font: parseFloat(getComputedStyle($(targets.clock)).fontSize)
+        };
+        target.addEventListener('lostpointercapture', lostCapture);
+    }
+    function lostCapture(event) {
+        if (gesture?.id === event.pointerId) abortGesture();
+    }
+    function followEdge() {
+        const op = gesture;
+        if (!op?.active || op.type === 'font') return;
+        op.edgeFrame = 0;
+        const sheet = $('.widget-editor:not([hidden])');
+        const edge = innerWidth <= 960 && sheet ? sheet.getBoundingClientRect().top : innerHeight - 74;
+        const speed = op.clientY < 82 ? -Math.min(16, Math.ceil((82 - op.clientY) / 4)) :
+            op.clientY > edge - 28 ? Math.min(16, Math.ceil((op.clientY - edge + 28) / 4)) : 0;
+        if (!speed) return;
+        const before = global.scrollY;
+        global.scrollBy({ top: speed, behavior: 'instant' });
+        if (before !== global.scrollY) {
+            if (!op.raf) op.raf = requestAnimationFrame(previewGesture);
+            op.edgeFrame = requestAnimationFrame(followEdge);
+        }
+    }
+    function previewGesture() {
+        const op = gesture;
+        if (!op?.active) return;
+        op.raf = 0;
+        const dx = op.clientX - op.startX;
+        const dy = op.clientY + global.scrollY - op.startY;
+        if (op.type === 'font') {
+            const size = Math.max(24, Math.min(180, Math.round(op.font + dx * .43 + dy * .73)));
+            op.next = { ...page, clockSize: size };
+            normalSize(size);
+            grip.dataset.size = size + ' px';
+            return;
+        }
+        const { cols } = L.dimensions(page.grid);
+        const rect = L.delta(op.key, op.source, Math.round(dx / op.px), Math.round(dy / op.py), op.type === 'size', cols, op.maxRow);
+        if (op.type === 'move') {
+            const dxLimit = guide.getBoundingClientRect();
+            op.frame.style.transform = `translate(${Math.max(dxLimit.left - op.rect.left, Math.min(dxLimit.right - op.rect.right, dx))}px, ${
+                Math.max(-op.source.y * op.py, Math.min((op.maxRow - op.source.y) * op.py, dy))}px)`;
+        }
+        const name = JSON.stringify(rect);
+        if (op.last === name) return;
+        op.last = name;
+        const rects = L.arrange(page, op.keys, op.key, rect);
+        op.next = { ...page, rects };
+        const nodes = [...frames.values()].filter(el => el !== op.frame && !el.hidden);
+        const before = capture(nodes);
+        paint(op.type === 'move' ? { ...rects, [op.key]: op.source } : rects, op.keys);
+        place(ghost, rect);
+        ghost.hidden = false;
+        animate(before, nodes, 180);
+        notify(keyName(op.key) + '，第 ' + (rect.x + 1) + ' 列，第 ' + (rect.y + 1) + ' 行，' + rect.w + ' × ' + rect.h);
+    }
+    function pointerMove(event) {
+        const op = gesture;
+        if (!op || op.id !== event.pointerId) return;
+        op.clientX = event.clientX;
+        op.clientY = event.clientY;
+        if (!op.active) {
+            if (Math.hypot(event.clientX - op.startX, event.clientY + global.scrollY - op.startY) < 4) return;
+            op.active = true;
+            op.target.dataset.dragged = 'true';
+            body.classList.add('desk-dragging');
+            op.frame?.classList.add('desk-dragging-item');
+            animations.get(op.frame)?.cancel();
+        }
+        if (!op.raf) op.raf = requestAnimationFrame(previewGesture);
+        if (!op.edgeFrame) op.edgeFrame = requestAnimationFrame(followEdge);
+    }
+    function endGesture(apply) {
+        const op = gesture;
+        if (!op) return;
+        if (op.raf) cancelAnimationFrame(op.raf);
+        if (op.edgeFrame) cancelAnimationFrame(op.edgeFrame);
+        if (op.active && apply) previewGesture();
+        gesture = null;
+        op.target.removeEventListener('lostpointercapture', lostCapture);
+        if (op.target.hasPointerCapture(op.id)) op.target.releasePointerCapture(op.id);
+        if (!op.active) return;
+        const before = capture([...frames.values()]);
+        if (op.frame) {
+            op.frame.classList.remove('desk-dragging-item');
+            op.frame.style.removeProperty('transform');
+        }
+        body.classList.remove('desk-dragging');
+        ghost.hidden = true;
+        if (apply && op.next) commit(op.next, 'new', false);
+        else board();
+        animate(before, [...frames.values()], 230);
+    }
+    function abortGesture() { endGesture(false); }
+    function applyRect(key, rect) {
+        const keys = visible();
+        if (!keys.includes(key)) return;
+        const rects = L.arrange(page, keys, key, rect);
+        if (commit({ ...page, rects })) {
+            const { x, y, w, h } = rects[key];
+            notify(keyName(key) + '，第 ' + (x + 1) + ' 列，第 ' + (y + 1) + ' 行，' + w + ' × ' + h);
+        }
+    }
+    function keyboard(event, key, resize) {
+        const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+        const steps = directions[event.key];
+        if (!steps || gesture || !editing()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!page.enabled) {
+            const font = parseFloat(getComputedStyle($(targets.clock)).fontSize);
+            commit({ ...page, clockSize: Math.max(24, Math.min(180, Math.round(font + (steps[0] - steps[1]) * 4))) });
+            return;
+        }
+        const { cols } = L.dimensions(page.grid);
+        applyRect(key, L.delta(key, page.rects[key], ...steps, resize || event.shiftKey, cols, rowsOf(page.rects, visible()) + 1));
+    }
+    function togglePreview(value) {
+        if (gesture) return;
+        body.classList.toggle('desk-preview', value);
+        if (value) global.homeWidgetEditor?.dismiss();
+        global.renderHomeIconGrid?.();
+        $('.home-header .search-container').inert = editing() && !value;
+        board();
+        if (editing()) bar.querySelector('[data-tool="preview"]').focus({ preventScroll: true });
+    }
+    function updateBar() {
+        if (!bar) return;
+        bar.hidden = !editing();
+        for (const key of ['standard', 'board']) {
+            bar.querySelector('[data-tool="' + key + '"]').setAttribute('aria-pressed', String(page.enabled === (key === 'board')));
+        }
+        bar.querySelector('[data-tool="undo"]').disabled = !past.length;
+        bar.querySelector('[data-tool="redo"]').disabled = !future.length;
+        const preview = bar.querySelector('[data-tool="preview"]');
+        const text = previewing() ? '返回编辑' : '预览';
+        preview.setAttribute('aria-label', text);
+        preview.title = text;
+        preview.lastElementChild.textContent = text;
+        preview.firstElementChild.className = previewing() ? 'ri-edit-line' : 'ri-eye-line';
+        bar.querySelector('.desk-info').textContent = page.enabled
+            ? page.grid.replace('x', ' × ') + (narrow.matches ? ' · 手机' : ' · 桌面') : '拖动时钟右下角调大小';
+    }
+    function setEditing(on) {
+        if (!mounted) return;
+        abortGesture();
+        body.classList.remove('desk-preview');
+        if (!on) select(null);
+        board();
+        settleClock();
+    }
+    function start(key, free = true) {
+        if (body.classList.contains('minimal-mode')) {
+            const toggle = $('#minimal-mode-toggle');
+            toggle.checked = false;
+            toggle.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if ($('#settings-container')?.classList.contains('show')) global.closeSettingsPanel();
+        if (body.classList.contains('navigation-open')) global.closeNavigation();
+        global.setHomeEditing(true);
+        if (free) setMode(true);
+        if (key) choosePanel(key);
+    }
+    function buildBar() {
+        bar = element('div', 'desk-bar-controls');
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', '桌面编辑工具');
+        bar.hidden = true;
+        const tools = [
+            ['standard', '常规', 'layout-4', () => setMode(false)],
+            ['board', '自由桌面', 'layout-grid', () => setMode(true)],
+            ['undo', '撤销桌面调整', 'arrow-go-back', () => history(false)],
+            ['redo', '重做桌面调整', 'arrow-go-forward', () => history(true)],
+            ['preview', '预览', 'eye', () => togglePreview(!previewing())]
+        ];
+        for (const [id, title, icon, fn] of tools) {
+            const node = button('desk-bar-button', title, icon, fn, ['undo', 'redo'].includes(id) ? '' : title);
+            node.dataset.tool = id;
+            bar.append(node);
+        }
+        bar.append(element('span', 'desk-info'));
+        grip = button('desk-resize desk-font-grip', '调整时钟字号', '', event => {
+            if (!event.detail || !grip.dataset.dragged) choosePanel('clock');
+        });
+        grip.hidden = true;
+        grip.addEventListener('pointerdown', e => startGesture(e, 'clock', 'font'));
+        grip.addEventListener('keydown', e => keyboard(e, 'clock', true));
+        live = element('div', 'desk-assist');
+        live.setAttribute('role', 'status');
+        const help = element('span', 'desk-assist', '方向键移动，按住 Shift 加方向键缩放。回车修改外观。');
+        help.id = 'desk-key-help';
+        body.append(bar, grip, live, help);
+        guide = element('div', 'desk-guide');
+        guide.setAttribute('aria-hidden', 'true');
+        ghost = element('div', 'desk-ghost');
+        ghost.hidden = true;
+        ghost.setAttribute('aria-hidden', 'true');
+        container.append(guide, ghost);
+    }
+
+    // 设置页和首页使用同一个检查器，避免控件的取值范围或保存行为分叉。
+    function chips(host, name, choices, current, action, extraClass = '') {
+        const block = element('div', 'widget-editor-group desk-group');
+        const row = element('div', 'widget-chips ' + extraClass);
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', name);
+        for (const [value, text, disabled] of choices) {
+            const chip = button('widget-chip', text, '', () => action(value), text);
+            chip.dataset.value = value;
+            chip.setAttribute('aria-pressed', String(current === value));
+            chip.disabled = Boolean(disabled);
+            row.append(chip);
+        }
+        block.append(element('span', 'widget-editor-label', name), row);
+        host.append(block);
+        return row;
+    }
+    function changePreset(name) {
+        const value = L.template(page.grid, name, titleShown());
+        commit({ ...value, looks: page.looks, gap: page.gap, clockSize: page.clockSize, saved: page.saved });
+        if (editing()) global.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
+    }
+    function templates(host) {
+        const cards = chips(host, '桌面模板', [
+            ['home', '轻盈'], ['work', '专注'], ['today', '日程'], ['overview', '服务']
+        ], L.templateName(page, titleShown()), changePreset, 'desk-templates');
+        for (const card of cards.children) {
+            const template = L.template(page.grid, card.dataset.value);
+            const { cols } = L.dimensions(page.grid);
+            const drawing = element('span', 'desk-mini');
+            drawing.setAttribute('aria-hidden', 'true');
+            drawing.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            drawing.style.gridTemplateRows = `repeat(${rowsOf(template.rects, [...L.builtins, ...template.extras])}, 1fr)`;
+            for (const key of ['clock', 'date', 'weather', 'search', 'grid', ...template.extras]) {
+                const block = element('b', 'desk-mini-' + key);
+                place(block, template.rects[key]);
+                drawing.append(block);
+            }
+            card.prepend(drawing);
+        }
+    }
+    function savedLayouts(host) {
+        const box = element('div', 'desk-saved');
+        box.append(element('span', 'widget-editor-label', '我的布局 · ' + page.saved.length + '/4'));
+        for (const entry of page.saved) {
+            const row = element('div', 'desk-save-row');
+            const restore = button('widget-chip', '应用布局 ' + entry.name, 'layout-grid', () => {
+                commit({ ...entry.layout, enabled: true, saved: page.saved, clockSize: page.clockSize });
+            }, entry.name);
+            restore.append(element('small', '', entry.layout.grid.replace('x', ' × ')));
+            const remove = button('widget-chip', '移除布局 ' + entry.name, 'close', () => {
+                if (commit({ ...page, saved: page.saved.filter(item => item !== entry) })) {
+                    global.showMessage?.('已移除布局，可撤销');
+                }
+            });
+            row.append(restore, remove);
+            box.append(row);
+        }
+        if (page.saved.length < 4) {
+            const form = element('form', 'desk-save-row');
+            const name = element('input', 'desk-save-input');
+            name.type = 'text';
+            name.maxLength = 20;
+            name.autocomplete = 'off';
+            name.placeholder = '布局名称';
+            name.setAttribute('aria-label', '布局名称');
+            const save = button('widget-chip', '保存当前布局', 'add', null, '保存');
+            save.type = 'submit';
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                const label = name.value.trim();
+                if (!label || page.saved.some(item => item.name === label)) {
+                    global.showMessage?.(label ? '已有同名布局' : '请填写布局名称');
+                    name.focus();
+                    return;
+                }
+                const layout = L.normalize(page, narrow.matches, titleShown(), false);
+                if (commit({ ...page, saved: [...page.saved, { name: label, layout }] })) {
+                    global.showMessage?.('已保存当前布局');
+                }
+            });
+            form.append(name, save);
+            box.append(form);
+        }
+        box.append(element('p', 'widget-tip', '保存组件、占格、底色和间距。表盘样式与组件内容沿用当前设置。'));
+        host.append(box);
+    }
+    function addTool(key) {
+        const base = { ...page, enabled: true, extras: [...new Set([...page.extras, key])] };
+        const rects = L.arrange(base, visible(base));
+        if (commit({ ...base, rects })) {
+            choosePanel(key);
+        }
+    }
+    function removeTool(key) {
+        if (commit({ ...page, extras: page.extras.filter(k => k !== key) })) choosePanel('library');
+    }
+    function library(host) {
+        host.append(element('p', 'widget-tip', '添加组件会启用自由桌面。便签、待办和计时只存在此浏览器，移出组件会保留内容。'));
+        const items = element('div', 'desk-library');
+        Object.entries(W.catalog).forEach(([key, [title, icon, sub]]) => {
+            const shown = page.enabled && page.extras.includes(key);
+            const label = (shown ? '调整' : '添加') + title;
+            const item = button('desk-library-item', label, icon, () => shown ? choosePanel(key) : addTool(key));
+            const copy = element('span', 'desk-library-copy');
+            copy.append(element('strong', '', title), element('small', '', sub));
+            const indicator = element('i', shown ? 'ri-arrow-right-s-line' : 'ri-add-line');
+            item.dataset.module = key;
+            item.classList.toggle('is-present', shown);
+            item.append(copy, indicator);
+            items.append(item);
+        });
+        host.append(items);
+    }
+    function normalClock(host) {
+        const row = element('label', 'desk-font-row');
+        const field = document.createElement('input');
+        field.type = 'range';
+        field.min = 24;
+        field.max = 180;
+        field.step = 1;
+        field.setAttribute('aria-label', '时钟字号');
+        field.value = page.clockSize || Math.round(parseFloat(getComputedStyle($(targets.clock)).fontSize) || 72);
+        const text = element('output', '', page.clockSize ? page.clockSize + ' px' : '自动');
+        field.addEventListener('input', () => {
+            normalSize(Number(field.value));
+            text.textContent = field.value + ' px';
+        });
+        field.addEventListener('change', () => commit({ ...page, clockSize: Number(field.value) }, 'new', false));
+        row.append(element('span', '', '字号'), field, text);
+        const reset = button('widget-chip', '恢复自动字号', '', () => commit({ ...page, clockSize: 0 }), '自动');
+        const box = element('div', 'desk-font-line');
+        box.append(row, reset);
+        host.append(box);
+    }
+    function inspector(host, kind) {
+        host.replaceChildren();
+        if (kind === 'library') return library(host);
+        const tool = W.catalog[kind];
+        if (tool) host.append(button('desk-back', '返回组件库', 'arrow-left-s', () => choosePanel('library'), '组件库'));
+        if (kind === 'layout') {
+            chips(host, '排列方式', [['flow', '常规排列'], ['desk', '自由桌面']], page.enabled ? 'desk' : 'flow', id => setMode(id === 'desk'));
+            if (page.enabled) {
+                const choices = L.grids.filter(id => !narrow.matches || L.dimensions(id).cols <= 5);
+                chips(host, '网格规格', choices.map(value => [value, value.replace('x', ' × ')]), page.grid,
+                    id => commit(L.changeGrid(page, id, visible(), titleShown())), 'desk-grid-choices');
+                chips(host, '间距', [['tight', '紧凑'], ['normal', '标准'], ['wide', '宽松']], page.gap,
+                    gap => commit({ ...page, gap }));
+                templates(host);
+                host.append(element('p', 'widget-tip', '模板会重排组件，空间不足时向下延伸。手机和电脑分别保存。'));
+                host.append(button('desk-secondary', '添加小组件', 'add', () => choosePanel('library'), '添加小组件'));
+                savedLayouts(host);
+            } else {
+                host.append(element('p', 'widget-tip', '切换到自由桌面后，可拖动各个组件和右下角的缩放手柄。'));
+            }
+            return;
+        }
+        if (!page.enabled) {
+            if (kind === 'clock') normalClock(host);
+            if (kind !== 'panel') {
+                host.append(button('desk-secondary', '在自由桌面调整' + keyName(kind), 'drag-move-2',
+                    () => start(kind), '在自由桌面调整位置和大小'));
+            }
+            return;
+        }
+        if (kind === 'panel') return;
+        if (!visible().includes(kind)) {
+            host.append(element('p', 'widget-tip', tool ? '此组件还未添加到桌面。' : '开启此组件后可调整它的尺寸和外观。'));
+            if (tool) host.append(button('desk-secondary', '添加' + keyName(kind), 'add', () => addTool(kind), '添加到桌面'));
+            return;
+        }
+        const rect = page.rects[kind];
+        const { cols } = L.dimensions(page.grid);
+        const min = L.sizes(kind, cols);
+        const current = rect.w + 'x' + rect.h;
+        const choices = [...new Set([min.w + 'x' + min.h, '2x2', '3x2', '4x1', '4x2', '4x3', '4x4', '5x5', '4x6', current])]
+            .filter(id => {
+                const [w, h] = id.split('x').map(Number);
+                return w >= min.w && w <= cols && h >= min.h;
+            });
+        chips(host, '组件占格', choices.map(value => [value, value.replace('x', ' × ')]), current, value => {
+            const [w, h] = value.split('x').map(Number);
+            applyRect(kind, { ...page.rects[kind], w, h });
+        });
+        const style = page.looks[kind];
+        const patch = data => commit({ ...page, looks: { ...page.looks, [kind]: { ...style, ...data } } });
+        if (tool) {
+            chips(host, '样式', [[false, tool[3]], [true, tool[4]]], style.detail, detail => patch({ detail }));
+        }
+        if (['title', 'date', 'weather', 'clock'].includes(kind)) {
+            chips(host, '内容大小', [[70, '精巧'], [85, '适中'], [100, '自适应'], [110, '放大']],
+                style.scale, scale => patch({ scale }));
+        }
+        chips(host, '底色', [['glass', '玻璃'], ['clear', '透明'], ['paper', '云白'], ['lagoon', '海盐'], ['peach', '杏桃'], ['night', '午夜']],
+            style.surface, value => patch({ surface: value }), 'desk-swatches');
+        chips(host, '圆角', [[10, '小'], [22, '中'], [32, '大']], style.round, value => patch({ round: value }));
+        if (['title', 'date', 'weather', 'clock'].includes(kind)) {
+            chips(host, '对齐', [['start', '居左'], ['center', '居中'], ['end', '居右']], style.align, value => patch({ align: value }));
+        }
+        if (tool) host.append(button('desk-secondary', '移出' + keyName(kind), 'subtract', () => removeTool(kind), '移出桌面'));
+    }
+    function fill(root, key) {
+        const host = element('div', 'desk-inspector');
+        host.dataset.kind = key;
+        root.append(host);
+        inspector(host, key);
+    }
+    function refreshControls() {
+        for (const host of document.querySelectorAll('.desk-inspector')) {
+            const active = host.contains(document.activeElement) ? document.activeElement : null;
+            const name = active?.getAttribute('aria-label');
+            const group = active?.closest('[role="group"]')?.getAttribute('aria-label');
+            const draft = host.querySelector('.desk-save-input')?.value;
+            inspector(host, host.dataset.kind);
+            const field = host.querySelector('.desk-save-input');
+            if (field && draft && name !== '保存当前布局' && !page.saved.some(entry => entry.name === draft.trim())) field.value = draft;
+            if (name) {
+                const nodes = Array.from(host.querySelectorAll('button,input'));
+                const el = nodes.find(n => n.getAttribute('aria-label') === name && n.closest('[role="group"]')?.getAttribute('aria-label') === group);
+                el?.focus({ preventScroll: true });
+            }
+        }
+        updateBar();
+    }
+    function bind() {
+        mounted = true;
+        buildBar();
+        load();
+        board();
+        refreshControls();
+        const observer = new MutationObserver(visibilityChanged);
+        observer.observe(body, { attributes: true, attributeFilter: ['class'] });
+        observer.observe($(targets.grid), { attributes: true, attributeFilter: ['hidden'] });
+        for (const key of ['clock', 'date', 'weather']) {
+            observer.observe($(targets[key]), { attributes: true, attributeFilter: ['style'] });
+        }
+        if (global.ResizeObserver) new ResizeObserver(followClock).observe($(targets.clock));
+        global.addEventListener('lnp:interface-theme', () => { board(); refreshControls(); });
+        global.addEventListener('resize', () => { abortGesture(); followClock(); });
+        global.addEventListener('scroll', followClock, { passive: true });
+        narrow.addEventListener('change', externalChange);
+        global.addEventListener('storage', e => { if (e.key === 'lnp:settings') externalChange(); });
+        global.addEventListener('pointermove', pointerMove);
+        global.addEventListener('pointerup', e => {
+            if (gesture?.id !== e.pointerId) return;
+            pointerMove(e);
+            endGesture(true);
+        });
+        global.addEventListener('pointercancel', e => { if (gesture?.id === e.pointerId) abortGesture(); });
+        global.addEventListener('blur', abortGesture);
+        global.addEventListener('keydown', e => {
+            if (!editing() || e.isComposing || e.defaultPrevented) return;
+            if (e.key === 'Escape' && (gesture || previewing())) {
+                if (gesture) abortGesture();
+                else togglePreview(false);
+            } else if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())
+                && !e.target.closest('input,textarea,select,[contenteditable]')) {
+                history(e.key.toLowerCase() === 'y' || e.shiftKey);
+            } else return;
+            e.stopPropagation();
+            e.preventDefault();
+        }, true);
+    }
+
+    global.homeDesk = { fill, start, motion, capture, animate, setEditing, select, reveal, board, setMode,
+        isActive: () => page.enabled, settleClock, followClock, rememberStyle, externalChange };
+    document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(bind), { once: true });
+})(window);
